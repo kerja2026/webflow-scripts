@@ -85,6 +85,8 @@
     var off = parseFloat(cs.getPropertyValue('--kerja-bottom-offset')) || 0;
     var need = window.innerHeight - bottomRow.getBoundingClientRect().top + LIFT_GAP * fs;
     var l = Math.max(0, Math.round(need - MENU_BOTTOM - off));
+    /* footer vast onderin: de legal-navigatie staat altijd op dezelfde plek, maar telt pas als hij vrij is */
+    if (window.kerjaFoot && !window.kerjaFoot.shows(bottomRow)) l = 0;
     root.style.setProperty('--menu-lift', l + 'px');
   }
   function queueLift() {
@@ -1106,8 +1108,10 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
     if (inside) {
-      /* op het lichte deel van de hero-gradient wordt het bolletje diapositief */
+      /* op het lichte deel van de hero-gradient wordt het bolletje diapositief; boven de footer (omgekeerde
+         kleuren, zie Footer vast onderin) ook */
       var dia = window.kerjaHaze && window.kerjaHaze.dia(px, py);
+      if (window.kerjaFoot && window.kerjaFoot.at(px, py)) dia = !dia;
       var c = getComputedStyle(root).getPropertyValue(dia ? '--bright-blue' : '--light').trim() || (dia ? '#2e0cf2' : '#eae3da');
       var r = CURSOR * rem;
       if (fill > 0) {
@@ -2192,7 +2196,8 @@
    - zelfde kleuren en korrel als de hero; het licht blijft subtiel: nooit lichter dan FOOT_MIN op de
      kleurschaal (middenblauw), zodat de creme tekst erop leesbaar blijft
    - ademt, volgt de muis een beetje en pulseert op de maat van de muziek (kerjaMusic.pulse)
-   - light mode: omgedraaid (creme ondergrond, blauwige gloed), zoals de hero
+   - de footer heeft altijd de omgekeerde kleuren van de pagina (zie Footer vast onderin): in dark mode
+     creme ondergrond met blauwige gloed, in light mode blauw met lichte gloed
    - tekent alleen als de footer in beeld is, max 30 beelden per seconde; 'reduced motion': stilstaand */
 (function () {
   var footer = document.querySelector('.section_footer');
@@ -2260,7 +2265,8 @@
   size();
   window.addEventListener('resize', size);
 
-  var target = [.2, .2], cur = [.2, .2], visible = false, raf = 0, last = 0, start = performance.now(), seed = 1, lastSeed = 0, beat = 0, flip = 0;
+  var target = [.2, .2], cur = [.2, .2], visible = false, raf = 0, last = 0, start = performance.now(), seed = 1, lastSeed = 0, beat = 0;
+  var flip = root.classList.contains('theme-light') ? 0 : 1;
   if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
     window.addEventListener('pointermove', function (e) {
       var r = host.getBoundingClientRect();
@@ -2277,7 +2283,7 @@
     if (now - lastSeed > 83) { seed = Math.random() * 100; lastSeed = now; }
     var bp = !reduce && window.kerjaMusic && window.kerjaMusic.pulse ? window.kerjaMusic.pulse() : 0;
     beat += (bp - beat) * .6;
-    var goal = root.classList.contains('theme-light') ? 1 : 0;
+    var goal = root.classList.contains('theme-light') ? 0 : 1;   // omgekeerd: de footer is licht in dark mode
     flip += (goal - flip) * (reduce ? 1 : .06);
     var rise = host.offsetHeight ? Math.min(1, window.innerHeight * .5 / host.offsetHeight + .15) : .6;
     gl.uniform2f(U.res, canvas.width, canvas.height);
@@ -2293,6 +2299,80 @@
   function kick() { if (!raf) raf = requestAnimationFrame(frame); }
   new IntersectionObserver(function (es) { visible = es[0].isIntersecting; if (visible) { size(); kick(); } }).observe(host);
   new MutationObserver(kick).observe(root, { attributes: true, attributeFilter: ['class'] });
+})();
+
+/* Footer vast onderin (.section_footer): de footer ligt vast onderin het scherm en de pagina schuift eraf,
+   zodat de footer onder de pagina vandaan komt (zoals bij Praktijk Trouw).
+   - de pagina blijft doorzichtig (de korrel op de achtergrond loopt door); de footer is alleen zichtbaar
+     onder het einde van de pagina (clip-path). Onder de main-wrapper komt evenveel ruimte als de footer hoog is.
+   - de inhoud van de footer schuift licht mee omhoog terwijl hij vrijkomt (SHIFT x de footerhoogte)
+   - ruimte boven de footer: de padding-top van .section_footer in Webflow (per pagina een variant) blijft
+     ruimte in de paginakleur, onder de main-wrapper; de footer zelf krijgt bovenin FOOT_PAD rem
+   - kleuren omgekeerd (kerja.css): in dark mode een lichte footer met blauwe tekst, in light mode andersom.
+     Het cursorbolletje en de menuknop wisselen boven de footer mee (window.kerjaFoot, is-foot-dia).
+   - alleen vanaf MIN_W px breed en als de footer in het scherm past (FIT x schermhoogte); anders staat de
+     footer gewoon onderaan de pagina, wel met de omgekeerde kleuren
+   - 'reduced motion': wel vast onderin, zonder meeschuiven */
+(function () {
+  var footer = document.querySelector('.section_footer');
+  var main = document.querySelector('.main-wrapper');
+  if (!footer || !main) return;
+  var SHIFT = 0.2, MIN_W = 768, FIT = 1, FOOT_PAD = 6.625;
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var inner = footer.querySelector('.padding-global');
+  var menu = document.querySelector('.menu_component');
+  var on = false, fh = 0, queued = false;
+
+  /* bovenkant van het zichtbare deel van de footer, in schermpixels */
+  function revealTop() {
+    var r = footer.getBoundingClientRect();
+    return on ? Math.max(r.top, main.getBoundingClientRect().bottom) : r.top;
+  }
+  window.kerjaFoot = {
+    at: function (x, y) { var r = footer.getBoundingClientRect(); return y >= revealTop() && y <= r.bottom && x >= r.left && x <= r.right; },
+    shows: function (el) { return el.getBoundingClientRect().top >= revealTop() - 1; }
+  };
+
+  function update() {
+    queued = false;
+    if (on) {
+      var top = window.innerHeight - fh;
+      var hide = Math.min(fh, Math.max(0, main.getBoundingClientRect().bottom - top));
+      footer.style.clipPath = 'inset(' + hide + 'px 0 0 0)';
+      footer.style.visibility = hide >= fh ? 'hidden' : '';
+      if (inner) inner.style.transform = reduce ? '' : 'translate3d(0,' + (hide / fh * SHIFT * fh).toFixed(1) + 'px,0)';
+    }
+    if (menu) {
+      var m = menu.getBoundingClientRect();
+      menu.classList.toggle('is-foot-dia', window.kerjaFoot.at(m.left + m.width / 2, m.top + m.height / 2));
+    }
+  }
+  function queue() { if (!queued) { queued = true; requestAnimationFrame(update); } }
+  function setup() {
+    footer.classList.remove('is-fixed');
+    footer.style.clipPath = ''; footer.style.visibility = ''; footer.style.paddingTop = '';
+    if (inner) inner.style.transform = '';
+    main.style.marginBottom = ''; main.style.paddingBottom = '';
+    /* de ruimte uit Webflow naar de pagina verplaatsen */
+    var rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    var gap = (parseFloat(getComputedStyle(footer).paddingTop) || 0) - FOOT_PAD * rem;
+    footer.style.paddingTop = FOOT_PAD + 'rem';
+    if (gap > 0) main.style.paddingBottom = ((parseFloat(getComputedStyle(main).paddingBottom) || 0) + gap) + 'px';
+    fh = footer.offsetHeight;
+    on = window.innerWidth >= MIN_W && fh <= window.innerHeight * FIT;
+    if (on) { footer.classList.add('is-fixed'); main.style.marginBottom = ((parseFloat(getComputedStyle(main).marginBottom) || 0) + fh) + 'px'; }
+    update();
+  }
+  setup();
+  window.addEventListener('scroll', queue, { passive: true });
+  var rt;
+  window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(setup, 150); });
+  if (window.ResizeObserver) {
+    var lastH = 0;
+    new ResizeObserver(function () { var h = main.offsetHeight; if (Math.abs(h - lastH) > 1) { lastH = h; queue(); } }).observe(main);
+  }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(setup);
+  window.addEventListener('load', setup);
 })();
 
 /* Work-cases (.work-cases_item met data-work-case, pagina Work): de foto (.work-cases_image) wordt getoond

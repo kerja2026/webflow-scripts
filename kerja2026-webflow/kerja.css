@@ -322,10 +322,15 @@ html.theme-light :is(.menu_cell-frame, .volume_frame) { --menu-glass: color-mix(
   .kerja-preload_count { font-size: 1.5rem; }
 }
 
-/* Gradient onder de footer (script: footer-gradient): canvas achter de footer, dat een half scherm
-   boven de footer begint en daar doorzichtig uitloopt */
-.section_footer { position: relative; }
-.footer_haze { position: absolute; left: 0; right: 0; bottom: 0; top: -50vh; z-index: -1; pointer-events: none; }
+/* Gradient in de footer (script: footer-gradient): canvas achter de inhoud van de footer */
+.section_footer { position: relative; z-index: 0; }
+.footer_haze { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+/* Footer vast onderin (script: footer vast onderin): omgekeerde kleuren van de pagina. Dark mode: licht
+   met blauwe tekst; light mode: blauw met lichte tekst. De menuknop boven de footer wisselt mee. */
+.section_footer, .menu_component.is-foot-dia { --light: #2e0cf2; --bright-blue: #eae3da; --white: #2e0cf2; }
+html.theme-light .section_footer, html.theme-light .menu_component.is-foot-dia { --light: #eae3da; --bright-blue: #2e0cf2; --white: #eae3da; }
+.section_footer { background-color: var(--bright-blue); color: var(--light); }
+.section_footer.is-fixed { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1; }
 
 /* Work-cases (pagina Work, script: work-cases): kader om de cases met lijnen en holle bolletjes op de
    hoeken, zoals de lijnen van het menu (stoppen voor de bolletjes). De canvas met de halftone ligt over
