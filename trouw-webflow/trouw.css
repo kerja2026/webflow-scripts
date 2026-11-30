@@ -4,64 +4,67 @@
    het script aanzet. Layout staat in het Style-panel van Webflow.
    Geladen in de head via jsDelivr.
    ============================================================= */
+
 /* ===== BASIS =====
    De Osmo-schaling staat in het Style-panel: font-size op de body per
    breakpoint, max-width op .padding-global. Hier alleen wat het
    Style-panel niet kan. */
-html{background:#f7efe2}
+:root{
+  --col:20.25em;
+  --stripe-shift:6.75em;
+  --light:#f1eae0;
+  --green:#415442;
+  /* Maakt het (donkere) logo licht beige */
+  --logo-light:brightness(0) saturate(100%) invert(95%) sepia(7%) saturate(520%) hue-rotate(324deg) brightness(101%);
+  --ease-out:cubic-bezier(.2,.7,.2,1);
+  --ease-card:cubic-bezier(.22,1,.36,1);
+}
+html{background:#f7efe2;scrollbar-width:none}
 html,body{margin:0;padding:0;width:100%;max-width:100%}
 body{overflow-wrap:break-word;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
 button,input,select,textarea{font-family:inherit}
 img{max-width:100%;display:block}
 
-:root{--col:20.25em;--stripe-shift:6.75em}
+/* Scrollslot: alleen op html. Overflow op body maakt van body een eigen
+   scrollvlak, en dan springt de sticky header buiten beeld. */
+html:is(.mega-open,.menu-open){overflow:hidden}
 
 /* ===== TEKSTLINKS =====
    Links in lopende tekst: onderstreept, in de kleur van de tekst eromheen.
    Alleen links zonder eigen class, binnen alinea's, lijsten, koppen en
    rich text. Knoppen, menu's, kaarten en footer hebben een class en
-   blijven ongemoeid. Links die later in een tekst worden gezet, krijgen
-   deze stijl vanzelf. Een link die wel een class nodig heeft, krijgt
+   blijven ongemoeid. Een link die wel een class nodig heeft, krijgt
    deze stijl met .text-style-link (zoals de e-maillink op Contact).
    De onderstreping is een getekend lijntje (background), zodat hij kan
-   bewegen: bij hover verdwijnt hij één keer van links naar rechts en
-   verschijnt hij weer van links naar rechts.
-   --lw = dikte, --lt = duur van de hele beweging */
+   bewegen: bij hover verdwijnt hij naar rechts en komt hij van links
+   terug. --lw = dikte, --lt = duur van de hele beweging */
 :is(p,li,blockquote,h1,h2,h3,h4,h5,h6,.w-richtext) a:not([class]),
 .text-style-link{
   --lw:.06em;
   --lt:.7s;
   color:inherit;
   text-decoration:none;
-  background-image:linear-gradient(currentColor,currentColor);
-  background-repeat:no-repeat;
-  background-size:100% var(--lw);
-  background-position:0 100%;
+  background:linear-gradient(currentColor,currentColor) 0 100%/100% var(--lw) no-repeat;
 }
 @media (hover:hover) and (prefers-reduced-motion:no-preference){
   :is(p,li,blockquote,h1,h2,h3,h4,h5,h6,.w-richtext) a:not([class]):hover,
-  .text-style-link:hover{
-    animation:trouw-link-wipe var(--lt) cubic-bezier(.65,0,.35,1) 1;
-  }
+  .text-style-link:hover{animation:trouw-link-wipe var(--lt) cubic-bezier(.65,0,.35,1)}
 }
 @keyframes trouw-link-wipe{
-  0%{background-size:100% var(--lw);background-position:100% 100%}
-  50%{background-size:0% var(--lw);background-position:100% 100%}
-  50.001%{background-size:0% var(--lw);background-position:0 100%}
-  100%{background-size:100% var(--lw);background-position:0 100%}
+  0%      {background-size:100% var(--lw);background-position:100% 100%}
+  50%     {background-size:0 var(--lw);background-position:100% 100%}
+  50.001% {background-size:0 var(--lw);background-position:0 100%}
+  100%    {background-size:100% var(--lw);background-position:0 100%}
 }
 
 /* ===== SCROLLBALK: elementen maakt het script aan ===== */
-html{scrollbar-width:none;-ms-overflow-style:none}
 html::-webkit-scrollbar,
-body::-webkit-scrollbar{width:0;height:0;display:none}
+body::-webkit-scrollbar{display:none}
 
 .scrollbar{
   position:fixed;
-  top:0;
-  right:0.375em;
-  bottom:0;
-  width:0.25em;
+  inset:0 .375em 0 auto;
+  width:.25em;
   z-index:120;
   pointer-events:none;
   opacity:0;
@@ -73,59 +76,48 @@ body::-webkit-scrollbar{width:0;height:0;display:none}
   top:0;
   left:0;
   width:100%;
-  border-radius:0.125em;
+  border-radius:.125em;
   background-color:rgba(58,49,40,.3);
   will-change:transform;
 }
 
 /* ===== SECTIES SCHUIVEN OVER ELKAAR: beginstand animatie =====
    s-spec doet niet mee: die zet de specialisaties vast, en een
-   vastgezet element werkt niet in een sectie die zelf beweegt. */
-@media screen and (min-width:768px){
-  .js-anim .section_intro,
-  .js-anim .section_praktijk,
-  .js-anim .section_samenhang,
-  .js-anim .section_verwachting,
-  .js-anim .section_team,
-  .js-anim .section_feature,
-  .js-anim .section_contract,
-  .js-anim .section_rates,
-  .js-anim .section_legal,
-  .js-anim .section_contact{transform:translateY(6em)}
+   vastgezet element werkt niet in een sectie die zelf beweegt.
+   Houd deze lijst gelijk aan SLIDE.sections in trouw.js. Alleen zonder
+   reduced motion: dan zet trouw.js de secties ook niet terug. */
+@media screen and (min-width:768px) and (prefers-reduced-motion:no-preference){
+  .js-anim :is(.section_intro,.section_praktijk,.section_samenhang,.section_verwachting,
+    .section_team,.section_feature,.section_contract,.section_rates,.section_legal,
+    .section_contact){transform:translateY(6em)}
 }
 
-/* ===== STICKY HEADER: toestanden die het script zet ===== */
-/* Bij scrollen krijgt de header geen eigen vlak: logo, menukader en
-   knop blijven los boven de pagina staan. */
-.navbar_component{
-  transition:top .45s cubic-bezier(.2,.7,.2,1);
-}
+/* ===== STICKY HEADER + LOGO: toestanden die het script zet =====
+   Bij scrollen krijgt de header geen eigen vlak: logo, menukader en
+   knop blijven los boven de pagina staan. Het logo krimpt bij omlaag
+   scrollen en wordt weer groot zodra je omhoog scrolt. */
+.navbar_component{transition:top .45s var(--ease-out)}
 .navbar_component.is-up{top:0}
-
-/* ===== LOGO: kleiner bij omlaag scrollen ===== */
 .navbar_logo{
   transform-origin:left center;
-  transition:transform .45s cubic-bezier(.2,.7,.2,1);
+  transition:transform .45s var(--ease-out);
 }
-.navbar_component.is-stuck .navbar_logo{transform:scale(.85)}
-.navbar_component.is-up .navbar_logo{transform:scale(1)}
+@media (prefers-reduced-motion:no-preference){
+  .navbar_component.is-stuck:not(.is-up) .navbar_logo{transform:scale(.85)}
+}
 
 /* ===== TEKSTROL BIJ HOVER =====
-   Dezelfde rol als bij de knoppen: de tekst schuift één hoogte omlaag en
-   krimpt naar 85%, terwijl een kopie van boven op volle grootte binnen-
-   komt, in 0,23 seconde. trouw.js zet de tekst van elk element in ROLL
-   daarvoor twee keer in een .text-roll_clip (de kopie met is-copy).
-   Nu: het hoofdmenu (.navbar_link) en de verzekeraars op Tarieven
-   (.rates_tag). */
+   De tekst schuift één hoogte omlaag en krimpt naar 85%, terwijl een
+   kopie van boven op volle grootte binnenkomt, in 0,23 seconde. trouw.js
+   zet de tekst van elk element in ROLL twee keer in een .text-roll_clip
+   (de kopie met is-copy). Nu: het hoofdmenu (.navbar_link) en de
+   verzekeraars op Tarieven (.rates_tag). */
 .text-roll_clip{position:relative;display:inline-block;overflow:hidden;vertical-align:top;padding:0 .15em;margin:0 -.15em}
 .text-roll_item{display:block;transition:transform .23s cubic-bezier(.45,0,.55,1)}
-.text-roll_item.is-copy{position:absolute;left:0;right:0;top:0;padding:0 .15em;transform:translateY(-100%) scale(.85)}
+.text-roll_item.is-copy{position:absolute;inset:0 0 auto;padding:0 .15em;transform:translateY(-100%) scale(.85)}
 @media (hover:hover){
   :is(.navbar_link,.rates_tag):hover .text-roll_item{transform:translateY(100%) scale(.85)}
   :is(.navbar_link,.rates_tag):hover .text-roll_item.is-copy{transform:none}
-}
-@media (prefers-reduced-motion:reduce){
-  .text-roll_item{transition:none}
 }
 
 /* ===== SPECIALISATIES-MENU =====
@@ -136,101 +128,87 @@ body::-webkit-scrollbar{width:0;height:0;display:none}
                    contactregel en knop verkleuren naar licht.
    De duur van het verkleuren (.4s) staat hieronder; trouw.js zet
    .is-mega-light op het moment MEGA.lightAt. Opmaak van paneel,
-   kaarten en waas staat in het Style-panel (.mega-menu_component, .mega-menu_card, .mega-menu_scrim),
-   behalve de achtergrond van het paneel: die staat hieronder, omdat
-   trouw.js hem tijdens het openen laat meegroeien en geleidelijk glas
-   laat worden (--mega-alpha, --mega-gloss, background-size en -position,
-   backdrop-filter). Het verloop is dat van de menupil (.navbar_menu). */
-.navbar_component.is-mega .navbar_menu{background-image:none}
-/* Op de live site is het paneel dicht tot trouw.js het opent (inline
-   display). In de Designer en Editor draait deze CSS niet, daar staat
+   kaarten en waas staat in het Style-panel (.mega-menu_component,
+   .mega-menu_card, .mega-menu_scrim), behalve de achtergrond van het
+   paneel: trouw.js laat die tijdens het openen meegroeien en geleidelijk
+   glas worden (--mega-alpha, --mega-gloss, background-size en -position,
+   backdrop-filter). Het verloop is dat van de menupil (.navbar_menu).
+   Op de live site is het paneel dicht tot trouw.js het opent (inline
+   display). In de Designer en Editor draait deze CSS niet; daar staat
    het paneel open (Style-panel: display block) zodat de kaarten te
    bewerken zijn. */
+.navbar_component.is-mega .navbar_menu{background-image:none}
 .navbar_component .mega-menu_component{
-  display:none;
   --mega-alpha:1;
   --mega-gloss:0;
+  display:none;
   will-change:clip-path;
-  background-color:transparent;
-  background-image:
+  background:
     linear-gradient(180deg,rgba(241,234,224,calc(.18 * var(--mega-gloss))) 0%,rgba(241,234,224,0) 30%),
-    linear-gradient(115deg,rgba(141,160,137,var(--mega-alpha)) 0%,rgba(65,84,66,var(--mega-alpha)) 100%);
-  background-origin:border-box;
-  background-repeat:no-repeat;
-  backdrop-filter:none;
+    linear-gradient(115deg,rgba(141,160,137,var(--mega-alpha)) 0%,rgba(65,84,66,var(--mega-alpha)) 100%)
+    transparent border-box no-repeat;
   -webkit-backdrop-filter:none;
+  backdrop-filter:none;
 }
-/* Scrollslot: alleen op html. Op body maakt overflow hidden de body
-   tot scrollvlak, en springt de sticky header buiten beeld. */
-html.mega-open{overflow:hidden}
+.mega-menu_card{color:var(--light)}
 
+/* Kaart bij hover: de onderrand van het fotokader schuift omhoog
+   (4.375em: van 250 naar 180 pixels hoog, ruim genoeg voor drie regels)
+   en de omschrijving, in rust 5px hoger achter de foto, schuift mee
+   naar beneden. */
+.mega-menu_photo{
+  clip-path:inset(0 0 0 0 round .5em);
+  transition:clip-path .25s var(--ease-card);
+}
+.mega-menu_desc{
+  transform:translateY(-5px);
+  transition:transform .25s var(--ease-card);
+}
+@media (hover:hover){
+  .mega-menu_card:is(:hover,:focus-visible) .mega-menu_photo{clip-path:inset(0 0 4.375em 0 round .5em)}
+  .mega-menu_card:is(:hover,:focus-visible) .mega-menu_desc{transform:none}
+}
+
+/* ===== HEADER OVER GROEN / BIJ OPEN SPECIALISATIES =====
+   .is-inverse (gezet door trouw.js) als de header boven een groene sectie
+   of de footer ligt; .is-mega-light als het specialisatiepaneel open is.
+   Beide: logo en contactregel licht, de lichte knop in plaats van de
+   donkere. Alleen bij .is-inverse zonder open paneel wordt het menukader
+   beige met groene tekst; het beige verloop ligt op een eigen laag
+   (::before), zodat het kan in- en uitfaden. */
 .navbar_link,
 .navbar_topbar-link{transition:color .4s ease,opacity .35s ease,text-shadow .4s ease}
 .navbar_logo img{transition:filter .4s ease}
 .navbar_cta > .button_dark,
-.navbar_cta-alt{transition:opacity .4s ease}
+.navbar_cta-alt,
+.navbar_menu::before{transition:opacity .4s ease}
+.navbar_toggle,
+.navbar_toggle-line{transition:background-color .4s ease}
 
-/* ===== HEADER OVER GROEN =====
-   .is-inverse (gezet door trouw.js) als de header boven een groene sectie
-   of de footer ligt: logo en contactregel licht, de lichte knop, en het
-   menukader beige met groene tekst. Het beige verloop ligt op een eigen
-   laag (::before), zodat het kan in- en uitfaden. Bij een open
-   uitklapmenu heeft dat voorrang. */
 .navbar_menu{position:relative;isolation:isolate}
 .navbar_menu::before{
   content:"";
   position:absolute;
-  top:0;left:0;right:0;bottom:0;
+  inset:0;
   z-index:-1;
   border-radius:inherit;
-  background-image:linear-gradient(115deg,#f1eae0 0%,#e3d8c8 100%);
+  background-image:linear-gradient(115deg,var(--light) 0%,#e3d8c8 100%);
   opacity:0;
   pointer-events:none;
-  transition:opacity .4s ease;
 }
+
+:is(.is-inverse,.is-mega-light).navbar_component .navbar_topbar-link{color:var(--light)}
+:is(.is-inverse,.is-mega-light).navbar_component .navbar_logo img{filter:var(--logo-light)}
+:is(.is-inverse,.is-mega-light).navbar_component .navbar_cta > .button_dark{opacity:0;pointer-events:none}
+:is(.is-inverse,.is-mega-light).navbar_component .navbar_cta-alt{opacity:1;pointer-events:auto}
+
 .navbar_component.is-inverse:not(.is-mega) .navbar_menu::before{opacity:1}
-.navbar_component.is-inverse:not(.is-mega) .navbar_link{color:#415442}
-.navbar_component.is-inverse .navbar_topbar-link{color:#f1eae0}
-.navbar_component.is-inverse .navbar_logo img{filter:brightness(0) saturate(100%) invert(95%) sepia(7%) saturate(520%) hue-rotate(324deg) brightness(101%)}
-.navbar_component.is-inverse .navbar_cta > .button_dark{opacity:0;pointer-events:none}
-.navbar_component.is-inverse .navbar_cta-alt{opacity:1;pointer-events:auto}
-.navbar_toggle,
-.navbar_toggle-line{transition:background-color .4s ease}
-.navbar_component.is-inverse .navbar_toggle{background-color:#f1eae0}
-.navbar_component.is-inverse .navbar_toggle-line{background-color:#415442}
+.navbar_component.is-inverse:not(.is-mega) .navbar_link{color:var(--green)}
+.navbar_component.is-inverse .navbar_toggle{background-color:var(--light)}
+.navbar_component.is-inverse .navbar_toggle-line{background-color:var(--green)}
 
-/* Tekst op de kaarten: licht, op het groene paneel. */
-.mega-menu_card{color:#f1eae0}
-
-.navbar_component.is-mega-light .navbar_link,
-.navbar_component.is-mega-light .navbar_topbar-link{color:#f1eae0}
+.navbar_component.is-mega-light .navbar_link{color:var(--light)}
 .navbar_component.is-mega-light .navbar_link.is-mega{text-shadow:0 0 .55px currentColor,0 0 .55px currentColor}
-.navbar_component.is-mega-light .navbar_logo img{filter:brightness(0) saturate(100%) invert(95%) sepia(7%) saturate(520%) hue-rotate(324deg) brightness(101%)}
-.navbar_component.is-mega-light .navbar_cta > .button_dark{opacity:0;pointer-events:none}
-.navbar_component.is-mega-light .navbar_cta-alt{opacity:1;pointer-events:auto}
-
-/* ===== SPECIALISATIES-MENU: kaart bij hover =====
-   De naam staat boven de foto. Bij hover schuift de onderrand van het
-   fotokader (.mega-menu_photo) omhoog, met de afgeronde hoeken mee, en
-   wordt de omschrijving (.mega-menu_desc) eronder zichtbaar.
-   4.375em = hoeveel het kader omhoog schuift: van 250 naar 180 pixels hoog, ruim
-   genoeg voor drie regels omschrijving. Opmaak in het Style-panel. */
-.mega-menu_photo{
-  clip-path:inset(0 0 0 0 round 0.5em);
-  transition:clip-path .25s cubic-bezier(.22,1,.36,1);
-}
-/* De omschrijving staat in rust 5px hoger, achter de foto, en schuift
-   bij hover in hetzelfde tempo mee naar beneden. */
-.mega-menu_desc{
-  transform:translateY(-5px);
-  transition:transform .25s cubic-bezier(.22,1,.36,1);
-}
-@media (hover:hover){
-  .mega-menu_card:hover .mega-menu_photo,
-  .mega-menu_card:focus-visible .mega-menu_photo{clip-path:inset(0 0 4.375em 0 round 0.5em)}
-  .mega-menu_card:hover .mega-menu_desc,
-  .mega-menu_card:focus-visible .mega-menu_desc{transform:translateY(0)}
-}
 
 /* ===== MOBIEL MENU: open-toestand =====
    Het openklappen doet trouw.js (clip-path op het paneel). Wanneer het
@@ -239,13 +217,12 @@ html.mega-open{overflow:hidden}
 .mobile-menu_component.is-open{display:block}
 .mobile-menu_scrim{opacity:0}
 
-/* ===== INTRO-ANIMATIE: beginstand ===== */
-.js-anim .navbar_topbar,
-.js-anim .navbar_container,
-.js-anim .home-hero_cards,
-.js-anim .eyebrow_wrapper,
-.js-anim h1 + p{opacity:0}
-.js-anim h1{visibility:hidden}
+/* ===== INTRO-ANIMATIE: beginstand =====
+   Bij reduced motion animeert trouw.js niets, dus dan ook geen beginstand. */
+@media (prefers-reduced-motion:no-preference){
+  .js-anim :is(.navbar_topbar,.navbar_container,.home-hero_cards,.eyebrow_wrapper,h1 + p){opacity:0}
+  .js-anim h1{visibility:hidden}
+}
 
 /* ===== HERO-KAARTEN: op mobiel een schuifbare rij zonder balk ===== */
 .home-hero_cards{scrollbar-width:none}
@@ -260,60 +237,47 @@ html.mega-open{overflow:hidden}
    Bewuste uitzondering: .transition_component staat in het Style-panel op
    display none, zodat hij in de Designer niet over de pagina ligt.
    Live zet deze regel hem aan; het masker maakt de kolommen
-   onzichtbaar tot een transitie start. */
-.transition_component{display:flex}
-/* --cw = de echte kolombreedte: een zesde van de transitie, die op
+   onzichtbaar tot een transitie start (trouw.js animeert --p: 0 → 1 → 2).
+   --cw = de echte kolombreedte: een zesde van de transitie, die op
    brede schermen meegroeit met het venster (Style-panel). */
+.transition_component{display:flex}
 .transition_column{
-  --cw:max(20.25em, calc(100vw / 6));
+  --cw:max(var(--col),calc(100vw / 6));
   --fade:4em;
   --p:0;
-  -webkit-mask-image:linear-gradient(to right,transparent 0,#000 var(--fade),#000 calc(100% - var(--fade)),transparent 100%);
-          mask-image:linear-gradient(to right,transparent 0,#000 var(--fade),#000 calc(100% - var(--fade)),transparent 100%);
-  -webkit-mask-size:calc(var(--cw) + 2 * var(--fade)) 100%;
-          mask-size:calc(var(--cw) + 2 * var(--fade)) 100%;
-  -webkit-mask-repeat:no-repeat;
-          mask-repeat:no-repeat;
-  -webkit-mask-position:calc(-1 * var(--cw) - 2 * var(--fade) + var(--p) * (var(--cw) + var(--fade))) 0;
-          mask-position:calc(-1 * var(--cw) - 2 * var(--fade) + var(--p) * (var(--cw) + var(--fade))) 0;
+  --mask:
+    linear-gradient(to right,transparent 0,#000 var(--fade),#000 calc(100% - var(--fade)),transparent 100%)
+    calc(var(--p) * (var(--cw) + var(--fade)) - var(--cw) - 2 * var(--fade)) 0 /
+    calc(var(--cw) + 2 * var(--fade)) 100% no-repeat;
+  -webkit-mask:var(--mask);
+          mask:var(--mask);
 }
 @media screen and (max-width:767px){
   /* Mobiel: vier kolommen van een kwart breed, de rest verborgen */
   .transition_column{--cw:25vw;--fade:3vw;flex:0 0 25vw;width:25vw}
   .transition_column:nth-child(n+5){display:none}
 }
-.is-transitioning .transition_component{pointer-events:auto}
-.is-transitioning .transition_column{--p:1}
 
-/* ===== PRELOADER =====
-   Alleen bij het eerste bezoek in een sessie (is-preloading, gezet door
-   trouw-head.js). De kolommen van de paginatransitie dekken de pagina
-   af; daarboven beeldmerk, fotovak en woordmerk (.transition_loader,
-   opmaak in het Style-panel, daar op display none). */
-.is-preloading .transition_component{pointer-events:auto}
-.is-preloading .transition_column{--p:1}
+/* is-transitioning: de bezoeker komt van een andere pagina.
+   is-preloading: eerste bezoek in een sessie (gezet door trouw-head.js).
+   In beide gevallen dekken de kolommen de pagina af. Bij de preloader
+   staan daarboven beeldmerk, fotovak en woordmerk (.transition_loader,
+   opmaak in het Style-panel, daar op display none), onzichtbaar tot
+   trouw.js het overneemt, zodat het open fotovak niet even te zien is. */
+:is(.is-transitioning,.is-preloading) .transition_component{pointer-events:auto}
+:is(.is-transitioning,.is-preloading) .transition_column{--p:1}
 .is-preloading .transition_loader{display:flex}
-/* Onzichtbaar tot trouw.js het overneemt, zodat het open fotovak niet
-   even te zien is voordat het script draait. */
-.is-preloading .transition_loader>*{opacity:0}
+.is-preloading .transition_loader > *{opacity:0}
 
 /* ===== LENIS ===== */
 html.lenis,html.lenis body{height:auto}
 .lenis.lenis-smooth{scroll-behavior:auto!important}
 .lenis.lenis-smooth [data-lenis-prevent]{overscroll-behavior:contain}
 .lenis.lenis-stopped{overflow:hidden}
-/* Alleen html: overflow op body maakt van body een eigen scrollvlak, en
-   dan springt de plakkende header terug naar de bovenkant van de pagina. */
-html.menu-open{overflow:hidden}
 
+/* ===== REDUCED MOTION ===== */
 @media (prefers-reduced-motion:reduce){
-  .navbar_component{transition:none}
-  .navbar_logo{transition:none}
-  .navbar_component.is-stuck .navbar_logo{transform:none}
-  .js-anim .navbar_topbar,
-  .js-anim .navbar_container,
-  .js-anim .home-hero_cards,
-  .js-anim .eyebrow_wrapper,
-  .js-anim h1 + p{opacity:1}
-  .js-anim h1{visibility:visible}
+  .navbar_component,
+  .navbar_logo,
+  .text-roll_item{transition:none}
 }
