@@ -142,7 +142,12 @@ body::-webkit-scrollbar{width:0;height:0;display:none}
    laat worden (--mega-alpha, --mega-gloss, background-size en -position,
    backdrop-filter). Het verloop is dat van de menupil (.navbar_menu). */
 .navbar_component.is-mega .navbar_menu{background-image:none}
+/* Op de live site is het paneel dicht tot trouw.js het opent (inline
+   display). In de Designer en Editor draait deze CSS niet, daar staat
+   het paneel open (Style-panel: display block) zodat de kaarten te
+   bewerken zijn. */
 .navbar_component .mega-menu_component{
+  display:none;
   --mega-alpha:1;
   --mega-gloss:0;
   will-change:clip-path;
