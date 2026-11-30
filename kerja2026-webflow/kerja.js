@@ -2343,8 +2343,11 @@
       if (inner) inner.style.transform = reduce ? '' : 'translate3d(0,' + (hide / fh * SHIFT * fh).toFixed(1) + 'px,0)';
     }
     if (menu) {
+      /* de vaste plek van de menuknop (bottom uit de CSS), niet waar hij nu is: tijdens het scrollen schuift hij
+         uit beeld en mag hij niet van kleur wisselen */
       var m = menu.getBoundingClientRect();
-      menu.classList.toggle('is-foot-dia', window.kerjaFoot.at(m.left + m.width / 2, m.top + m.height / 2));
+      var rest = window.innerHeight - (parseFloat(getComputedStyle(menu).bottom) || 0) - menu.offsetHeight / 2;
+      menu.classList.toggle('is-foot-dia', window.kerjaFoot.at(m.left + m.width / 2, rest));
     }
   }
   function queue() { if (!queued) { queued = true; requestAnimationFrame(update); } }
@@ -2367,6 +2370,8 @@
   window.addEventListener('scroll', queue, { passive: true });
   var rt;
   window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(setup, 150); });
+  /* de menuknop schuift onderaan omhoog boven de legal-navigatie (--menu-lift op html): opnieuw kijken */
+  new MutationObserver(queue).observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
   if (window.ResizeObserver) {
     var lastH = 0;
     new ResizeObserver(function () { var h = main.offsetHeight; if (Math.abs(h - lastH) > 1) { lastH = h; queue(); } }).observe(main);
