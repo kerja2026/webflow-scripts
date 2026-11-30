@@ -221,8 +221,9 @@ html.theme-light :is(.menu_cell-frame, .volume_frame) { --menu-glass: color-mix(
    --bright-blue (#2e0cf2). In light mode en boven de footer is dat de omgekeerde kleur, zodat de lijnen
    en tekst (--light) leesbaar blijven. De korrel blijft erover liggen. */
 html .menu_component :is(.menu_cell-frame, .volume_frame) { --menu-glass: var(--bright-blue); -webkit-backdrop-filter: none; backdrop-filter: none; }
-/* bolletjes van het hoofdmenu: gevuld in de lijnkleur (blauw op het lichte menu, licht op het blauwe) */
-.menu_component .menu_cell-dot { background-color: var(--light); }
+/* bolletjes van het hoofdmenu: gevuld in de achtergrondkleur van het menu (blauw op het blauwe menu, licht
+   op het lichte), met de ring in de lijnkleur; zo lopen de lijnen niet door het bolletje */
+.menu_component .menu_cell-dot { background-color: var(--bright-blue); }
 /* tekst van het menu in --light van het menu zelf: zo wisselt hij mee boven de footer (is-foot-dia);
    anders erft hij de kleur van de pagina en valt hij weg tegen de achtergrond */
 .menu_component { color: var(--light); }
