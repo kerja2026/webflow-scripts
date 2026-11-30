@@ -144,7 +144,7 @@ body::-webkit-scrollbar{display:none}
   display:none;
   will-change:clip-path;
   background:
-    linear-gradient(180deg,rgba(241,234,224,calc(.18 * var(--mega-gloss))) 0%,rgba(241,234,224,0) 30%),
+    linear-gradient(180deg,rgba(241,234,224,calc(.18 * var(--mega-gloss))) 0%,rgba(241,234,224,0) 30%) border-box no-repeat,
     linear-gradient(115deg,rgba(141,160,137,var(--mega-alpha)) 0%,rgba(65,84,66,var(--mega-alpha)) 100%)
     transparent border-box no-repeat;
   -webkit-backdrop-filter:none;
