@@ -2957,6 +2957,38 @@
   setTimeout(function () { need.load = need.oil = need.video = true; if (need.ht) check(); else { fired = true; done(); } }, REVEAL_WAIT);
 })();
 
+/* Case-video's in de galerij (.case-media_video met data-src, casepagina's): pas laden als het kader in de buurt
+   komt (LOAD_MARGIN van het scherm vooruit) en pas afspelen als het kader voor PLAY_SHOW in beeld is (85%);
+   daaronder pauzeren. Een kader dat hoger is dan het scherm telt als 'in beeld' als het PLAY_SHOW van het
+   scherm vult. Tot de video speelt, staat het stilstaande beeld eronder (poster en .case-media_image).
+   'Reduced motion': niets laden (de video's zijn dan verborgen, kerja.css). */
+(function () {
+  var vids = document.querySelectorAll('.case-media_video[data-src]');
+  if (!vids.length || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var PLAY_SHOW = 0.85, LOAD_MARGIN = '75% 0px';
+  function load(v) {
+    if (v.getAttribute('src')) return;
+    v.muted = true; v.loop = true; v.playsInline = true;
+    v.preload = 'auto';
+    v.src = v.getAttribute('data-src');
+    v.load();
+  }
+  function play(v) { load(v); var p = v.play(); if (p && p.catch) p.catch(function () {}); }
+  if (!('IntersectionObserver' in window)) { Array.prototype.forEach.call(vids, play); return; }
+  var near = new IntersectionObserver(function (es) {
+    es.forEach(function (e) { if (e.isIntersecting) { load(e.target); near.unobserve(e.target); } });
+  }, { rootMargin: LOAD_MARGIN });
+  var steps = []; for (var i = 0; i <= 20; i++) steps.push(i / 20);
+  var seen = new IntersectionObserver(function (es) {
+    es.forEach(function (e) {
+      var v = e.target, h = e.boundingClientRect.height, vh = e.rootBounds ? e.rootBounds.height : window.innerHeight;
+      var shown = e.intersectionRect.height / Math.max(1, Math.min(h, vh));
+      if (e.isIntersecting && shown >= PLAY_SHOW - 0.001) play(v); else if (!v.paused) v.pause();
+    });
+  }, { threshold: steps });
+  Array.prototype.forEach.call(vids, function (v) { v.muted = true; near.observe(v); seen.observe(v); });
+})();
+
 /* Connect-formulier ([data-cf], pagina Connect 2): een aanvraag in stappen, met rechts een overzicht van de antwoorden.
    - opbouw en opmaak staan in Webflow: per stap een blok [data-cf-step="sleutel"] met data-cf-type
      (text, email, one = één keuze, many = meerdere keuzes, review = controleren en versturen) en
