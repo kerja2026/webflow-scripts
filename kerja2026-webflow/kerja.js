@@ -1,5 +1,5 @@
 /* Kerja 2026 — kerja.js
-   Geladen: sitebreed, footer, na lenis.min.js
+   Geladen: sitebreed, footer, na lenis.min.js.
    Lenis, ankers, menu en scrollstatus, FAQ, split-hover, dots-lines, zigzag, woord-hover, logo, pagina-overgang en light/dark mode, cursor, coming soon, hero-gradient, scrollbalk, muziek, doorlopende navigatie, footer-gradient, work-cases.
    Bron: github.com/kerja2026/webflow-scripts, map kerja2026-webflow. Wijzig hier, niet in Webflow. */
 
