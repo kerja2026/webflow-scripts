@@ -2777,7 +2777,8 @@
    kader, anders het beeld in het kader). Daarna verdwijnen de ringen grillig van boven naar beneden in
    REVEAL_DUR ms en komt de video (.case-media_video) in volle kleur tevoorschijn, cel voor cel.
    - start als laatste: na het laden van de pagina, na de olievlek (kerja-oil-done) en als de video kan spelen;
-     vangnet REVEAL_WAIT ms. De video begint dan vooraan.
+     vangnet REVEAL_WAIT ms. De video staat dan stil op het eerste beeld en begint te spelen zodra PLAY_AT
+     (85%) van de halftone verdwenen is.
    - per cel een drempel (richting + grillige wolk + korrel), als textuur naar de shader; dezelfde cellen
      vormen het masker van de video (2D-canvas als mask-image), zodat ring en video precies wisselen.
    - voor de onthulling zijn foto en video verborgen (kerja.css, [data-case-reveal]); daarna .is-revealed.
@@ -2785,7 +2786,7 @@
 (function () {
   var box = document.querySelector('.case-media[data-case-reveal]');
   if (!box) return;
-  var REVEAL_DUR = 1200, REVEAL_DELAY = 250, REVEAL_WAIT = 6000, PITCH = 72, EDGE = 0.06, SEED = 5.3;
+  var REVEAL_DUR = 1200, REVEAL_DELAY = 250, REVEAL_WAIT = 6000, PITCH = 72, EDGE = 0.06, SEED = 5.3, PLAY_AT = 0.85;
   var img = box.querySelector('.case-media_image'), vid = box.querySelector('.case-media_video');
   var root = document.documentElement;
   function done() {
@@ -2914,18 +2915,20 @@
     gl.uniform2f(U.res, cv.width, cv.height); gl.uniform1f(U.prog, prog);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
-  var t0 = 0;
+  var t0 = 0, playing = false;
+  function play() { playing = true; try { var p = vid.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {} }
   function step(now) {
     var k = Math.min(1, (now - t0) / REVEAL_DUR);
     prog = (k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2) * 1.01;   // ease-in-out
     paintMask(); draw();
+    if (!playing && prog >= PLAY_AT) play();   // de video speelt pas als 85% van de halftone weg is
     if (k < 1) requestAnimationFrame(step);
     else { if (cv.parentNode) cv.parentNode.removeChild(cv); done(); }
   }
   function start() {
     if (running) return; running = true;
     if (!ready) { done(); return; }
-    try { vid.currentTime = 0; var p = vid.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+    try { vid.pause(); vid.currentTime = 0; } catch (e) {}   // stil op het eerste beeld tijdens de onthulling
     t0 = performance.now(); requestAnimationFrame(step);
   }
 
