@@ -805,6 +805,8 @@
                doet de preloader niet
      swap    = hoe lang elke foto blijft staan
      appear  = logo verschijnt
+     intro   = hoe lang het hele logo in beeld staat voordat het fotovak
+               opengaat
      open    = fotovak gaat open
      close   = fotovak gaat dicht, logo komt samen
      hold    = hoe lang het hele logo blijft staan
@@ -814,6 +816,7 @@
     maxWait: 6,
     swap: 0.3,
     appear: 0.5,
+    intro: 0.75,
     open: 0.7,
     close: 0.6,
     hold: 0.25,
@@ -909,8 +912,19 @@
         if (shots.length) show((current + 1) % shots.length);
         timer = gsap.delayedCall(PL.swap, next);
       };
+      /* Het fotovak gaat pas open als het logo is verschenen en daarna
+         PL.intro seconden heeft stilgestaan. Is er dan al een foto binnen,
+         dan gaat het vak meteen open; anders bij de eerste foto. */
+      var gateOpen = false;
+      var waiting = false;
+      gsap.delayedCall(PL.appear + PL.intro, function () {
+        gateOpen = true;
+        if (waiting) open();
+      });
+
       var open = function () {
         if (opened) return;
+        if (!gateOpen) { waiting = true; return; }
         opened = true;
         show(0);
         gsap.to(media, { width: openState.width, marginLeft: openState.marginLeft, marginRight: openState.marginRight, duration: PL.open, ease: PL.ease });
