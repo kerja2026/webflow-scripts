@@ -2772,6 +2772,191 @@
   }
 })();
 
+/* Hero-onthulling (casepagina's, .case-media met data-case-reveal): bij binnenkomst toont het kader eerst de
+   halftone van ringen zoals op Work, gemaakt uit dezelfde foto als de case op Work (data-halftone-src op het
+   kader, anders het beeld in het kader). Daarna verdwijnen de ringen grillig van boven naar beneden in
+   REVEAL_DUR ms en komt de video (.case-media_video) in volle kleur tevoorschijn, cel voor cel.
+   - start als laatste: na het laden van de pagina, na de olievlek (kerja-oil-done) en als de video kan spelen;
+     vangnet REVEAL_WAIT ms. De video begint dan vooraan.
+   - per cel een drempel (richting + grillige wolk + korrel), als textuur naar de shader; dezelfde cellen
+     vormen het masker van de video (2D-canvas als mask-image), zodat ring en video precies wisselen.
+   - voor de onthulling zijn foto en video verborgen (kerja.css, [data-case-reveal]); daarna .is-revealed.
+   - zonder WebGL, als de foto niet laadt of bij 'reduced motion': meteen het eindbeeld. */
+(function () {
+  var box = document.querySelector('.case-media[data-case-reveal]');
+  if (!box) return;
+  var REVEAL_DUR = 1200, REVEAL_DELAY = 250, REVEAL_WAIT = 6000, PITCH = 72, EDGE = 0.06, SEED = 5.3;
+  var img = box.querySelector('.case-media_image'), vid = box.querySelector('.case-media_video');
+  var root = document.documentElement;
+  function done() {
+    box.classList.add('is-revealed');
+    if (vid) { vid.style.webkitMaskImage = ''; vid.style.maskImage = ''; }
+  }
+  if (!img || !vid || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { done(); return; }
+  var FS = [
+    'precision highp float;',
+    'uniform sampler2D tc;uniform sampler2D thr;uniform vec3 paper;uniform vec2 res;uniform vec2 sc;uniform vec2 off;',
+    'uniform float cellpx;uniform float seed;uniform float K;uniform float prog;varying vec2 v;',
+    'float h(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}',
+    'float n(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}',
+    'float fbm(vec2 q){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*n(q);q=q*2.03+17.;a*=.5;}return s;}',
+    'vec3 img(vec2 u){return texture2D(tc,off+clamp(u,0.,1.)*sc).rgb;}',
+    'void main(){vec2 px=(v-.5)*res;float cell=max(cellpx,1.);float ca=.7071;mat2 R=mat2(ca,-ca,ca,ca);mat2 Ri=mat2(ca,ca,-ca,ca);',
+    '  vec2 ci=floor(R*px/cell)+.5;float aa=1.2/cell;vec2 cpx=Ri*ci*cell;vec2 f=R*(px-cpx)/cell;',
+    /* zelfde ringen als Work: lichte delen leeg, grillige rand */
+    '  vec2 cc=cpx/res+.5;vec3 c0=img(cc);float lum=dot(c0,vec3(.299,.587,.114));float dk=clamp((1.-lum-.32)*1.6,0.,1.);',
+    '  vec2 cq=vec2(cc.x*res.x/res.y,cc.y);float ed=min(min(cc.x,1.-cc.x),min(cc.y,1.-cc.y));float en=ed+(fbm(cq*5.+seed*3.1)-.5)*.1;',
+    '  float fall=smoothstep(0.,' + EDGE.toFixed(3) + ',en);dk*=mix(.3,1.,fall);float keep=step(h(ci+seed*1.3),fall*1.25);',
+    /* onthulling: is de voortgang voorbij de drempel van de cel, dan is de ring weg */
+    '  float t=texture2D(thr,(ci+K)/(2.*K+1.)).r;keep*=step(prog,t);',
+    '  float rad=.14+.34*dk;float wid=.06+.14*dk;float dd=length(f);',
+    '  float ring=smoothstep(rad-wid*.5-aa,rad-wid*.5,dd)*(1.-smoothstep(rad+wid*.5,rad+wid*.5+aa,dd));',
+    '  float fill=(1.-smoothstep(rad-aa,rad,dd))*smoothstep(.82,1.,dk);',
+    '  float cov=max(ring,fill)*step(.03,dk)*keep;',
+    /* premultiplied, zoals op Work */
+    '  gl_FragColor=vec4(paper*cov,cov);}'
+  ].join('\n');
+  function hh(x, y) { var s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); }
+  function vn(x, y) {
+    var ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
+    fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+    var a = hh(ix, iy), b = hh(ix + 1, iy), c = hh(ix, iy + 1), d = hh(ix + 1, iy + 1);
+    return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+  }
+  function fbm(x, y) { var s = 0, a = .5; for (var i = 0; i < 4; i++) { s += a * vn(x, y); x = x * 2.03 + 17; y = y * 2.03 + 17; a *= .5; } return s; }
+  function rgb(str, fb) {
+    var m = (str || '').match(/[\d.]+/g);
+    if (m && m.length >= 3 && str.indexOf('rgb') > -1) return [m[0] / 255, m[1] / 255, m[2] / 255];
+    var hx = (str || '').trim().replace('#', '');
+    if (/^[0-9a-f]{6}$/i.test(hx)) return [parseInt(hx.slice(0, 2), 16) / 255, parseInt(hx.slice(2, 4), 16) / 255, parseInt(hx.slice(4, 6), 16) / 255];
+    return fb;
+  }
+
+  var cv = document.createElement('canvas');
+  cv.className = 'case-media_canvas';
+  cv.setAttribute('aria-hidden', 'true');
+  var gl = cv.getContext('webgl', { antialias: false, premultipliedAlpha: true });
+  if (!gl) { done(); return; }
+  function sh(t, s) { var x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); return x; }
+  var pr = gl.createProgram();
+  gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec2 a;varying vec2 v;void main(){v=a*.5+.5;gl_Position=vec4(a,0.,1.);}'));
+  gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS));
+  gl.linkProgram(pr);
+  if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { done(); return; }
+  gl.useProgram(pr);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  var al = gl.getAttribLocation(pr, 'a');
+  gl.enableVertexAttribArray(al);
+  gl.vertexAttribPointer(al, 2, gl.FLOAT, false, 0, 0);
+  var U = {};
+  ['tc', 'thr', 'paper', 'res', 'sc', 'off', 'cellpx', 'seed', 'K', 'prog'].forEach(function (k) { U[k] = gl.getUniformLocation(pr, k); });
+  gl.uniform1i(U.tc, 0); gl.uniform1i(U.thr, 1); gl.uniform1f(U.seed, SEED);
+  function tex(unit, filter) {
+    var t = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return t;
+  }
+  var thrTex = tex(1, gl.NEAREST);
+  var mk = document.createElement('canvas'), mx = mk.getContext('2d');
+  var dpr = Math.min(2, window.devicePixelRatio || 1);
+  var W = 1, H = 1, cellCss = 8, cells = [], ptr = 0, iw = 1, ih = 1, ready = false, prog = 0, running = false;
+
+  /* raster, drempels en masker opnieuw opbouwen (bij het opzetten en als het kader van maat verandert) */
+  function layout() {
+    var r = vid.getBoundingClientRect(); W = Math.max(1, r.width); H = Math.max(1, r.height);
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); gl.viewport(0, 0, cv.width, cv.height);
+    var s = Math.max(cv.width / iw, cv.height / ih), sx = cv.width / (iw * s), sy = cv.height / (ih * s);
+    gl.uniform2f(U.sc, sx, sy); gl.uniform2f(U.off, (1 - sx) / 2, (1 - sy) / 2);
+    var cellpx = cv.width / PITCH; cellCss = cellpx / dpr; gl.uniform1f(U.cellpx, cellpx);
+    /* drempel per cel (0..1): van boven naar beneden + grillige wolk (fbm) + korrel per cel */
+    var K = Math.ceil(Math.sqrt(cv.width * cv.width + cv.height * cv.height) / 2 / cellpx) + 2;
+    var N = 2 * K + 1, data = new Uint8Array(N * N * 4), ca = Math.SQRT1_2;
+    cells = [];
+    for (var j = 0; j < N; j++) for (var i = 0; i < N; i++) {
+      var gx = i - K + .5, gy = j - K + .5;
+      var px = (gx * ca - gy * ca) * cellpx, py = (gx * ca + gy * ca) * cellpx;   // midden van de cel, y omhoog
+      var xn = px / cv.width + .5, yn = py / cv.height + .5;
+      var t = (1 - yn) * .7 + (fbm(xn * 3 * W / H + SEED, yn * 3 + SEED) - .5) * .45 + (hh(gx + SEED, gy) - .5) * .16 + .14;
+      t = Math.round(Math.min(.995, Math.max(.005, t)) * 255);
+      var o = (j * N + i) * 4; data[o] = data[o + 1] = data[o + 2] = t; data[o + 3] = 255;
+      if (xn > -.05 && xn < 1.05 && yn > -.05 && yn < 1.05) cells.push({ t: t / 255, x: px / dpr, y: py / dpr });
+    }
+    cells.sort(function (a, b) { return a.t - b.t; });
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, thrTex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);   // de drempels niet spiegelen (geldt ook voor ruwe data)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+    gl.uniform1f(U.K, K);
+    mk.width = Math.round(W); mk.height = Math.round(H); ptr = 0; mx.clearRect(0, 0, mk.width, mk.height);
+    paintMask(true); draw();
+  }
+  /* masker: elke onthulde cel als ruit (het raster staat 45 graden gedraaid), net iets groter tegen naden */
+  function paintMask(force) {
+    var r = cellCss * .5 * 1.04 * 2 * Math.SQRT1_2, any = false;
+    mx.fillStyle = '#000';
+    while (ptr < cells.length && cells[ptr].t <= prog) {
+      var c = cells[ptr++], x = W / 2 + c.x, y = H / 2 - c.y;
+      mx.beginPath(); mx.moveTo(x, y - r); mx.lineTo(x + r, y); mx.lineTo(x, y + r); mx.lineTo(x - r, y); mx.closePath(); mx.fill();
+      any = true;
+    }
+    if (any || force) {
+      var u = 'url(' + mk.toDataURL() + ')';
+      vid.style.webkitMaskImage = u; vid.style.maskImage = u;
+      vid.style.webkitMaskSize = vid.style.maskSize = '100% 100%';
+      vid.style.webkitMaskRepeat = vid.style.maskRepeat = 'no-repeat';
+    }
+  }
+  function draw() {
+    if (!ready) return;
+    gl.uniform3fv(U.paper, rgb(getComputedStyle(box).getPropertyValue('--light'), [.918, .89, .855]));
+    gl.uniform2f(U.res, cv.width, cv.height); gl.uniform1f(U.prog, prog);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  var t0 = 0;
+  function step(now) {
+    var k = Math.min(1, (now - t0) / REVEAL_DUR);
+    prog = (k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2) * 1.01;   // ease-in-out
+    paintMask(); draw();
+    if (k < 1) requestAnimationFrame(step);
+    else { if (cv.parentNode) cv.parentNode.removeChild(cv); done(); }
+  }
+  function start() {
+    if (running) return; running = true;
+    if (!ready) { done(); return; }
+    try { vid.currentTime = 0; var p = vid.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+    t0 = performance.now(); requestAnimationFrame(step);
+  }
+
+  var src = new Image();
+  src.crossOrigin = 'anonymous';
+  src.onload = function () {
+    if (box.classList.contains('is-revealed')) return;   // te laat: het eindbeeld staat al
+    iw = src.naturalWidth; ih = src.naturalHeight;
+    tex(0, gl.LINEAR);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); } catch (err) { done(); return; }
+    ready = true;
+    box.appendChild(cv);
+    layout();
+    if (window.ResizeObserver) new ResizeObserver(function () { if (!running) layout(); }).observe(box);
+    /* kleur volgen bij light/dark mode */
+    new MutationObserver(function () { if (cv.parentNode) setTimeout(draw, 650); draw(); }).observe(root, { attributes: true, attributeFilter: ['class'] });
+    need.ht = true; check();
+  };
+  src.onerror = done;
+  src.src = box.getAttribute('data-halftone-src') || img.currentSrc || img.src;
+
+  /* starten als laatste: pagina geladen + olievlek klaar + video kan spelen + halftone staat */
+  var need = { load: document.readyState === 'complete', oil: !window.kerjaOilIn, video: vid.readyState >= 3, ht: false }, fired = false;
+  function check() { if (!fired && need.load && need.oil && need.video && need.ht) { fired = true; setTimeout(start, REVEAL_DELAY); } }
+  window.addEventListener('load', function () { need.load = true; check(); }, { once: true });
+  window.addEventListener('kerja-oil-done', function () { need.oil = true; check(); }, { once: true });
+  vid.addEventListener('canplay', function () { need.video = true; check(); }, { once: true });
+  setTimeout(function () { need.load = need.oil = need.video = true; if (need.ht) check(); else { fired = true; done(); } }, REVEAL_WAIT);
+})();
+
 /* Connect-formulier ([data-cf], pagina Connect 2): een aanvraag in stappen, met rechts een overzicht van de antwoorden.
    - opbouw en opmaak staan in Webflow: per stap een blok [data-cf-step="sleutel"] met data-cf-type
      (text, email, one = één keuze, many = meerdere keuzes, review = controleren en versturen) en
