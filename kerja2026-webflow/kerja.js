@@ -2778,7 +2778,9 @@
    REVEAL_DUR ms en komt de video (.case-media_video) in volle kleur tevoorschijn, cel voor cel.
    - start als laatste: na het laden van de pagina, na de olievlek (kerja-oil-done) en als de video kan spelen;
      vangnet REVEAL_WAIT ms. De video staat dan stil op het eerste beeld en begint te spelen zodra PLAY_AT
-     (85%) van de halftone verdwenen is.
+     (85%) van de halftone verdwenen is. Stilzetten gaat met playbackRate 0, niet met pause(): een video die
+     het script zelf weer moet starten, mag de browser weigeren. De video blijft dus 'spelend' en gedempt;
+     lukt starten toch niet, dan nog eens bij het volgende scrollen, tikken of klikken.
    - per cel een drempel (richting + grillige wolk + korrel), als textuur naar de shader; dezelfde cellen
      vormen het masker van de video (2D-canvas als mask-image), zodat ring en video precies wisselen.
    - voor de onthulling zijn foto en video verborgen (kerja.css, [data-case-reveal]); daarna .is-revealed.
@@ -2791,6 +2793,8 @@
   var root = document.documentElement;
   function done() {
     box.classList.add('is-revealed');
+    if (vid && vid.playbackRate === 0) vid.playbackRate = 1;
+    if (vid && vid.paused && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) kick();
     if (vid) { vid.style.webkitMaskImage = ''; vid.style.maskImage = ''; }
   }
   if (!img || !vid || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { done(); return; }
@@ -2916,7 +2920,19 @@
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   var t0 = 0, playing = false;
-  function play() { playing = true; try { var p = vid.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {} }
+  function kick() {
+    vid.muted = true; vid.defaultMuted = true; vid.playsInline = true;
+    try {
+      var p = vid.play();
+      if (p && p.catch) p.catch(function (err) {
+        if (window.console) console.warn('kerja hero-video:', err && err.name);
+        var again = function () { off(); kick(); };
+        var off = function () { ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(function (t) { window.removeEventListener(t, again); }); };
+        ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(function (t) { window.addEventListener(t, again, { passive: true }); });
+      });
+    } catch (e) {}
+  }
+  function play() { playing = true; vid.playbackRate = 1; if (vid.paused) kick(); }
   function step(now) {
     var k = Math.min(1, (now - t0) / REVEAL_DUR);
     prog = (k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2) * 1.01;   // ease-in-out
@@ -2928,7 +2944,8 @@
   function start() {
     if (running) return; running = true;
     if (!ready) { done(); return; }
-    try { vid.pause(); vid.currentTime = 0; } catch (e) {}   // stil op het eerste beeld tijdens de onthulling
+    try { vid.currentTime = 0; vid.playbackRate = 0; } catch (e) {}   // stil op het eerste beeld tijdens de onthulling
+    if (vid.paused) kick();
     t0 = performance.now(); requestAnimationFrame(step);
   }
 
