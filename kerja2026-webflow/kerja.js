@@ -767,7 +767,7 @@
   var KEY = 'kerja-pt';
   var THEME_KEY = 'kerja-theme';
   /* .work-cases_visual: de case als geheel (foto, halftone-canvas en kader), anders blijft de halftone staan */
-  var SEL = 'h1,h2,h3,h4,h5,h6,p,img,svg,a,.dots-line_component,.menu_component,.text-size-tiny,[data-greeting],.hero_payoff,.theme-switch_component,.work-cases_visual';
+  var SEL = 'h1,h2,h3,h4,h5,h6,p,img,svg,a,.dots-line_component,.menu_component,.text-size-tiny,[data-greeting],.hero_payoff,.theme-switch_component,.work-cases_visual,.hero_wordmark';
   var STATEMENT = '[data-word-hover], .statement_heading, .footer_heading, .about_heading';
   var OUT = 1000, IN = 1000; // ms waarin alles in beeld verdwijnt of verschijnt
   var SPIN = 500; // ms dat de switch draait voordat de wissel begint (gelijk aan de transition in Webflow)
@@ -1294,6 +1294,14 @@
   var host = document.querySelector('[data-haze]');
   if (!host) { root.classList.remove('pt-oil'); return; }
   var hero = host.parentElement;
+  /* elementen in de hero, plus de intro ([data-hero-fit]) als die in een eigen sectie onder de hero staat:
+     die ligt nog op de doorloop van de gradient en doet mee met diapositief en uitwijken */
+  function inHero(sel) {
+    var list = Array.prototype.slice.call(hero.querySelectorAll(sel));
+    var intro = document.querySelector('[data-hero-fit]');
+    if (intro && !hero.contains(intro)) list = list.concat(Array.prototype.slice.call(intro.querySelectorAll(sel)));
+    return list;
+  }
   /* Home: volle gradient. data-haze="subtle" (vervolgpagina's): het licht alleen zwak, bovenaan */
   var SUBTLE = host.getAttribute('data-haze') === 'subtle';
   var L_AMT = SUBTLE ? .45 : 1.05, L_Y = SUBTLE ? 1.02 : .7, L_W = SUBTLE ? .55 : .42, GLOW = SUBTLE ? .1 : .28;
@@ -1394,8 +1402,8 @@
   function collect() {
     targets = [];
     Array.prototype.forEach.call(document.querySelectorAll('.hero_logo, .hero_payoff, .theme-switch_component'), function (el) { targets.push(el); });
-    Array.prototype.forEach.call(hero.querySelectorAll('.statement_heading'), function (h) { targets = targets.concat(words(h)); });
-    Array.prototype.forEach.call(hero.querySelectorAll('[data-greeting], .heading-style-h6, .dots-line_component, .text-size-small, .email_link, .volume_component, p:not(.statement_heading)'), function (el) {
+    inHero('.statement_heading').forEach(function (h) { targets = targets.concat(words(h)); });
+    inHero('[data-greeting], .heading-style-h6, .dots-line_component, .text-size-small, .email_link, .volume_component, p:not(.statement_heading)').forEach(function (el) {
       if (targets.indexOf(el) < 0 && !el.querySelector('.pt-word, .word-hover_word')) targets.push(el);
     });
     targets.forEach(function (el) { el.classList.add('haze-target'); });
@@ -1413,7 +1421,7 @@
   var boxGoal = new Float32Array(NB * 4), box = new Float32Array(NB * 4), soft = .08;
   for (var bi = 0; bi < NB; bi++) { boxGoal[bi * 4 + 2] = -1; box[bi * 4 + 2] = -1; }
   function measureBoxes(r) {
-    var els = Array.prototype.slice.call(document.querySelectorAll(FIXED_BLOCKS)).concat(Array.prototype.slice.call(hero.querySelectorAll(BLOCKS)));
+    var els = Array.prototype.slice.call(document.querySelectorAll(FIXED_BLOCKS)).concat(inHero(BLOCKS));
     var n = 0, H = r.height || 1;
     soft = SOFT / H;
     for (var i = 0; i < els.length && n < NB; i++) {
@@ -2307,8 +2315,9 @@
    - vanaf 992px: de zin in data-hero-fit (leeg = de tekst tot en met de tweede punt) vult de eerste regel,
      na het inspringen naast 'Hello', precies tot de rechterrand. Het e-mailadres staat rechts erboven (kerja.css).
    - smaller: het langste woord past net in de breedte, zonder inspringen
-   - de kop blijft altijd boven het menu en de kleine tekst onderin het scherm; past hij niet, dan wordt hij
-     kleiner (nooit kleiner dan de maat uit Webflow)
+   - staat de kop in de hero, dan blijft hij altijd boven het menu en de kleine tekst onderin het scherm; past
+     hij niet, dan wordt hij kleiner (nooit kleiner dan de maat uit Webflow). In een eigen sectie onder de hero
+     (section_intro) geldt dat niet.
    - maat in rem, opnieuw bij het laden van het lettertype en bij een andere schermbreedte
    - zonder script blijft de opmaak uit Webflow staan (is-fit zet de nieuwe opmaak aan) */
 (function () {
@@ -2357,7 +2366,8 @@
     var bottomEl = intro.parentNode.querySelector('.hero_statement');
     var reserve = vw >= 768 && bottomEl ? 40 + bottomEl.offsetHeight + 3 * rem : 40 + 3.6875 * rem + rem;
     var limit = vh - reserve;
-    for (var i = 0; i < 12; i++) {
+    /* alleen als de kop in de hero staat; in een eigen sectie eronder mag hij doorlopen */
+    for (var i = 0; intro.closest('.section_hero') && i < 12; i++) {
       var over = head.getBoundingClientRect().bottom + window.scrollY - limit;
       if (over <= 1 || fs <= base) break;
       fs = Math.max(base, fs * Math.max(.8, 1 - over / head.offsetHeight * .6));
