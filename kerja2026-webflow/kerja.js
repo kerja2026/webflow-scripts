@@ -1405,7 +1405,10 @@
   function collect() {
     targets = [];
     Array.prototype.forEach.call(document.querySelectorAll('.hero_logo, .hero_payoff, .theme-switch_component'), function (el) { targets.push(el); });
-    inHero('.statement_heading').forEach(function (h) { targets = targets.concat(words(h)); });
+    /* het logo midden/links bovenin (Home) wisselt als geheel mee */
+    inHero('.hero_logo-wrap').forEach(function (el) { targets.push(el); });
+    /* statements en teksten met woord-hover (zoals de korte beschrijving bovenaan Home): per woord */
+    inHero('.statement_heading, [data-word-hover]').forEach(function (h) { targets = targets.concat(words(h)); });
     inHero('[data-greeting], .heading-style-h6, .dots-line_component, .text-size-small, .email_link, .volume_component, p:not(.statement_heading)').forEach(function (el) {
       if (targets.indexOf(el) < 0 && !el.querySelector('.pt-word, .word-hover_word')) targets.push(el);
     });
