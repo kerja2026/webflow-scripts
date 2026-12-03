@@ -1,6 +1,6 @@
 /* Kerja 2026 — kerja.js
    Geladen: sitebreed, footer, na lenis.min.js.
-   Lenis, ankers, menu en scrollstatus, FAQ, split-hover, dots-lines, zigzag, woord-hover, logo, pagina-overgang en light/dark mode, cursor, coming soon, hero-gradient, scrollbalk, muziek, doorlopende navigatie, footer-gradient, intro verbreden, hero-logo, about in licht, work-cases.
+   Lenis, ankers, menu en scrollstatus, FAQ, split-hover, dots-lines, zigzag, woord-hover, logo, pagina-overgang en light/dark mode, cursor, coming soon, hero-gradient, scrollbalk, muziek, doorlopende navigatie, footer-gradient, intro verbreden, hero-logo, K op Home, about in licht, work-cases.
    Bron: github.com/kerja2026/webflow-scripts, map kerja2026-webflow. Wijzig hier, niet in Webflow. */
 
 /* Lenis smooth scroll */
@@ -2556,6 +2556,21 @@
   document.addEventListener('visibilitychange', kick);
   /* light/dark mode: opnieuw tekenen (reduced motion staat anders stil) */
   new MutationObserver(function () { settled = false; kick(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+})();
+
+/* K linksboven op Home (.hero_logo naast .hero_logo-wrap): zolang het logo in het midden van de hero in beeld
+   is, staat de K boven het scherm (kerja.css). Is het logo naar boven uit beeld gescrold, dan krijgt html
+   k-show en schuift de K van boven in beeld, met dezelfde beweging als bij het scrollen (html.is-scrolling:
+   tijdens het scrollen blijft hij boven en komt hij in beeld zodra de pagina stilstaat). Terug naar boven
+   scrollen: de K gaat weer weg. Vervolgpagina's: geen .hero_logo-wrap, dus de K staat er altijd. */
+(function () {
+  var wrap = document.querySelector('.hero_logo-wrap');
+  if (!wrap || !window.IntersectionObserver) { document.documentElement.classList.add('k-show'); return; }
+  var root = document.documentElement;
+  new IntersectionObserver(function (es) {
+    var e = es[0];
+    root.classList.toggle('k-show', !e.isIntersecting && e.boundingClientRect.bottom < 0);
+  }).observe(wrap);
 })();
 
 /* About in licht (.section_about, Home): zodra de sectie voor ABOUT_SHOW in beeld is, krijgt ze is-light en
