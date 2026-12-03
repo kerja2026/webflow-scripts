@@ -2405,14 +2405,15 @@
 })();
 
 /* Logo in de hero (.hero_logo-wrap met inline SVG, Home): verschijnt als laatste van alle onderdelen, na de
-   preloader en de opbouw van de pagina (event kerja-built), per lettergroep (K, ER, J, A, punt) in willekeurige
-   volgorde: elke groep komt van iets lager omhoog en wordt zichtbaar (kerja.css, is-in), STAGGER ms na elkaar.
+   preloader en de opbouw van de pagina (event kerja-built), per lettergroep (K, ER, J, A, punt): net als de
+   woorden bij de opbouw verschijnt elke groep abrupt, zonder fade of beweging, op een willekeurig moment
+   binnen DUR ms (kerja.css: is-appear verbergt, is-in toont).
    Zonder script of bij 'reduced motion' staat het logo er gewoon. */
 (function () {
   var wrap = document.querySelector('.hero_logo-wrap');
   var svg = wrap && wrap.querySelector('svg');
   if (!svg || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  var STAGGER = 120, AFTER = 250;   // ms tussen de groepen, en na de opbouw
+  var DUR = 700, AFTER = 250;   // ms waarbinnen de groepen verschijnen, en wachttijd na de opbouw
   var shapes = Array.prototype.slice.call(svg.querySelectorAll('path, polygon, rect'));
   if (!shapes.length) return;
   /* groepen: elke vorm apart, behalve de tweede en derde samen (E en R) */
@@ -2423,10 +2424,8 @@
   function play() {
     if (played) return;
     played = true;
-    var order = groups.slice();
-    for (var i = order.length - 1; i > 0; i--) { var j = Math.random() * (i + 1) | 0, t = order[i]; order[i] = order[j]; order[j] = t; }
-    order.forEach(function (g, k) {
-      setTimeout(function () { g.forEach(function (el) { el.classList.add('is-in'); }); }, AFTER + k * STAGGER);
+    groups.forEach(function (g) {
+      setTimeout(function () { g.forEach(function (el) { el.classList.add('is-in'); }); }, AFTER + Math.random() * DUR);
     });
   }
   if (window.kerjaBuilt) play();
