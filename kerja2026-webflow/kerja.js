@@ -2315,8 +2315,8 @@
 /* Intro op Home ([data-hero-fit] op .intro_component, sectie onder de hero): de grote tekst (.statement_heading).
    Lettermaat: met het echte lettertype uitgerekend, zo dat op volle breedte de zin in data-hero-fit (leeg = de
    tekst tot en met de tweede punt) na het inspringen naast 'Hello' precies tot de rechterrand loopt. In rem.
-   Verbreden (vanaf 992px): de tekst begint als smalle kolom in het midden (START_W van de breedte) en wordt
-   met het scrollen breder. Dat begint zodra de tekst voor START_AT in beeld is en is klaar als de tekst in het
+   Verbreden (vanaf 992px): de tekst begint als smalle kolom aan de rechterkant (START_W van de breedte, ANCHOR)
+   en wordt met het scrollen breder naar links. Dat begint zodra de tekst voor START_AT in beeld is en is klaar als de tekst in het
    midden van het venster staat. Eindstand: links gelijk met het menublokje (padding-global), rechts met de
    rechtermarge. De lettermaat blijft gelijk; de regels breken opnieuw af. Voor de berekening tellen vaste
    hoogtes (begin- en eindstand), zodat het korter worden van de tekst de voortgang niet verstoort.
@@ -2330,6 +2330,7 @@
   var root = document.documentElement;
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var START_W = 0.52, START_AT = 0.55, MIN_W = 992;
+  var ANCHOR = 1;        // waar de smalle kolom begint: 0 = links, 0.5 = midden, 1 = rechts (groeit dan naar links)
   var TRACK = -0.01;     // letterspatiëring in em, gelijk aan kerja.css
   var probe = document.createElement('span');
   probe.setAttribute('aria-hidden', 'true');
@@ -2381,7 +2382,7 @@
     var p = a > b ? Math.min(1, Math.max(0, (a - top) / (a - b))) : 1;
     var w = full * (START_W + (1 - START_W) * p);
     box.style.width = (w / rem).toFixed(4) + 'rem';
-    box.style.marginLeft = ((full - w) / 2 / rem).toFixed(4) + 'rem';
+    box.style.marginLeft = ((full - w) * ANCHOR / rem).toFixed(4) + 'rem';
   }
   measure(true);
   window.addEventListener('scroll', function () { if (!queued) { queued = true; requestAnimationFrame(update); } }, { passive: true });
