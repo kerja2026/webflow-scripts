@@ -150,7 +150,7 @@ html.dl-anim .dots-line_component.is-in .dots-line_line { flex-grow: 1; }
    zodat er geen flits is voordat de onderdelen een voor een verschijnen.
    [data-greeting] = begroeting op Home, doet ook mee. */
 .pt-hide { visibility: hidden !important; }
-html.pt-enter :is(h1, h2, h3, h4, h5, h6, p, img, svg, a, .dots-line_component, .menu_component, .text-size-tiny, [data-greeting], .hero_payoff, .theme-switch_component, .work-cases_visual, .hero_wordmark) { visibility: hidden !important; }
+html.pt-enter :is(h1, h2, h3, h4, h5, h6, p, img, svg, a, .dots-line_component, .menu_component, .text-size-tiny, [data-greeting], .hero_payoff, .theme-switch_component, .work-cases_visual) { visibility: hidden !important; }
 
 /* Begroeting en afscheid in een ander schrift: Articulat CF heeft geen Japanse, Arabische of Cyrillische tekens.
    Het script zet lang (en dir voor Arabisch) op [data-greeting]. Fonts: Noto Sans via Google Fonts,
@@ -342,24 +342,21 @@ html.theme-light .section_footer, html.theme-light .menu_component.is-foot-dia {
 .section_footer { background-color: var(--bright-blue); color: var(--light); }
 .section_footer.is-fixed { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1; }
 
-/* Hero-intro over de volle breedte ([data-hero-fit].is-fit op Home, script: hero-intro breed). De lettermaat
-   zet het script; hier de opmaak eromheen. Vanaf 992px: kop over de volle breedte, 'Hello' met lijn
-   ernaast op de eerste regel, het e-mailadres rechts erboven. Smaller: kop onder 'Hello', zonder inspringen. */
-@media (min-width: 992px) {
-  [data-hero-fit].is-fit { flex-direction: column; align-items: stretch; }
-  [data-hero-fit].is-fit .email_link { order: -1; align-self: flex-end; margin-bottom: -1.1rem; }
-  [data-hero-fit].is-fit .statement_wrapper { width: 100%; }
-  [data-hero-fit].is-fit .statement_heading { margin-top: -2.35rem; line-height: 0.95; letter-spacing: -0.01em; }
-}
+/* Intro op Home ([data-hero-fit].is-fit, script: intro verbreden). Lettermaat en breedte zet het script; hier de
+   opmaak eromheen. Vanaf 992px: 'Hello' met lijn naast de eerste regel. Smaller: kop onder 'Hello', zonder inspringen. */
+[data-hero-fit].is-fit { position: relative; }
+[data-hero-fit].is-fit .statement_wrapper { width: 100%; }
+[data-hero-fit].is-fit .statement_heading { margin-top: -2.35rem; line-height: 0.95; letter-spacing: -0.01em; }
 @media (max-width: 991px) {
-  [data-hero-fit].is-fit .statement_heading { margin-top: 1.5rem; line-height: 1; letter-spacing: -0.01em; text-indent: 0rem; }
+  [data-hero-fit].is-fit .statement_heading { margin-top: 1.5rem; line-height: 1; text-indent: 0rem; }
 }
 
-/* Logo in de hero (.hero_wordmark, Home): inline SVG met fill currentColor, dus in var(--light) en mee met
-   light/dark mode. Breedte en plek staan in Webflow (iets breder dan het scherm, zoals in het ontwerp);
-   de hero knipt dat horizontaal af, zodat de pagina niet zijwaarts scrolt (verticaal loopt de gradient door). */
-.section_hero:has(.hero_wordmark) { overflow-x: clip; }
-.hero_wordmark { color: var(--light); }
+/* Logo in de hero (.hero_logo-wrap, script: hero-logo). Plek en breedte staan in Webflow. Het script tekent het
+   logo op een canvas (iets groter dan het logo, voor de kleurranden en verschoven stroken); de SVG blijft
+   staan voor schermlezers en is alleen zonder script zichtbaar. */
+.hero_logo-wrap { color: var(--light); }
+.hero_logo-wrap.is-canvas svg { visibility: hidden; }
+.hero_logo-canvas { position: absolute; left: -6%; top: -20%; width: 112%; height: 140%; pointer-events: none; }
 
 /* About in licht (.section_about op Home, script: about in licht): zodra de sectie in beeld is (is-light)
    krijgt ze de omgekeerde kleuren van de pagina, zoals de footer. De achtergrond is een canvas

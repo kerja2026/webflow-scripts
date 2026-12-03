@@ -1,6 +1,6 @@
 /* Kerja 2026 — kerja.js
    Geladen: sitebreed, footer, na lenis.min.js.
-   Lenis, ankers, menu en scrollstatus, FAQ, split-hover, dots-lines, zigzag, woord-hover, logo, pagina-overgang en light/dark mode, cursor, coming soon, hero-gradient, scrollbalk, muziek, doorlopende navigatie, footer-gradient, hero-intro breed, about in licht, work-cases.
+   Lenis, ankers, menu en scrollstatus, FAQ, split-hover, dots-lines, zigzag, woord-hover, logo, pagina-overgang en light/dark mode, cursor, coming soon, hero-gradient, scrollbalk, muziek, doorlopende navigatie, footer-gradient, intro verbreden, hero-logo, about in licht, work-cases.
    Bron: github.com/kerja2026/webflow-scripts, map kerja2026-webflow. Wijzig hier, niet in Webflow. */
 
 /* Lenis smooth scroll */
@@ -767,7 +767,7 @@
   var KEY = 'kerja-pt';
   var THEME_KEY = 'kerja-theme';
   /* .work-cases_visual: de case als geheel (foto, halftone-canvas en kader), anders blijft de halftone staan */
-  var SEL = 'h1,h2,h3,h4,h5,h6,p,img,svg,a,.dots-line_component,.menu_component,.text-size-tiny,[data-greeting],.hero_payoff,.theme-switch_component,.work-cases_visual,.hero_wordmark';
+  var SEL = 'h1,h2,h3,h4,h5,h6,p,img,svg,a,.dots-line_component,.menu_component,.text-size-tiny,[data-greeting],.hero_payoff,.theme-switch_component,.work-cases_visual';
   var STATEMENT = '[data-word-hover], .statement_heading, .footer_heading, .about_heading';
   var OUT = 1000, IN = 1000; // ms waarin alles in beeld verdwijnt of verschijnt
   var SPIN = 500; // ms dat de switch draait voordat de wissel begint (gelijk aan de transition in Webflow)
@@ -907,9 +907,12 @@
     var vis = hidden.filter(inView);
     hidden.forEach(function (el) { if (vis.indexOf(el) < 0) el.classList.remove('pt-hide'); });
     setTimeout(function () {
-      scatter(vis, false, IN, function () { busy = false; });
+      scatter(vis, false, IN, function () { busy = false; built(); });
     }, lead);
   }
+
+  /* de opbouw is klaar: melden (het logo op Home verschijnt pas daarna, als laatste) */
+  function built() { window.kerjaBuilt = true; window.dispatchEvent(new Event('kerja-built')); }
 
   /* vertrek: alles in beeld verdwijnt willekeurig, het afscheid als laatste, dan de volgende pagina */
   function leave(url) {
@@ -950,7 +953,7 @@
       if (first && window.kerjaHaze && window.kerjaHaze.preload) window.kerjaHaze.preload(build);
       else grow(build);
     }, first ? 0 : 100);
-  }
+  } else built();
 
   /* light/dark mode */
   var sw = document.querySelector('[data-theme-toggle]');
@@ -2309,33 +2312,32 @@
   new MutationObserver(kick).observe(root, { attributes: true, attributeFilter: ['class'] });
 })();
 
-/* Hero-intro over de volle breedte ([data-hero-fit] op .hero_intro, Home): de lettermaat van de kop
-   (.statement_heading) wordt uitgerekend met het echte lettertype, zodat de tekst de hele breedte vult.
-   De regels breken vanzelf af.
-   - vanaf 992px: de zin in data-hero-fit (leeg = de tekst tot en met de tweede punt) vult de eerste regel,
-     na het inspringen naast 'Hello', precies tot de rechterrand. Het e-mailadres staat rechts erboven (kerja.css).
-   - smaller: het langste woord past net in de breedte, zonder inspringen
-   - staat de kop in de hero, dan blijft hij altijd boven het menu en de kleine tekst onderin het scherm; past
-     hij niet, dan wordt hij kleiner (nooit kleiner dan de maat uit Webflow). In een eigen sectie onder de hero
-     (section_intro) geldt dat niet.
-   - maat in rem, opnieuw bij het laden van het lettertype en bij een andere schermbreedte
-   - zonder script blijft de opmaak uit Webflow staan (is-fit zet de nieuwe opmaak aan) */
+/* Intro op Home ([data-hero-fit] op .intro_component, sectie onder de hero): de grote tekst (.statement_heading).
+   Lettermaat: met het echte lettertype uitgerekend, zo dat op volle breedte de zin in data-hero-fit (leeg = de
+   tekst tot en met de tweede punt) na het inspringen naast 'Hello' precies tot de rechterrand loopt. In rem.
+   Verbreden (vanaf 992px): de tekst begint als smalle kolom in het midden (START_W van de breedte) en wordt
+   met het scrollen breder. Dat begint zodra de tekst voor START_AT in beeld is en is klaar als de tekst in het
+   midden van het venster staat. Eindstand: links gelijk met het menublokje (padding-global), rechts met de
+   rechtermarge. De lettermaat blijft gelijk; de regels breken opnieuw af. Voor de berekening tellen vaste
+   hoogtes (begin- en eindstand), zodat het korter worden van de tekst de voortgang niet verstoort.
+   Smaller dan 992px en bij 'reduced motion': geen verbreding, de tekst staat meteen op volle breedte (op de
+   telefoon: het langste woord past net in de breedte, zonder inspringen).
+   Zonder script blijft de opmaak uit Webflow staan (is-fit zet de nieuwe opmaak aan, kerja.css). */
 (function () {
-  var intro = document.querySelector('[data-hero-fit]');
-  var head = intro && intro.querySelector('.statement_heading');
+  var box = document.querySelector('[data-hero-fit]');
+  var head = box && box.querySelector('.statement_heading');
   if (!head) return;
   var root = document.documentElement;
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var START_W = 0.52, START_AT = 0.55, MIN_W = 992;
   var TRACK = -0.01;     // letterspatiëring in em, gelijk aan kerja.css
   var probe = document.createElement('span');
   probe.setAttribute('aria-hidden', 'true');
   probe.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;white-space:nowrap;font-size:100px;letter-spacing:' + TRACK + 'em';
   document.body.appendChild(probe);
-  var svh = document.createElement('div');
-  svh.style.cssText = 'position:fixed;left:0;top:0;width:0;height:100svh;visibility:hidden;pointer-events:none';
-  document.body.appendChild(svh);
 
   function phrase() {
-    var p = (intro.getAttribute('data-hero-fit') || '').trim();
+    var p = (box.getAttribute('data-hero-fit') || '').trim();
     if (p) return p;
     var t = head.textContent.replace(/\s+/g, ' ').trim(), m = t.match(/^[^.]*\.[^.]*\./);
     return m ? m[0] : t;
@@ -2344,41 +2346,214 @@
     return head.textContent.split(/\s+/).reduce(function (a, b) { return b.length > a.length ? b : a; }, '');
   }
   function width(text) {
-    probe.style.fontFamily = getComputedStyle(head).fontFamily;
-    probe.style.fontWeight = getComputedStyle(head).fontWeight;
+    var cs = getComputedStyle(head);
+    probe.style.fontFamily = cs.fontFamily; probe.style.fontWeight = cs.fontWeight;
     probe.textContent = text;
     return probe.getBoundingClientRect().width / 100;   // breedte bij 1px
   }
-  var lastW = -1, lastH = -1, base = 0;
-  function fit(force) {
-    var vw = window.innerWidth, vh = svh.offsetHeight || window.innerHeight;
-    if (!force && vw === lastW && Math.abs(vh - lastH) < 120) return;   // de adresbalk op de telefoon telt niet
-    lastW = vw; lastH = vh;
-    var rem = parseFloat(getComputedStyle(root).fontSize) || 16;
-    var wide = vw >= 992;
-    if (!intro.classList.contains('is-fit')) { head.style.fontSize = ''; base = parseFloat(getComputedStyle(head).fontSize) || rem; }
-    intro.classList.add('is-fit');
-    var W = head.clientWidth;
-    var indent = parseFloat(getComputedStyle(head).textIndent) || 0;
-    var fs = wide ? (W - indent - 2) / width(phrase()) : W * .97 / width(longestWord());
+  var full = 0, h0 = 0, h1 = 0, widen = false, rem = 16, lastW = -1, queued = false;
+  function measure(force) {
+    var vw = window.innerWidth;
+    if (!force && vw === lastW) return;
+    lastW = vw;
+    rem = parseFloat(getComputedStyle(root).fontSize) || 16;
+    box.classList.add('is-fit');
+    box.style.width = ''; box.style.marginLeft = '';
+    full = box.parentNode.clientWidth;
+    var wide = vw >= MIN_W;
+    var indent = wide ? (parseFloat(getComputedStyle(head).textIndent) || 0) : 0;
+    var fs = wide ? (full - indent - 2) / width(phrase()) : full * 0.97 / width(longestWord());
     head.style.fontSize = (fs / rem).toFixed(4) + 'rem';
-    /* ruimte onderin: menu en kleine tekst (vanaf 768px) of menu en e-mailadres (telefoon) */
-    var bottomEl = intro.parentNode.querySelector('.hero_statement');
-    var reserve = vw >= 768 && bottomEl ? 40 + bottomEl.offsetHeight + 3 * rem : 40 + 3.6875 * rem + rem;
-    var limit = vh - reserve;
-    /* alleen als de kop in de hero staat; in een eigen sectie eronder mag hij doorlopen */
-    for (var i = 0; intro.closest('.section_hero') && i < 12; i++) {
-      var over = head.getBoundingClientRect().bottom + window.scrollY - limit;
-      if (over <= 1 || fs <= base) break;
-      fs = Math.max(base, fs * Math.max(.8, 1 - over / head.offsetHeight * .6));
-      head.style.fontSize = (fs / rem).toFixed(4) + 'rem';
-    }
+    widen = wide && !reduce;
+    if (!widen) return;
+    h1 = box.offsetHeight;
+    box.style.width = (full * START_W / rem).toFixed(4) + 'rem';
+    h0 = box.offsetHeight;
+    update();
   }
-  fit(true);
+  function update() {
+    queued = false;
+    if (!widen) return;
+    var vh = window.innerHeight;
+    var top = box.getBoundingClientRect().top;
+    var a = vh - START_AT * h0;   // top van de tekst als hij voor START_AT in beeld is
+    var b = vh / 2 - h1 / 2;      // top als de brede tekst in het midden van het venster staat
+    var p = a > b ? Math.min(1, Math.max(0, (a - top) / (a - b))) : 1;
+    var w = full * (START_W + (1 - START_W) * p);
+    box.style.width = (w / rem).toFixed(4) + 'rem';
+    box.style.marginLeft = ((full - w) / 2 / rem).toFixed(4) + 'rem';
+  }
+  measure(true);
+  window.addEventListener('scroll', function () { if (!queued) { queued = true; requestAnimationFrame(update); } }, { passive: true });
   var rt;
-  window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { fit(false); }, 120); });
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { fit(true); });
-  window.addEventListener('load', function () { fit(true); });
+  window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { measure(false); }, 120); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { measure(true); });
+  window.addEventListener('load', function () { measure(true); });
+})();
+
+/* Logo in de hero (.hero_logo-wrap met inline SVG, Home): het logo wordt op een canvas getekend met een
+   doorlopende, subtiele verstoring en korrel. De SVG blijft staan voor schermlezers en als terugval (zonder
+   canvas is de SVG zelf zichtbaar).
+   - verschijnen: als laatste van alle onderdelen, na de preloader en de opbouw (event kerja-built), per
+     lettergroep (K, ER, J, A, punt) in willekeurige volgorde, elk met een korte flikkering
+   - verstoring: cyaan rand links en rode rand rechts die licht bewegen (CHROMA), af en toe een paar dunne
+     verschoven stroken (BAND_*), en om de paar seconden een korte, iets sterkere hapering (SPIKE_EVERY)
+   - korrel op het logo (GRAIN_A), randen 1px verdoezeld (SOFT)
+   - kleur: var(--light), dus mee met light/dark mode
+   - tekent alleen als de hero in beeld is, max 30 beelden per seconde
+   - 'reduced motion': het logo verschijnt zonder flikkering en staat stil, met een vaste kleine kleurrand */
+(function () {
+  var wrap = document.querySelector('.hero_logo-wrap');
+  var svg = wrap && wrap.querySelector('svg');
+  if (!svg || !window.Path2D) return;
+  var cv = document.createElement('canvas');
+  cv.className = 'hero_logo-canvas';
+  cv.setAttribute('aria-hidden', 'true');
+  var ctx = cv.getContext('2d');
+  if (!ctx) return;
+  wrap.appendChild(cv);
+  wrap.classList.add('is-canvas');
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /* instellingen */
+  var PAD_X = 0.06 / 1.12, PAD_Y = 0.2 / 1.4;   // ruimte rond het logo in het canvas (kerja.css: 112% x 140%)
+  var CHROMA = 0.002;        // rood/cyaan verschuiving, deel van de logobreedte
+  var CHROMA_JIT = 0.001;    // hoeveel die verschuiving willekeurig beweegt
+  var BAND_MAX = 2;          // max. aantal verschoven stroken tegelijk
+  var BAND_SHIFT = 0.005;    // max. verschuiving van een strook, deel van de logobreedte
+  var SPIKE_EVERY = [3500, 7000];   // ms tussen twee korte, iets sterkere haperingen
+  var GRAIN_A = 0.1;         // korrel op het logo
+  var SOFT = 1;              // randen verdoezelen, in px
+  var APPEAR_STAGGER = 140, APPEAR_DUR = 650, APPEAR_AFTER = 250;   // ms
+  var vb = (svg.getAttribute('viewBox') || '0 0 100 100').split(/[\s,]+/).map(Number);
+  var canFilter = 'filter' in ctx;
+  if (!canFilter && SOFT) cv.style.filter = 'blur(' + SOFT * 0.6 + 'px)';
+
+  /* de letters als vormen, in de volgorde van de SVG */
+  var shapes = [];
+  Array.prototype.forEach.call(svg.querySelectorAll('path, polygon, rect'), function (el) {
+    var tag = el.tagName.toLowerCase();
+    if (tag === 'path') { shapes.push(new Path2D(el.getAttribute('d'))); return; }
+    if (tag === 'rect') { var r = new Path2D(); r.rect(+el.getAttribute('x') || 0, +el.getAttribute('y') || 0, +el.getAttribute('width'), +el.getAttribute('height')); shapes.push(r); return; }
+    var pts = el.getAttribute('points').trim().split(/[\s,]+/).map(Number), q = new Path2D();
+    for (var i = 0; i + 1 < pts.length; i += 2) q[i ? 'lineTo' : 'moveTo'](pts[i], pts[i + 1]);
+    q.closePath(); shapes.push(q);
+  });
+  /* lettergroepen voor het verschijnen: elk letter apart, behalve de tweede en derde samen (E en R) */
+  var groups = shapes.map(function (s, i) { return [i]; });
+  if (groups.length > 4) { groups.splice(1, 2, [1, 2]); }
+  var groupOf = []; groups.forEach(function (g, k) { g.forEach(function (i) { groupOf[i] = k; }); });
+  var startAt = [];
+
+  var grainTile = document.createElement('canvas'); grainTile.width = grainTile.height = 256;
+  (function () {
+    var x = grainTile.getContext('2d'), d = x.createImageData(256, 256);
+    for (var i = 0; i < d.data.length; i += 4) { var v = Math.random() * 255 | 0; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; }
+    x.putImageData(d, 0, 0);
+  })();
+  var M = document.createElement('canvas'), mx = M.getContext('2d');   // masker: de letters
+  var C = document.createElement('canvas'), cx = C.getContext('2d');   // samengesteld
+  var T = document.createElement('canvas'), tx = T.getContext('2d');   // tint
+  var W = 1, H = 1, dpr = 1, lw = 1, lh = 1, ox = 0, oy = 0;
+  function size() {
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    var r = cv.getBoundingClientRect();
+    W = Math.max(1, Math.round(r.width * dpr)); H = Math.max(1, Math.round(r.height * dpr));
+    [cv, M, C, T].forEach(function (c) { c.width = W; c.height = H; });
+    lw = W * (1 - 2 * PAD_X); lh = H * (1 - 2 * PAD_Y); ox = W * PAD_X; oy = H * PAD_Y;
+  }
+  size();
+  window.addEventListener('resize', size);
+
+  function rnd(a, b) { return a + Math.random() * (b - a); }
+  var bands = [], nextBands = 0, spikeUntil = 0, nextSpike = 0, chromaJ = 0;
+  function newBands(now, strong) {
+    bands = [];
+    var n = strong ? 1 + (Math.random() * 3 | 0) : Math.random() * (BAND_MAX + 1) | 0;
+    for (var i = 0; i < n; i++) {
+      bands.push({ y: oy + rnd(-0.05, 1) * lh, h: lh * rnd(0.02, strong ? 0.1 : 0.06), dx: (Math.random() < 0.5 ? -1 : 1) * lw * rnd(0.15, 1) * BAND_SHIFT * (strong ? 1.8 : 1) });
+    }
+    nextBands = now + rnd(90, strong ? 140 : 420);
+  }
+  function letterState(i, now) {
+    var t0 = startAt[groupOf[i]];
+    if (t0 == null) return { a: 0, dx: 0 };
+    var p = (now - t0) / APPEAR_DUR;
+    if (p <= 0) return { a: 0, dx: 0 };
+    if (p >= 1 || reduce) return { a: reduce ? Math.min(1, Math.max(0, p)) : 1, dx: 0 };
+    var step = Math.floor(now / 45);
+    var on = (Math.sin(step * 12.9898 + i * 78.233) * 43758.5453 % 1 + 1) % 1 < 0.25 + p * 0.75;
+    return { a: on ? (p < 0.5 ? 0.6 : 1) : 0.08, dx: (1 - p) * (1 - p) * lw * 0.03 * Math.sin(step * 3.1 + i) };
+  }
+  function tint(src, col) {
+    tx.globalCompositeOperation = 'source-over'; tx.clearRect(0, 0, W, H); tx.drawImage(src, 0, 0);
+    tx.globalCompositeOperation = 'source-in'; tx.fillStyle = col; tx.fillRect(0, 0, W, H);
+    return T;
+  }
+
+  var visible = true, raf = 0, last = 0, settled = false;
+  function frame(now) {
+    raf = 0;
+    if (!visible || document.hidden) return;
+    raf = requestAnimationFrame(frame);
+    if (now - last < 33) return;
+    last = now;
+    var light = getComputedStyle(wrap).color || '#eae3da';
+    var s = lw / vb[2], appearing = false;
+    /* 1. masker */
+    mx.setTransform(1, 0, 0, 1, 0, 0); mx.clearRect(0, 0, W, H);
+    shapes.forEach(function (p, i) {
+      var st = letterState(i, now);
+      if (st.a < 1) appearing = true;
+      if (st.a <= 0) return;
+      mx.setTransform(s, 0, 0, s, ox + st.dx - vb[0] * s, oy - vb[1] * s);
+      mx.globalAlpha = st.a; mx.fillStyle = '#fff';
+      if (canFilter && SOFT) mx.filter = 'blur(' + SOFT * dpr + 'px)';
+      mx.fill(p);
+      mx.filter = 'none';
+    });
+    mx.globalAlpha = 1;
+    /* 2. storing */
+    if (!reduce && now > nextSpike) { spikeUntil = now + rnd(120, 260); nextSpike = now + rnd(SPIKE_EVERY[0], SPIKE_EVERY[1]); newBands(now, true); }
+    var strong = now < spikeUntil || appearing;
+    if (!reduce && now > nextBands) newBands(now, strong);
+    chromaJ += (rnd(-1, 1) - chromaJ) * 0.3;
+    var d = reduce ? lw * CHROMA * 0.6 : lw * (CHROMA + CHROMA_JIT * chromaJ) * (strong ? 1.5 : 1);
+    /* 3. samenstellen: cyaan links, rood rechts, het logo erop, korrel alleen op het logo */
+    cx.globalCompositeOperation = 'source-over'; cx.clearRect(0, 0, W, H);
+    cx.globalAlpha = 0.4; cx.drawImage(tint(M, '#36e2ff'), -d, 0);
+    cx.globalAlpha = 0.4; cx.drawImage(tint(M, '#ff2d55'), d, d * 0.25);
+    cx.globalAlpha = 1; cx.drawImage(tint(M, light), 0, 0);
+    cx.globalCompositeOperation = 'source-atop'; cx.globalAlpha = GRAIN_A;
+    var gx = -(Math.random() * 256 | 0), gy = -(Math.random() * 256 | 0);
+    for (var y = gy; y < H; y += 256) for (var x = gx; x < W; x += 256) cx.drawImage(grainTile, x, y);
+    cx.globalAlpha = 1; cx.globalCompositeOperation = 'source-over';
+    /* 4. op het scherm, met verschoven stroken */
+    ctx.clearRect(0, 0, W, H); ctx.drawImage(C, 0, 0);
+    if (!reduce) bands.forEach(function (b) {
+      var by = Math.max(0, b.y | 0), bh = Math.min(H - by, b.h | 0);
+      if (bh <= 0) return;
+      ctx.clearRect(0, by, W, bh); ctx.drawImage(C, 0, by, W, bh, b.dx, by, W, bh);
+    });
+    /* 'reduced motion': na het verschijnen stilstaand, niet verder tekenen */
+    if (reduce && !appearing && startAt.length) { settled = true; cancelAnimationFrame(raf); raf = 0; }
+  }
+  function kick() { if (!raf && !(reduce && settled)) raf = requestAnimationFrame(frame); }
+  function play() {
+    var order = groups.map(function (g, k) { return k; });
+    for (var i = order.length - 1; i > 0; i--) { var j = Math.random() * (i + 1) | 0, t = order[i]; order[i] = order[j]; order[j] = t; }
+    var t0 = performance.now() + APPEAR_AFTER;
+    order.forEach(function (g, k) { startAt[g] = t0 + k * APPEAR_STAGGER + (reduce ? 0 : rnd(0, 60)); });
+    kick();
+  }
+  /* als laatste: na de preloader en de opbouw van de pagina; vangnet na 15 s */
+  var played = false;
+  function go() { if (played) return; played = true; play(); }
+  if (window.kerjaBuilt) go();
+  else { window.addEventListener('kerja-built', go, { once: true }); setTimeout(go, 15000); }
+  new IntersectionObserver(function (es) { visible = es[0].isIntersecting; if (visible) kick(); }).observe(wrap);
+  document.addEventListener('visibilitychange', kick);
+  /* light/dark mode: opnieuw tekenen (reduced motion staat anders stil) */
+  new MutationObserver(function () { settled = false; kick(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 })();
 
 /* About in licht (.section_about, Home): zodra de sectie voor ABOUT_SHOW in beeld is, krijgt ze is-light en
