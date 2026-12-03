@@ -345,12 +345,17 @@ html.theme-light .section_footer, html.theme-light .menu_component.is-foot-dia {
 .section_footer.is-fixed { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1; }
 
 /* Intro op Home ([data-hero-fit].is-fit, script: intro verbreden). Lettermaat en breedte zet het script; hier de
-   opmaak eromheen. Vanaf 992px: 'Hello' met lijn naast de eerste regel. Smaller: kop onder 'Hello', zonder inspringen. */
+   opmaak eromheen. Vanaf 992px: 'Hello' met lijn naast de eerste regel; de lijn staat op het midden van de eerste
+   hoofdletter (0.125em compenseert de extra halve interlinie van 1.2, 0.5625rem zet de lijn op dat midden).
+   Smaller: kop onder 'Hello', zonder inspringen. */
 [data-hero-fit].is-fit { position: relative; }
 [data-hero-fit].is-fit .statement_wrapper { width: 100%; }
-[data-hero-fit].is-fit .statement_heading { margin-top: -2.35rem; line-height: 0.95; letter-spacing: -0.01em; }
+[data-hero-fit].is-fit .statement_heading { margin-top: calc(-2.35rem - 0.125em); line-height: 1.2; letter-spacing: -0.01em; }
 @media (max-width: 991px) {
   [data-hero-fit].is-fit .statement_heading { margin-top: 1.5rem; line-height: 1; text-indent: 0rem; }
+}
+@media (min-width: 992px) {
+  [data-hero-fit].is-fit .section-title_component { translate: 0 0.5625rem; }
 }
 
 /* Logo in de hero (.hero_logo-wrap, script: hero-logo). Plek en breedte staan in Webflow. Kleur: var(--light).
