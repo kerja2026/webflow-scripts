@@ -348,7 +348,7 @@ html.theme-light .section_footer, html.theme-light .menu_component.is-foot-dia {
    opmaak eromheen. Vanaf 992px: 'Hello' met lijn naast de eerste regel. Smaller: kop onder 'Hello', zonder inspringen. */
 [data-hero-fit].is-fit { position: relative; }
 [data-hero-fit].is-fit .statement_wrapper { width: 100%; }
-[data-hero-fit].is-fit .statement_heading { margin-top: -2.35rem; line-height: 1.2; letter-spacing: -0.01em; }
+[data-hero-fit].is-fit .statement_heading { margin-top: calc(-2.35rem - 0.125em); line-height: 1.2; letter-spacing: -0.01em; }
 @media (max-width: 991px) {
   [data-hero-fit].is-fit .statement_heading { margin-top: 1.5rem; line-height: 1; text-indent: 0rem; }
 }
