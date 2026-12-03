@@ -1,6 +1,6 @@
 /* Kerja 2026 — kerja.js
    Geladen: sitebreed, footer, na lenis.min.js.
-   Lenis, ankers, menu en scrollstatus, FAQ, split-hover, dots-lines, zigzag, woord-hover, logo, pagina-overgang en light/dark mode, cursor, coming soon, hero-gradient, scrollbalk, muziek, doorlopende navigatie, footer-gradient, about in licht, work-cases.
+   Lenis, ankers, menu en scrollstatus, FAQ, split-hover, dots-lines, zigzag, woord-hover, logo, pagina-overgang en light/dark mode, cursor, coming soon, hero-gradient, scrollbalk, muziek, doorlopende navigatie, footer-gradient, hero-intro breed, about in licht, work-cases.
    Bron: github.com/kerja2026/webflow-scripts, map kerja2026-webflow. Wijzig hier, niet in Webflow. */
 
 /* Lenis smooth scroll */
@@ -2299,6 +2299,76 @@
   function kick() { if (!raf) raf = requestAnimationFrame(frame); }
   new IntersectionObserver(function (es) { visible = es[0].isIntersecting; if (visible) { size(); kick(); } }).observe(host);
   new MutationObserver(kick).observe(root, { attributes: true, attributeFilter: ['class'] });
+})();
+
+/* Hero-intro over de volle breedte ([data-hero-fit] op .hero_intro, Home): de lettermaat van de kop
+   (.statement_heading) wordt uitgerekend met het echte lettertype, zodat de tekst de hele breedte vult.
+   De regels breken vanzelf af.
+   - vanaf 992px: de zin in data-hero-fit (leeg = de tekst tot en met de tweede punt) vult de eerste regel,
+     na het inspringen naast 'Hello', precies tot de rechterrand. Het e-mailadres staat rechts erboven (kerja.css).
+   - smaller: het langste woord past net in de breedte, zonder inspringen
+   - de kop blijft altijd boven het menu en de kleine tekst onderin het scherm; past hij niet, dan wordt hij
+     kleiner (nooit kleiner dan de maat uit Webflow)
+   - maat in rem, opnieuw bij het laden van het lettertype en bij een andere schermbreedte
+   - zonder script blijft de opmaak uit Webflow staan (is-fit zet de nieuwe opmaak aan) */
+(function () {
+  var intro = document.querySelector('[data-hero-fit]');
+  var head = intro && intro.querySelector('.statement_heading');
+  if (!head) return;
+  var root = document.documentElement;
+  var TRACK = -0.01;     // letterspatiëring in em, gelijk aan kerja.css
+  var probe = document.createElement('span');
+  probe.setAttribute('aria-hidden', 'true');
+  probe.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;white-space:nowrap;font-size:100px;letter-spacing:' + TRACK + 'em';
+  document.body.appendChild(probe);
+  var svh = document.createElement('div');
+  svh.style.cssText = 'position:fixed;left:0;top:0;width:0;height:100svh;visibility:hidden;pointer-events:none';
+  document.body.appendChild(svh);
+
+  function phrase() {
+    var p = (intro.getAttribute('data-hero-fit') || '').trim();
+    if (p) return p;
+    var t = head.textContent.replace(/\s+/g, ' ').trim(), m = t.match(/^[^.]*\.[^.]*\./);
+    return m ? m[0] : t;
+  }
+  function longestWord() {
+    return head.textContent.split(/\s+/).reduce(function (a, b) { return b.length > a.length ? b : a; }, '');
+  }
+  function width(text) {
+    probe.style.fontFamily = getComputedStyle(head).fontFamily;
+    probe.style.fontWeight = getComputedStyle(head).fontWeight;
+    probe.textContent = text;
+    return probe.getBoundingClientRect().width / 100;   // breedte bij 1px
+  }
+  var lastW = -1, lastH = -1, base = 0;
+  function fit(force) {
+    var vw = window.innerWidth, vh = svh.offsetHeight || window.innerHeight;
+    if (!force && vw === lastW && Math.abs(vh - lastH) < 120) return;   // de adresbalk op de telefoon telt niet
+    lastW = vw; lastH = vh;
+    var rem = parseFloat(getComputedStyle(root).fontSize) || 16;
+    var wide = vw >= 992;
+    if (!intro.classList.contains('is-fit')) { head.style.fontSize = ''; base = parseFloat(getComputedStyle(head).fontSize) || rem; }
+    intro.classList.add('is-fit');
+    var W = head.clientWidth;
+    var indent = parseFloat(getComputedStyle(head).textIndent) || 0;
+    var fs = wide ? (W - indent - 2) / width(phrase()) : W * .97 / width(longestWord());
+    head.style.fontSize = (fs / rem).toFixed(4) + 'rem';
+    /* ruimte onderin: menu en kleine tekst (vanaf 768px) of menu en e-mailadres (telefoon) */
+    var bottomEl = intro.parentNode.querySelector('.hero_statement');
+    var reserve = vw >= 768 && bottomEl ? 40 + bottomEl.offsetHeight + 3 * rem : 40 + 3.6875 * rem + rem;
+    var limit = vh - reserve;
+    for (var i = 0; i < 12; i++) {
+      var over = head.getBoundingClientRect().bottom + window.scrollY - limit;
+      if (over <= 1 || fs <= base) break;
+      fs = Math.max(base, fs * Math.max(.8, 1 - over / head.offsetHeight * .6));
+      head.style.fontSize = (fs / rem).toFixed(4) + 'rem';
+    }
+  }
+  fit(true);
+  var rt;
+  window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { fit(false); }, 120); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { fit(true); });
+  window.addEventListener('load', function () { fit(true); });
 })();
 
 /* About in licht (.section_about, Home): zodra de sectie voor ABOUT_SHOW in beeld is, krijgt ze is-light en

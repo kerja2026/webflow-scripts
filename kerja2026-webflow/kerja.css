@@ -342,6 +342,19 @@ html.theme-light .section_footer, html.theme-light .menu_component.is-foot-dia {
 .section_footer { background-color: var(--bright-blue); color: var(--light); }
 .section_footer.is-fixed { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1; }
 
+/* Hero-intro over de volle breedte ([data-hero-fit].is-fit op Home, script: hero-intro breed). De lettermaat
+   zet het script; hier de opmaak eromheen. Vanaf 992px: kop over de volle breedte, 'Hello' met lijn
+   ernaast op de eerste regel, het e-mailadres rechts erboven. Smaller: kop onder 'Hello', zonder inspringen. */
+@media (min-width: 992px) {
+  [data-hero-fit].is-fit { flex-direction: column; align-items: stretch; }
+  [data-hero-fit].is-fit .email_link { order: -1; align-self: flex-end; margin-bottom: -1.1rem; }
+  [data-hero-fit].is-fit .statement_wrapper { width: 100%; }
+  [data-hero-fit].is-fit .statement_heading { margin-top: -2.35rem; line-height: 0.95; letter-spacing: -0.01em; }
+}
+@media (max-width: 991px) {
+  [data-hero-fit].is-fit .statement_heading { margin-top: 1.5rem; line-height: 1; letter-spacing: -0.01em; text-indent: 0rem; }
+}
+
 /* About in licht (.section_about op Home, script: about in licht): zodra de sectie in beeld is (is-light)
    krijgt ze de omgekeerde kleuren van de pagina, zoals de footer. De achtergrond is een canvas
    (.about_haze) dat 20rem boven en onder uit de sectie steekt en daar zacht uitloopt. */
