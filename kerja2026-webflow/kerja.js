@@ -2416,11 +2416,12 @@
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   /* instellingen */
   var PAD_X = 0.06 / 1.12, PAD_Y = 0.2 / 1.4;   // ruimte rond het logo in het canvas (kerja.css: 112% x 140%)
-  var CHROMA = 0.002;        // rood/cyaan verschuiving, deel van de logobreedte
-  var CHROMA_JIT = 0.001;    // hoeveel die verschuiving willekeurig beweegt
-  var BAND_MAX = 2;          // max. aantal verschoven stroken tegelijk
-  var BAND_SHIFT = 0.005;    // max. verschuiving van een strook, deel van de logobreedte
-  var SPIKE_EVERY = [3500, 7000];   // ms tussen twee korte, iets sterkere haperingen
+  var CHROMA = 0.0012;        // rood/cyaan verschuiving, deel van de logobreedte
+  var CHROMA_JIT = 0.0006;    // hoeveel die verschuiving willekeurig beweegt
+  var BAND_MAX = 1;          // max. aantal verschoven stroken tegelijk
+  var BAND_SHIFT = 0.003;    // max. verschuiving van een strook, deel van de logobreedte
+  var SPIKE_EVERY = [5000, 10000];   // ms tussen twee korte, iets sterkere haperingen
+  var FRINGE_A = 0.3;        // dekking van de rode en cyaan rand
   var GRAIN_A = 0.1;         // korrel op het logo
   var SOFT = 1;              // randen verdoezelen, in px
   var APPEAR_STAGGER = 140, APPEAR_DUR = 650, APPEAR_AFTER = 250;   // ms
@@ -2470,7 +2471,7 @@
     bands = [];
     var n = strong ? 1 + (Math.random() * 3 | 0) : Math.random() * (BAND_MAX + 1) | 0;
     for (var i = 0; i < n; i++) {
-      bands.push({ y: oy + rnd(-0.05, 1) * lh, h: lh * rnd(0.02, strong ? 0.1 : 0.06), dx: (Math.random() < 0.5 ? -1 : 1) * lw * rnd(0.15, 1) * BAND_SHIFT * (strong ? 1.8 : 1) });
+      bands.push({ y: oy + rnd(-0.05, 1) * lh, h: lh * rnd(0.02, strong ? 0.1 : 0.06), dx: (Math.random() < 0.5 ? -1 : 1) * lw * rnd(0.15, 1) * BAND_SHIFT * (strong ? 1.4 : 1) });
     }
     nextBands = now + rnd(90, strong ? 140 : 420);
   }
@@ -2517,11 +2518,11 @@
     var strong = now < spikeUntil || appearing;
     if (!reduce && now > nextBands) newBands(now, strong);
     chromaJ += (rnd(-1, 1) - chromaJ) * 0.3;
-    var d = reduce ? lw * CHROMA * 0.6 : lw * (CHROMA + CHROMA_JIT * chromaJ) * (strong ? 1.5 : 1);
+    var d = reduce ? lw * CHROMA * 0.6 : lw * (CHROMA + CHROMA_JIT * chromaJ) * (strong ? 1.25 : 1);
     /* 3. samenstellen: cyaan links, rood rechts, het logo erop, korrel alleen op het logo */
     cx.globalCompositeOperation = 'source-over'; cx.clearRect(0, 0, W, H);
-    cx.globalAlpha = 0.4; cx.drawImage(tint(M, '#36e2ff'), -d, 0);
-    cx.globalAlpha = 0.4; cx.drawImage(tint(M, '#ff2d55'), d, d * 0.25);
+    cx.globalAlpha = FRINGE_A; cx.drawImage(tint(M, '#36e2ff'), -d, 0);
+    cx.globalAlpha = FRINGE_A; cx.drawImage(tint(M, '#ff2d55'), d, d * 0.25);
     cx.globalAlpha = 1; cx.drawImage(tint(M, light), 0, 0);
     cx.globalCompositeOperation = 'source-atop'; cx.globalAlpha = GRAIN_A;
     var gx = -(Math.random() * 256 | 0), gy = -(Math.random() * 256 | 0);
