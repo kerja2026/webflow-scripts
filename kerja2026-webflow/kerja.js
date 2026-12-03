@@ -1109,9 +1109,9 @@
     ctx.clearRect(0, 0, W, H);
     if (inside) {
       /* op het lichte deel van de hero-gradient wordt het bolletje diapositief; boven de footer (omgekeerde
-         kleuren, zie Footer vast onderin) ook */
+         kleuren, zie Footer vast onderin) en boven de lichte About-sectie ook */
       var dia = window.kerjaHaze && window.kerjaHaze.dia(px, py);
-      if (window.kerjaFoot && window.kerjaFoot.at(px, py)) dia = !dia;
+      if ((window.kerjaFoot && window.kerjaFoot.at(px, py)) || (window.kerjaAbout && window.kerjaAbout.at(px, py))) dia = !dia;
       var c = getComputedStyle(root).getPropertyValue(dia ? '--bright-blue' : '--light').trim() || (dia ? '#2e0cf2' : '#eae3da');
       var r = CURSOR * rem;
       if (fill > 0) {
@@ -2301,6 +2301,127 @@
   new MutationObserver(kick).observe(root, { attributes: true, attributeFilter: ['class'] });
 })();
 
+/* About in licht (.section_about, Home): zodra de sectie voor ABOUT_SHOW in beeld is, krijgt ze is-light en
+   wisselt ze naar de omgekeerde kleuren van de pagina, zoals de footer: in dark mode creme met blauwe
+   inhoud, in light mode blauw met lichte inhoud (kerja.css). Scrol je weg, dan gaat ze weer terug.
+   - een eigen canvas (.about_haze, kerja.css) achter de inhoud tekent de korrelige gradient: creme met een
+     zachte blauwe gloed (light mode: blauw met een lichte gloed). Het canvas steekt ABOUT_RISE (kerja.css,
+     20rem) boven en onder uit de sectie en loopt daar grillig en doorzichtig uit in de pagina, zodat er
+     geen harde rand is naar de secties erboven en eronder. Binnen de sectie is het altijd vol.
+   - de kleuren lopen in 1,6 s over, de achtergrond in 1,8 s (kerja.css)
+   - het cursorbolletje en de menuknop wisselen boven de lichte sectie mee (window.kerjaAbout)
+   - tekent alleen als het canvas in beeld is, max 30 beelden per seconde; 'reduced motion': stilstaand,
+     zonder overgang */
+(function () {
+  var sec = document.querySelector('.section_about');
+  if (!sec) return;
+  var root = document.documentElement;
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var ABOUT_SHOW = 0.35;   // deel van de sectie (of van het scherm) dat in beeld moet zijn
+  var GRAIN = 0.14;
+  window.kerjaAbout = {
+    at: function (x, y) {
+      if (!sec.classList.contains('is-light')) return false;
+      var r = sec.getBoundingClientRect();
+      return y >= r.top && y <= r.bottom && x >= r.left && x <= r.right;
+    }
+  };
+  function check() {
+    var r = sec.getBoundingClientRect(), vh = window.innerHeight;
+    var vis = Math.max(0, Math.min(r.bottom, vh) - Math.max(r.top, 0));
+    var share = vis / Math.max(1, Math.min(vh, r.height));
+    var want = share >= ABOUT_SHOW;
+    if (want !== sec.classList.contains('is-light')) sec.classList.toggle('is-light', want);
+  }
+  window.addEventListener('scroll', check, { passive: true });
+  window.addEventListener('resize', check);
+  check();
+
+  var host = document.createElement('div');
+  host.className = 'about_haze';
+  host.setAttribute('aria-hidden', 'true');
+  sec.insertBefore(host, sec.firstChild);
+  var canvas = document.createElement('canvas');
+  canvas.style.cssText = 'display:block;width:100%;height:100%';
+  host.appendChild(canvas);
+  var gl = canvas.getContext('webgl', { premultipliedAlpha: true, alpha: true, antialias: false });
+  if (!gl) { host.style.background = 'var(--bright-blue)'; return; }
+  var fs = [
+    'precision mediump float;',
+    'uniform vec2 res;uniform float t;uniform vec2 m;uniform float seed;uniform float fe;uniform float flip;',
+    'float hash(vec2 q){q=fract(q*vec2(123.34,456.21));q+=dot(q,q+45.32);return fract(q.x*q.y);}',
+    'float blob(vec2 q,vec2 c,vec2 s){vec2 d=(q-c)/s;return exp(-dot(d,d));}',
+    'vec3 ramp(float v){vec3 c0=vec3(.918,.89,.855),c1=vec3(.682,.714,.98),c2=vec3(.298,.235,.949),c3=vec3(.18,.047,.949),c4=vec3(.086,.024,.525);',
+    '  if(v<.35)return mix(c0,c1,v/.35);if(v<.62)return mix(c1,c2,(v-.35)/.27);if(v<.82)return mix(c2,c3,(v-.62)/.2);return mix(c3,c4,(v-.82)/.18);}',
+    'void main(){vec2 uv=gl_FragCoord.xy/res;float a=res.x/res.y;vec2 q=vec2(uv.x*a,uv.y);',
+    '  float br=sin(t*.27)*.5+.5;q+=vec2(sin(q.y*2.1+t*.19),cos(q.x*1.7-t*.15))*.03;',
+    /* zachte gloed: rechtsboven en linksonder, plus een beetje de muis */
+    '  float l=blob(q,vec2(.82*a,.72)+.03*vec2(sin(t*.13),cos(t*.11)),vec2(.45*a,.4)*(1.+.06*br))*.8;',
+    '  l+=blob(q,vec2(.12*a,.25)+.04*vec2(sin(t*.17+1.),cos(t*.09)),vec2(.3*a,.28))*.5;',
+    '  l+=blob(q,vec2(m.x*a,m.y),vec2(.22,.22))*.15;l=clamp(l,0.,1.);',
+    '  float v=mix(l*.2,.82-l*.25,flip);',   // dark mode: creme die iets blauwer wordt; light mode: blauw dat iets lichter wordt
+    '  vec2 cell=floor(gl_FragCoord.xy/1.5);v=clamp(v+(hash(cell+seed)-.5)*' + GRAIN.toFixed(2) + ',0.,1.);',
+    /* boven en onder uitlopen (alleen het stuk buiten de sectie), met een grillige rand */
+    '  float wob=(sin(uv.x*7.+t*.3)+sin(uv.x*13.-t*.2))*.012;',
+    '  float al=smoothstep(0.,fe,uv.y+wob)*smoothstep(0.,fe,1.-uv.y-wob);',
+    '  al=clamp(al+(hash(cell*1.7+seed)-.5)*.12*al*(1.-al)*4.,0.,1.);',
+    '  gl_FragColor=vec4(ramp(v)*al,al);}'
+  ].join('\n');
+  function sh(type, src) { var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; }
+  var prog = gl.createProgram();
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER, 'attribute vec2 p2;void main(){gl_Position=vec4(p2,0.,1.);}'));
+  gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { host.style.background = 'var(--bright-blue)'; canvas.remove(); return; }
+  gl.useProgram(prog);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  var loc = gl.getAttribLocation(prog, 'p2'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  var U = {}; ['res', 't', 'm', 'seed', 'fe', 'flip'].forEach(function (k) { U[k] = gl.getUniformLocation(prog, k); });
+
+  function size() {
+    var r = host.getBoundingClientRect();
+    canvas.width = Math.max(1, Math.round(r.width / 1.5)); canvas.height = Math.max(1, Math.round(r.height / 1.5));
+    gl.viewport(0, 0, canvas.width, canvas.height);
+  }
+  size();
+  window.addEventListener('resize', size);
+
+  var target = [.5, .5], cur = [.5, .5], visible = false, raf = 0, last = 0, start = performance.now(), seed = 1, lastSeed = 0;
+  var flip = root.classList.contains('theme-light') ? 1 : 0;
+  if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    window.addEventListener('pointermove', function (e) {
+      var r = host.getBoundingClientRect();
+      target = [(e.clientX - r.left) / r.width, 1 - (e.clientY - r.top) / r.height];
+    }, { passive: true });
+  }
+  function frame(now) {
+    raf = 0;
+    if (!visible) return;
+    if (!reduce) raf = requestAnimationFrame(frame);
+    if (!reduce && now - last < 33) return;
+    last = now;
+    cur[0] += (target[0] - cur[0]) * .035; cur[1] += (target[1] - cur[1]) * .035;
+    if (now - lastSeed > 83) { seed = Math.random() * 100; lastSeed = now; }
+    var goal = root.classList.contains('theme-light') ? 1 : 0;
+    flip += (goal - flip) * (reduce ? 1 : .06);
+    /* de uitloop is precies het stuk dat boven en onder uit de sectie steekt */
+    var hh = host.offsetHeight || 1;
+    gl.uniform2f(U.res, canvas.width, canvas.height);
+    gl.uniform1f(U.t, reduce ? 0 : (now - start) / 1000);
+    gl.uniform2f(U.m, cur[0], cur[1]);
+    gl.uniform1f(U.seed, seed);
+    gl.uniform1f(U.fe, Math.max(.001, Math.min(.45, (hh - sec.offsetHeight) / 2 / hh)));
+    gl.uniform1f(U.flip, flip);
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  function kick() { if (!raf) raf = requestAnimationFrame(frame); }
+  new IntersectionObserver(function (es) { visible = es[0].isIntersecting; if (visible) { size(); kick(); } }).observe(host);
+  new MutationObserver(kick).observe(root, { attributes: true, attributeFilter: ['class'] });
+  if (window.ResizeObserver) new ResizeObserver(function () { size(); kick(); }).observe(sec);
+})();
+
 /* Footer vast onderin (.section_footer): de footer ligt vast onderin het scherm en de pagina schuift eraf,
    zodat de footer onder de pagina vandaan komt (zoals bij Praktijk Trouw).
    - de pagina blijft doorzichtig (de korrel op de achtergrond loopt door); de footer is alleen zichtbaar
@@ -2347,7 +2468,9 @@
          uit beeld en mag hij niet van kleur wisselen */
       var m = menu.getBoundingClientRect();
       var rest = window.innerHeight - (parseFloat(getComputedStyle(menu).bottom) || 0) - menu.offsetHeight / 2;
-      menu.classList.toggle('is-foot-dia', window.kerjaFoot.at(m.left + m.width / 2, rest));
+      /* boven de lichte About-sectie (window.kerjaAbout) wisselt hij net zo mee */
+      var mx = m.left + m.width / 2;
+      menu.classList.toggle('is-foot-dia', window.kerjaFoot.at(mx, rest) || !!(window.kerjaAbout && window.kerjaAbout.at(mx, rest)));
     }
   }
   function queue() { if (!queued) { queued = true; requestAnimationFrame(update); } }
