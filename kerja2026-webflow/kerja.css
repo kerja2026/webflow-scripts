@@ -349,6 +349,8 @@ html.theme-light .section_footer, html.theme-light .menu_component.is-foot-dia {
 [data-hero-fit].is-fit { position: relative; }
 [data-hero-fit].is-fit .statement_wrapper { width: 100%; }
 [data-hero-fit].is-fit .statement_heading { margin-top: -2.35rem; line-height: 0.95; letter-spacing: -0.01em; }
+/* verstoring (script: verstoring intro): smalle cyaan rand links, rode rand rechts; --glx zet het script */
+[data-hero-fit] .statement_heading { text-shadow: calc(var(--glx, 0em) * -1) 0 rgba(54, 226, 255, 0.25), var(--glx, 0em) calc(var(--glx, 0em) * 0.25) rgba(255, 45, 85, 0.25); }
 @media (max-width: 991px) {
   [data-hero-fit].is-fit .statement_heading { margin-top: 1.5rem; line-height: 1; text-indent: 0rem; }
 }

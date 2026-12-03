@@ -1,6 +1,6 @@
 /* Kerja 2026 — kerja.js
    Geladen: sitebreed, footer, na lenis.min.js.
-   Lenis, ankers, menu en scrollstatus, FAQ, split-hover, dots-lines, zigzag, woord-hover, logo, pagina-overgang en light/dark mode, cursor, coming soon, hero-gradient, scrollbalk, muziek, doorlopende navigatie, footer-gradient, intro verbreden, hero-logo, K op Home, about in licht, work-cases.
+   Lenis, ankers, menu en scrollstatus, FAQ, split-hover, dots-lines, zigzag, woord-hover, logo, pagina-overgang en light/dark mode, cursor, coming soon, hero-gradient, scrollbalk, muziek, doorlopende navigatie, footer-gradient, intro verbreden, hero-logo, verstoring intro, K op Home, about in licht, work-cases.
    Bron: github.com/kerja2026/webflow-scripts, map kerja2026-webflow. Wijzig hier, niet in Webflow. */
 
 /* Lenis smooth scroll */
@@ -2556,6 +2556,45 @@
   document.addEventListener('visibilitychange', kick);
   /* light/dark mode: opnieuw tekenen (reduced motion staat anders stil) */
   new MutationObserver(function () { settled = false; kick(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+})();
+
+/* Verstoring op de grote tekst op Home ([data-hero-fit] .statement_heading), extra subtiel: een smalle cyaan
+   rand links en rode rand rechts (text-shadow in kerja.css, breedte via --glx in em) die licht beweegt, en om
+   de SHIFT_EVERY ms schiet een willekeurig woord heel even een fractie opzij. Alleen als de tekst in beeld is,
+   max ongeveer 15 keer per seconde. 'Reduced motion': niets. */
+(function () {
+  var head = document.querySelector('[data-hero-fit] .statement_heading');
+  if (!head || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var BASE = 0.008, JIT = 0.005;            // breedte van de kleurrand in em, en hoeveel die beweegt
+  var SHIFT_EVERY = [6000, 12000];           // ms tussen twee haperingen van een woord
+  var SHIFT = [0.01, 0.025];                 // hoe ver een woord opzij schiet, in em
+  var j = 0, next = performance.now() + 4000, last = 0, raf = 0, visible = false;
+  function rnd(a, b) { return a + Math.random() * (b - a); }
+  function words() { return head.querySelectorAll('.pt-word, .word-hover_word'); }
+  function tick(now) {
+    raf = 0;
+    if (!visible || document.hidden) return;
+    raf = requestAnimationFrame(tick);
+    if (now - last < 66) return;
+    last = now;
+    j += (rnd(-1, 1) - j) * 0.3;
+    var strong = false;
+    if (now > next) {
+      next = now + rnd(SHIFT_EVERY[0], SHIFT_EVERY[1]);
+      var ws = words();
+      if (ws.length) {
+        strong = true;
+        var w = ws[Math.random() * ws.length | 0];
+        w.style.position = 'relative';
+        w.style.left = ((Math.random() < 0.5 ? -1 : 1) * rnd(SHIFT[0], SHIFT[1])).toFixed(3) + 'em';
+        setTimeout(function () { w.style.left = ''; }, rnd(90, 160));
+      }
+    }
+    head.style.setProperty('--glx', ((BASE + JIT * j) * (strong ? 1.6 : 1)).toFixed(4) + 'em');
+  }
+  function kick() { if (!raf) raf = requestAnimationFrame(tick); }
+  new IntersectionObserver(function (es) { visible = es[0].isIntersecting; if (visible) kick(); }).observe(head);
+  document.addEventListener('visibilitychange', kick);
 })();
 
 /* K linksboven op Home (.hero_logo naast .hero_logo-wrap): zolang het logo in het midden van de hero in beeld
