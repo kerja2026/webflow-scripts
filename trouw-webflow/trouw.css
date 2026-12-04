@@ -173,9 +173,11 @@ body::-webkit-scrollbar{display:none}
    .is-inverse (gezet door trouw.js) als de header boven een groene sectie
    of de footer ligt; .is-mega-light als het specialisatiepaneel open is.
    Beide: logo en contactregel licht, de lichte knop in plaats van de
-   donkere. Alleen bij .is-inverse zonder open paneel wordt het menukader
-   beige met groene tekst; het beige verloop ligt op een eigen laag
-   (::before), zodat het kan in- en uitfaden. */
+   donkere. Het menukader wordt beige met groene tekst, net als de lichte
+   knop: bij .is-inverse zonder open paneel, en bij .is-mega-light (dan
+   ligt het kader op het groene paneel, even groot als in rust). Het
+   beige verloop ligt op een eigen laag (::before), zodat het kan in- en
+   uitfaden. */
 .navbar_link,
 .navbar_topbar-link{transition:color .4s ease,opacity .35s ease,text-shadow .4s ease}
 .navbar_logo img{transition:filter .4s ease}
@@ -202,12 +204,11 @@ body::-webkit-scrollbar{display:none}
 :is(.is-inverse,.is-mega-light).navbar_component .navbar_cta > .button_dark{opacity:0;pointer-events:none}
 :is(.is-inverse,.is-mega-light).navbar_component .navbar_cta-alt{opacity:1;pointer-events:auto}
 
-.navbar_component.is-inverse:not(.is-mega) .navbar_menu::before{opacity:1}
-.navbar_component.is-inverse:not(.is-mega) .navbar_link{color:var(--green)}
+.navbar_component:is(.is-mega-light,.is-inverse:not(.is-mega)) .navbar_menu::before{opacity:1}
+.navbar_component:is(.is-mega-light,.is-inverse:not(.is-mega)) .navbar_link{color:var(--green)}
 .navbar_component.is-inverse .navbar_toggle{background-color:var(--light)}
 .navbar_component.is-inverse .navbar_toggle-line{background-color:var(--green)}
 
-.navbar_component.is-mega-light .navbar_link{color:var(--light)}
 .navbar_component.is-mega-light .navbar_link.is-mega{text-shadow:0 0 .55px currentColor,0 0 .55px currentColor}
 
 /* ===== MOBIEL MENU: open-toestand =====
