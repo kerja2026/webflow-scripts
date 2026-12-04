@@ -344,19 +344,21 @@ html.theme-light .section_footer, html.theme-light .menu_component.is-foot-dia {
 .section_footer { background-color: var(--bright-blue); color: var(--light); }
 .section_footer.is-fixed { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1; }
 
-/* Intro op Home ([data-hero-fit].is-fit, script: intro verbreden). Lettermaat en breedte zet het script; hier de
-   opmaak eromheen. Vanaf 992px: 'Hello' met lijn naast de eerste regel; de lijn staat op het midden van de eerste
-   hoofdletter (0.125em compenseert de extra halve interlinie van 1.2, 0.5625rem zet de lijn op dat midden).
-   Smaller: kop onder 'Hello', zonder inspringen. */
-[data-hero-fit].is-fit { position: relative; }
-[data-hero-fit].is-fit .statement_wrapper { width: 100%; }
-[data-hero-fit].is-fit .statement_heading { margin-top: calc(-2.35rem - 0.125em); line-height: 1.2; letter-spacing: -0.01em; }
-@media (max-width: 991px) {
-  [data-hero-fit].is-fit .statement_heading { margin-top: 1.5rem; line-height: 1; text-indent: 0rem; }
-}
-@media (min-width: 992px) {
-  [data-hero-fit].is-fit .section-title_component { translate: 0 0.5625rem; }
-}
+/* What we do (Home, script: what we do). Grote woorden in Webflow (.whatwedo_component, .whatwedo_word); hier de
+   labels die eruit springen. Zelfde opbouw en kleuren als de labels op Work: kader met de classes van de
+   menuknop (.menu_cell-frame, .menu_cell-dot), vlak in --bright-blue, lijnen en tekst in --light. In de
+   lichte About-sectie wisselen die mee. Lijnen van 1px als svg-paden (boog die rechttrekt). */
+.whatwedo_word-text { display: inline-block; will-change: transform; }
+.whatwedo_sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.whatwedo_labels { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.whatwedo_lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.whatwedo_lines path { stroke: var(--light); stroke-width: 1; fill: none; }
+.whatwedo_label { position: absolute; left: 0; top: 0; display: flex; align-items: center; min-width: 7.25rem; height: 2.5rem;
+  padding: 0 1.375rem 0 0.8125rem; color: var(--light); font-size: 0.8125rem; line-height: 1;
+  white-space: nowrap; visibility: hidden; transform-origin: 50% 50%; will-change: transform; }
+.whatwedo_label .menu_cell-frame { background-color: var(--bright-blue); }
+.whatwedo_label.is-on { visibility: visible; }
+.whatwedo_label-text { position: relative; z-index: 1; }
 
 /* Logo in de hero (.hero_logo-wrap, script: hero-logo). Plek en breedte staan in Webflow. Kleur: var(--light).
    Verschijnen per lettergroep, abrupt zoals de woorden: is-appear verbergt de letters, is-in toont een groep. */

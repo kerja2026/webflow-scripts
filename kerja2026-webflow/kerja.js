@@ -1,6 +1,6 @@
 /* Kerja 2026 — kerja.js
    Geladen: sitebreed, footer, na lenis.min.js.
-   Lenis, ankers, menu en scrollstatus, FAQ, split-hover, dots-lines, zigzag, woord-hover, logo, pagina-overgang en light/dark mode, cursor, coming soon, hero-gradient, scrollbalk, muziek, doorlopende navigatie, footer-gradient, intro verbreden, hero-logo, K op Home, about in licht, work-cases.
+   Lenis, ankers, menu en scrollstatus, FAQ, split-hover, dots-lines, zigzag, woord-hover, logo, pagina-overgang en light/dark mode, cursor, coming soon, hero-gradient, scrollbalk, muziek, doorlopende navigatie, footer-gradient, hero-logo, K op Home, about in licht, what we do, work-cases.
    Bron: github.com/kerja2026/webflow-scripts, map kerja2026-webflow. Wijzig hier, niet in Webflow. */
 
 /* Lenis smooth scroll */
@@ -1297,13 +1297,9 @@
   var host = document.querySelector('[data-haze]');
   if (!host) { root.classList.remove('pt-oil'); return; }
   var hero = host.parentElement;
-  /* elementen in de hero, plus de intro ([data-hero-fit]) als die in een eigen sectie onder de hero staat:
-     die ligt nog op de doorloop van de gradient en doet mee met diapositief en uitwijken */
+  /* elementen in de hero (de intro staat sinds v1.42.0 weer in de hero) */
   function inHero(sel) {
-    var list = Array.prototype.slice.call(hero.querySelectorAll(sel));
-    var intro = document.querySelector('[data-hero-fit]');
-    if (intro && !hero.contains(intro)) list = list.concat(Array.prototype.slice.call(intro.querySelectorAll(sel)));
-    return list;
+    return Array.prototype.slice.call(hero.querySelectorAll(sel));
   }
   /* Home: volle gradient. data-haze="subtle" (vervolgpagina's): het licht alleen zwak, bovenaan */
   var SUBTLE = host.getAttribute('data-haze') === 'subtle';
@@ -2315,98 +2311,6 @@
   new MutationObserver(kick).observe(root, { attributes: true, attributeFilter: ['class'] });
 })();
 
-/* Intro op Home ([data-hero-fit] op .intro_component, sectie onder de hero): de grote tekst (.statement_heading).
-   Lettermaat: met het echte lettertype uitgerekend, zo dat op volle breedte de zin in data-hero-fit (leeg = de
-   tekst tot en met de tweede punt) na het inspringen naast 'Hello' precies tot de rechterrand loopt. In rem.
-   Verbreden (vanaf 992px): de tekst begint als smallere kolom aan de rechterkant (START_W van de breedte, ANCHOR)
-   en wordt met het scrollen breder naar links. Dat begint zodra de tekst voor START_AT in beeld is en is klaar als de tekst in het
-   midden van het venster staat. Vloeiend: de voortgang begint en eindigt zacht, en de breedte loopt het scrollen
-   iets na (FOLLOW), zodat schokkerig scrollen een rustige beweging wordt. Eindstand: links gelijk met het menublokje (padding-global), rechts met de
-   rechtermarge. De lettermaat blijft gelijk; de regels breken opnieuw af. Voor de berekening tellen vaste
-   hoogtes (begin- en eindstand), zodat het korter worden van de tekst de voortgang niet verstoort.
-   Smaller dan 992px en bij 'reduced motion': geen verbreding, de tekst staat meteen op volle breedte (op de
-   telefoon: het langste woord past net in de breedte, zonder inspringen).
-   Zonder script blijft de opmaak uit Webflow staan (is-fit zet de nieuwe opmaak aan, kerja.css). */
-(function () {
-  var box = document.querySelector('[data-hero-fit]');
-  var head = box && box.querySelector('.statement_heading');
-  if (!head) return;
-  var root = document.documentElement;
-  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var START_W = 0.65, START_AT = 0.25, MIN_W = 992;
-  var FOLLOW = 0.12;     // hoe snel de breedte het scrollen volgt (per beeld); lager = rustiger
-  var ANCHOR = 1;        // waar de smalle kolom begint: 0 = links, 0.5 = midden, 1 = rechts (groeit dan naar links)
-  var TRACK = -0.01;     // letterspatiëring in em, gelijk aan kerja.css
-  var probe = document.createElement('span');
-  probe.setAttribute('aria-hidden', 'true');
-  probe.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;white-space:nowrap;font-size:100px;letter-spacing:' + TRACK + 'em';
-  document.body.appendChild(probe);
-
-  function phrase() {
-    var p = (box.getAttribute('data-hero-fit') || '').trim();
-    if (p) return p;
-    var t = head.textContent.replace(/\s+/g, ' ').trim(), m = t.match(/^[^.]*\.[^.]*\./);
-    return m ? m[0] : t;
-  }
-  function longestWord() {
-    return head.textContent.split(/\s+/).reduce(function (a, b) { return b.length > a.length ? b : a; }, '');
-  }
-  function width(text) {
-    var cs = getComputedStyle(head);
-    probe.style.fontFamily = cs.fontFamily; probe.style.fontWeight = cs.fontWeight;
-    probe.textContent = text;
-    return probe.getBoundingClientRect().width / 100;   // breedte bij 1px
-  }
-  var full = 0, h0 = 0, h1 = 0, widen = false, rem = 16, lastW = -1, queued = false, goal = 0, cur = -1, raf = 0;
-  function measure(force) {
-    var vw = window.innerWidth;
-    if (!force && vw === lastW) return;
-    lastW = vw;
-    rem = parseFloat(getComputedStyle(root).fontSize) || 16;
-    box.classList.add('is-fit');
-    box.style.width = ''; box.style.marginLeft = '';
-    full = box.parentNode.clientWidth;
-    var wide = vw >= MIN_W;
-    var indent = wide ? (parseFloat(getComputedStyle(head).textIndent) || 0) : 0;
-    var fs = wide ? (full - indent - 2) / width(phrase()) : full * 0.97 / width(longestWord());
-    head.style.fontSize = (fs / rem).toFixed(4) + 'rem';
-    widen = wide && !reduce;
-    if (!widen) return;
-    h1 = box.offsetHeight;
-    box.style.width = (full * START_W / rem).toFixed(4) + 'rem';
-    h0 = box.offsetHeight;
-    cur = -1;
-    update();
-  }
-  function update() {
-    queued = false;
-    if (!widen) return;
-    var vh = window.innerHeight;
-    var top = box.getBoundingClientRect().top;
-    var a = vh - START_AT * h0;   // top van de tekst als hij voor START_AT in beeld is
-    var b = vh / 2 - h1 / 2;      // top als de brede tekst in het midden van het venster staat
-    var p = a > b ? Math.min(1, Math.max(0, (a - top) / (a - b))) : 1;
-    p = p * p * (3 - 2 * p);      // zacht beginnen en zacht eindigen
-    goal = full * (START_W + (1 - START_W) * p);
-    if (!raf) raf = requestAnimationFrame(step);
-  }
-  function step() {
-    raf = 0;
-    if (!widen) return;
-    if (cur < 0) cur = goal;
-    cur += (goal - cur) * FOLLOW;
-    if (Math.abs(goal - cur) < 0.3) cur = goal; else raf = requestAnimationFrame(step);
-    box.style.width = (cur / rem).toFixed(4) + 'rem';
-    box.style.marginLeft = ((full - cur) * ANCHOR / rem).toFixed(4) + 'rem';
-  }
-  measure(true);
-  window.addEventListener('scroll', function () { if (!queued) { queued = true; requestAnimationFrame(update); } }, { passive: true });
-  var rt;
-  window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { measure(false); }, 120); });
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { measure(true); });
-  window.addEventListener('load', function () { measure(true); });
-})();
-
 /* Logo in de hero (.hero_logo-wrap met inline SVG, Home): verschijnt als laatste van alle onderdelen, na de
    preloader en de opbouw van de pagina (event kerja-built), per lettergroep (K, ER, J, A, punt): net als de
    woorden bij de opbouw verschijnt elke groep abrupt, zonder fade of beweging, op een willekeurig moment
@@ -2569,6 +2473,270 @@
   new IntersectionObserver(function (es) { visible = es[0].isIntersecting; if (visible) { size(); kick(); } }).observe(host);
   new MutationObserver(kick).observe(root, { attributes: true, attributeFilter: ['class'] });
   if (window.ResizeObserver) new ResizeObserver(function () { size(); kick(); }).observe(sec);
+})();
+
+/* What we do (.whatwedo_component, Home): vier grote woorden (.whatwedo_word, h3). De steekwoorden staan per
+   woord in data-whatwedo-labels (komma's ertussen), dus aanpassen in Webflow.
+   - Met een muis: bij mouse-over springen de labels uit willekeurige punten op de letters van dat woord.
+     Elk label hangt aan een lijn van 1px die vastzit op een letter (op de inkt, niet ernaast); per label een
+     andere letter, die het dichtst bij het label staat. Elke mouse-over geeft nieuwe plekken, boven of onder
+     het woord, op MIN_LEN tot MAX_LEN rem van het anker en met minstens GAP rem ruimte tussen de labels.
+   - Elastisch: het label schiet iets voorbij zijn plek en veert terug (spring, IN ms, STAGGER ms na elkaar).
+     De lijn begint als een boog van BOW x zijn lengte en trekt recht als een elastiek, met een kleine
+     naslinger; daarna zweven de labels licht (FLOAT rem). Mouse-out: labels meteen weg, de lijnen schieten
+     in BACK ms terug in de letter.
+   - Het woord plakt een beetje aan de cursor: hooguit MAG px richting de muis, met naloop (FOLLOW). De lijnen
+     blijven aan de letters vastzitten en bewegen mee.
+   - Zonder muis (telefoon, tablet): de categorie die het dichtst bij het midden van het scherm staat (binnen
+     BAND van de schermhoogte) toont haar labels; steeds een tegelijk, de labels rustiger na elkaar
+     (STAGGER_TOUCH). Onder 768px staan ze dichter bij het woord (SMALL).
+   - Kleuren als de labels op Work: vlak in --bright-blue, lijnen en tekst in --light (kerja.css). In de
+     lichte About-sectie wisselen ze dus vanzelf mee.
+   - 'reduced motion': labels en lijnen staan meteen recht op hun plek, zonder plakken en zweven. */
+(function () {
+  var comp = document.querySelector('.whatwedo_component');
+  if (!comp) return;
+  var GAP = 3, EDGE = 1, NEAR = 1.5, FAR = 10, MIN_LEN = 5, MAX_LEN = 18, FLOAT = 0.3;
+  var SMALL = { GAP: 1, NEAR: 0.75, FAR: 8, MIN_LEN: 2.5, MAX_LEN: 12 };
+  var IN = 700, STAGGER = 45, STAGGER_TOUCH = 160, BACK = 160, DOT_R = 0.21875;
+  var OVER = 1.1, BOW = 0.14, MAG = 5, FOLLOW = 0.15, BAND = 0.3;
+  var NS = 'http://www.w3.org/2000/svg';
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var touch = !window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  function spring(k) { return k >= 1 ? 1 : 1 - Math.exp(-6.5 * k) * Math.cos(k * Math.PI * 2 * OVER); }
+  function bowAt(k) { return k >= 1 ? 0 : Math.exp(-5 * k) * Math.cos(k * Math.PI * 2.2); }
+  function remPx() { return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; }
+
+  var layer = document.createElement('div');
+  layer.className = 'whatwedo_labels';
+  layer.setAttribute('aria-hidden', 'true');
+  var svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('class', 'whatwedo_lines');
+  layer.appendChild(svg);
+  comp.appendChild(layer);
+
+  /* inktpunten van een letter, via een canvas in hetzelfde lettertype (gecachet per letter en maat) */
+  var inkCache = {};
+  function ink(ch, font) {
+    var key = font + '|' + ch;
+    if (inkCache[key]) return inkCache[key];
+    var c = document.createElement('canvas'), x = c.getContext('2d');
+    x.font = font;
+    var m = x.measureText(ch);
+    var asc = Math.ceil(m.fontBoundingBoxAscent || 0), desc = Math.ceil(m.fontBoundingBoxDescent || 0);
+    c.width = Math.ceil(m.width) + 4; c.height = Math.max(1, asc + desc);
+    x.font = font; x.textBaseline = 'alphabetic'; x.fillText(ch, 0, asc);
+    var d = x.getImageData(0, 0, c.width, c.height).data, pts = [], st = 3;
+    function on(px, py) { return px >= 0 && py >= 0 && px < c.width && py < c.height && d[(py * c.width + px) * 4 + 3] > 200; }
+    for (var py = 0; py < c.height; py += st) for (var px = 0; px < c.width; px += st)
+      if (on(px, py) && on(px - 2, py) && on(px + 2, py) && on(px, py - 2) && on(px, py + 2)) pts.push([px, py]);
+    return (inkCache[key] = { pts: pts, h: c.height });
+  }
+
+  var words = Array.prototype.map.call(comp.querySelectorAll('.whatwedo_word[data-whatwedo-labels]'), function (w) {
+    var span = w.querySelector('.whatwedo_word-text');
+    if (!span) {
+      span = document.createElement('span');
+      span.className = 'whatwedo_word-text';
+      span.textContent = w.textContent.replace(/\s+/g, ' ').trim();
+      w.textContent = '';
+      w.appendChild(span);
+    }
+    var L = w.getAttribute('data-whatwedo-labels').split(',').map(function (s) { return s.trim(); }).filter(Boolean).map(function (t, i) {
+      var el = document.createElement('div');
+      el.className = 'whatwedo_label';
+      el.innerHTML = '<div class="menu_cell-frame"></div><div class="menu_cell-dot is-tl"></div><div class="menu_cell-dot is-tr"></div>' +
+        '<div class="menu_cell-dot is-bl"></div><div class="menu_cell-dot is-br"></div><span class="whatwedo_label-text"></span>';
+      el.querySelector('span').textContent = t;
+      layer.appendChild(el);
+      var ln = document.createElementNS(NS, 'path');
+      ln.setAttribute('visibility', 'hidden');
+      svg.appendChild(ln);
+      return { el: el, ln: ln, i: i, bend: 1, x: 0, y: 0, s: 0, tx: 0, ty: 0, ax: 0, ay: 0, ex: 0, ey: 0, w: 0, h: 0, ph: Math.random() * 6.283, sp: .7 + Math.random() * .5 };
+    });
+    /* voor schermlezers: de steekwoorden als gewone tekst bij het woord */
+    var sr = document.createElement('span');
+    sr.className = 'whatwedo_sr';
+    sr.textContent = ': ' + L.map(function (l) { return l.el.textContent; }).join(', ');
+    w.appendChild(sr);
+    return { w: w, span: span, L: L, on: false, back: 0, t0: 0, ox: 0, oy: 0, gx: 0, gy: 0 };
+  });
+  if (!words.length) return;
+
+  /* letters van het woord met hun inkt; posities ten opzichte van comp */
+  function letters(word, cr) {
+    var cs = getComputedStyle(word.span), font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+    var tn = word.span.firstChild, txt = tn.textContent, chars = [];
+    for (var i = 0; i < txt.length; i++) {
+      if (!txt[i].trim()) continue;
+      var r = document.createRange(); r.setStart(tn, i); r.setEnd(tn, i + 1);
+      var b = r.getBoundingClientRect(), k = ink(txt[i], font);
+      if (!k.pts.length) continue;
+      chars.push({ x: b.left - cr.left, y: b.top - cr.top + (b.height - k.h) / 2, k: k });
+    }
+    var top = 1e9, bot = -1e9;
+    chars.forEach(function (c) { c.k.pts.forEach(function (p) { top = Math.min(top, c.y + p[1]); bot = Math.max(bot, c.y + p[1]); }); });
+    return { chars: chars, top: top, bot: bot };
+  }
+
+  /* plekken: boven of onder het woord, best-of-N zo ver mogelijk uit elkaar; daarna het anker op de letter
+     die het dichtst bij het label staat */
+  function place(word, cr) {
+    var rem = remPx(), W = cr.width, rects = [], used = {};
+    var sm = window.innerWidth < 768;
+    var gap = (sm ? SMALL.GAP : GAP) * rem, near = (sm ? SMALL.NEAR : NEAR) * rem, far = (sm ? SMALL.FAR : FAR) * rem;
+    var minL = sm ? SMALL.MIN_LEN : MIN_LEN, maxL = sm ? SMALL.MAX_LEN : MAX_LEN, edge = EDGE * rem;
+    word.L.forEach(function (l) { l.w = l.el.offsetWidth; l.h = l.el.offsetHeight; });
+    var a = letters(word, cr);
+    if (!a.chars.length) return false;
+    word.L.forEach(function (l, idx) {
+      var c0 = a.chars[Math.floor(Math.random() * a.chars.length)], p0 = c0.k.pts[Math.floor(Math.random() * c0.k.pts.length)];
+      var sx = c0.x + p0[0], sy = c0.y + p0[1], best = null, bestD = -1e9;
+      for (var k = 0; k < 80; k++) {
+        var up = Math.random() < .5;
+        var y = up ? a.top - near - l.h - Math.random() * (far - near) : a.bot + near + Math.random() * (far - near);
+        var x = edge + Math.random() * Math.max(1, W - l.w - 2 * edge);
+        var len = Math.sqrt(Math.pow(x + l.w / 2 - sx, 2) + Math.pow(y + l.h / 2 - sy, 2)) / rem;
+        if (len < minL || len > maxL) continue;
+        var ok = true, d = 1e9;
+        rects.forEach(function (r) {
+          if (x < r[0] + r[2] + gap && x + l.w + gap > r[0] && y < r[1] + r[3] + gap && y + l.h + gap > r[1]) ok = false;
+          d = Math.min(d, Math.sqrt(Math.pow(x + l.w / 2 - r[0] - r[2] / 2, 2) + Math.pow(y + l.h / 2 - r[1] - r[3] / 2, 2)));
+        });
+        /* past het nergens met GAP ruimte, dan de plek met de meeste afstand tot de andere labels */
+        var score = ok ? d : d - 1e6;
+        if (score > bestD) { bestD = score; best = [x, y]; }
+      }
+      if (!best) best = [Math.min(W - l.w, Math.max(0, sx - l.w / 2)), a.bot + near];
+      rects.push([best[0], best[1], l.w, l.h]);
+      l.tx = best[0] + l.w / 2; l.ty = best[1] + l.h / 2;
+      var bc = -1, bd = 1e9;
+      a.chars.forEach(function (c, ci) {
+        if (used[ci]) return;
+        var dd = Math.sqrt(Math.pow(c.x + 20 - l.tx, 2) + Math.pow(c.y + c.k.h / 2 - l.ty, 2));
+        if (dd < bd) { bd = dd; bc = ci; }
+      });
+      if (bc < 0) bc = Math.floor(Math.random() * a.chars.length);
+      used[bc] = true;
+      var c = a.chars[bc];
+      var pts = c.k.pts.slice().sort(function (p1, p2) {
+        return Math.pow(c.x + p1[0] - l.tx, 2) + Math.pow(c.y + p1[1] - l.ty, 2) - Math.pow(c.x + p2[0] - l.tx, 2) - Math.pow(c.y + p2[1] - l.ty, 2);
+      });
+      var p = pts[Math.floor(Math.random() * Math.max(1, pts.length * .3))];
+      l.ax = c.x + p[0]; l.ay = c.y + p[1];
+    });
+    return true;
+  }
+
+  /* hoek van label l richting het anker = midden van het hoekbolletje */
+  function corner(l, px, py, rem) {
+    var hw = (l.w / 2 - DOT_R * rem) * l.s, hh = (l.h / 2 - DOT_R * rem) * l.s;
+    return [l.x + (px < l.x ? -hw : hw), l.y + (py < l.y ? -hh : hh)];
+  }
+  /* lijn als elastiek: kwadratische boog, b = doorbuiging als deel van de lengte (0 = recht) */
+  function line(l, sx, sy, ex, ey, r1, b) {
+    var dx = ex - sx, dy = ey - sy, len = Math.sqrt(dx * dx + dy * dy) || 1;
+    if (len <= r1 + 1) { l.ln.setAttribute('visibility', 'hidden'); return; }
+    l.ln.setAttribute('visibility', 'visible');
+    var x2 = ex - dx / len * r1, y2 = ey - dy / len * r1;
+    var off = (b || 0) * len * l.bend, cx = (sx + x2) / 2 - dy / len * off, cy = (sy + y2) / 2 + dx / len * off;
+    l.ln.setAttribute('d', 'M' + sx.toFixed(1) + ',' + sy.toFixed(1) + ' Q' + cx.toFixed(1) + ',' + cy.toFixed(1) + ' ' + x2.toFixed(1) + ',' + y2.toFixed(1));
+  }
+
+  var raf = 0;
+  function frame(now) {
+    raf = 0;
+    var rem = remPx(), busy = false;
+    words.forEach(function (word) {
+      var t = (now - word.t0) / 1000, st = touch ? STAGGER_TOUCH : STAGGER;
+      if (!reduce) {
+        word.ox += (word.gx - word.ox) * FOLLOW; word.oy += (word.gy - word.oy) * FOLLOW;
+        if (Math.abs(word.gx - word.ox) > .05 || Math.abs(word.gy - word.oy) > .05) busy = true;
+        else { word.ox = word.gx; word.oy = word.gy; }
+        word.span.style.transform = word.ox || word.oy ? 'translate3d(' + word.ox.toFixed(2) + 'px,' + word.oy.toFixed(2) + 'px,0)' : '';
+      }
+      word.L.forEach(function (l) {
+        var ax = l.ax + word.ox, ay = l.ay + word.oy;   // het anker zit op de letter en beweegt mee
+        if (word.on) {
+          var k = reduce ? 1 : Math.min(1, Math.max(0, (now - word.t0 - l.i * st) / IN));
+          var e = spring(k), tx = l.tx, ty = l.ty;
+          if (!reduce) { tx += Math.sin(t * l.sp + l.ph) * FLOAT * rem; ty += Math.cos(t * l.sp * .8 + l.ph * 1.3) * FLOAT * rem; }
+          l.x = ax + (tx - ax) * e; l.y = ay + (ty - ay) * e;
+          /* schaal: groeit naar 1 en veert alleen licht na */
+          l.s = Math.max(0, 1 - (1 - e) * (e > 1 ? .35 : 1));
+          l.el.style.transform = 'translate3d(' + (l.x - l.w / 2) + 'px,' + (l.y - l.h / 2) + 'px,0) scale(' + l.s + ')';
+          var c = corner(l, ax, ay, rem); l.ex = c[0]; l.ey = c[1];
+          line(l, ax, ay, l.ex, l.ey, l.s > .5 ? DOT_R * rem : 0, reduce ? 0 : BOW * bowAt(k));
+          if (!reduce) busy = true;
+        } else if (word.back) {
+          var kb = Math.min(1, (now - word.back) / BACK), eb = kb * kb;
+          if (kb < 1) { line(l, ax, ay, l.ex + (ax - l.ex) * eb, l.ey + (ay - l.ey) * eb, 0, BOW * .6 * Math.sin(kb * Math.PI)); busy = true; }
+          else l.ln.setAttribute('visibility', 'hidden');
+        }
+      });
+      if (!word.on && word.back && now - word.back >= BACK) word.back = 0;
+    });
+    if (busy) raf = requestAnimationFrame(frame);
+  }
+  function kick() { if (!raf) raf = requestAnimationFrame(frame); }
+
+  function show(word) {
+    words.forEach(function (o) { if (o !== word && o.on) hide(o); });
+    var cr = comp.getBoundingClientRect();
+    /* ankers meten in rust: de verschuiving naar de cursor komt er in frame() bij */
+    var prev = word.span.style.transform;
+    word.span.style.transform = 'none';
+    word.L.forEach(function (l) { l.el.classList.add('is-on'); l.s = 0; l.el.style.transform = 'scale(0)'; l.bend = Math.random() < .5 ? -1 : 1; });
+    var ok = place(word, cr);
+    word.span.style.transform = prev;
+    if (!ok) { word.L.forEach(function (l) { l.el.classList.remove('is-on'); }); return; }
+    word.on = true; word.back = 0; word.t0 = performance.now();
+    word.L.forEach(function (l) { l.x = l.ax; l.y = l.ay; });
+    kick();
+  }
+  function hide(word) {
+    if (!word.on) return;
+    word.on = false;
+    word.L.forEach(function (l) { l.el.classList.remove('is-on'); });
+    if (reduce) { word.L.forEach(function (l) { l.ln.setAttribute('visibility', 'hidden'); }); return; }
+    word.back = performance.now(); kick();
+  }
+  function aim(word, e) {
+    if (reduce) return;
+    var r = word.span.getBoundingClientRect();
+    var dx = (e.clientX - (r.left + r.width / 2 - word.ox)) / (r.width / 2), dy = (e.clientY - (r.top + r.height / 2 - word.oy)) / (r.height / 2);
+    var len = Math.sqrt(dx * dx + dy * dy), k = len > 1 ? 1 / len : 1;
+    word.gx = dx * k * MAG; word.gy = dy * k * MAG; kick();
+  }
+
+  if (!touch) {
+    words.forEach(function (word) {
+      word.span.addEventListener('mouseenter', function (e) { show(word); aim(word, e); });
+      word.span.addEventListener('mousemove', function (e) { aim(word, e); });
+      word.span.addEventListener('mouseleave', function () { word.gx = word.gy = 0; hide(word); kick(); });
+    });
+    window.addEventListener('resize', function () { words.forEach(hide); });
+    return;
+  }
+
+  /* zonder muis: bij scrollen steeds een categorie, die in het midden van het scherm */
+  var active = null, sraf = 0;
+  function pick() {
+    sraf = 0;
+    var mid = window.innerHeight / 2, best = null, bd = 1e9;
+    words.forEach(function (w) {
+      var r = w.span.getBoundingClientRect(), d = Math.abs(r.top + r.height / 2 - mid);
+      if (d < bd) { bd = d; best = w; }
+    });
+    if (bd > window.innerHeight * BAND) best = null;
+    if (best === active) return;
+    if (active) hide(active);
+    active = best;
+    if (active) show(active);
+  }
+  window.addEventListener('scroll', function () { if (!sraf) sraf = requestAnimationFrame(pick); }, { passive: true });
+  window.addEventListener('resize', function () { words.forEach(hide); active = null; pick(); });
+  pick();
 })();
 
 /* Footer vast onderin (.section_footer): de footer ligt vast onderin het scherm en de pagina schuift eraf,
