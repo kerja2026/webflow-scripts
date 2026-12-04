@@ -346,8 +346,7 @@ html.theme-light .section_footer, html.theme-light .menu_component.is-foot-dia {
 
 /* What we do (Home, script: what we do). Grote woorden in Webflow (.whatwedo_component, .whatwedo_word); hier de
    labels die eruit springen. Zelfde opbouw en kleuren als de labels op Work: kader met de classes van de
-   menuknop (.menu_cell-frame, .menu_cell-dot), vlak in --bright-blue, lijnen en tekst in --light. In de
-   lichte About-sectie wisselen die mee. Lijnen van 1px als svg-paden (boog die rechttrekt). */
+   menuknop (.menu_cell-frame, .menu_cell-dot), vlak in --bright-blue, lijnen en tekst in --light. Lijnen van 1px als svg-paden (boog die rechttrekt). */
 .whatwedo_word-text { display: inline-block; will-change: transform; }
 .whatwedo_sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .whatwedo_labels { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
@@ -366,16 +365,6 @@ html.theme-light .section_footer, html.theme-light .menu_component.is-foot-dia {
    Verschijnen per lettergroep, abrupt zoals de woorden: is-appear verbergt de letters, is-in toont een groep. */
 .hero_logo-wrap { color: var(--light); }
 .hero_logo-wrap.is-appear svg > :not(.is-in) { visibility: hidden; }
-
-/* About in licht (.section_about op Home, script: about in licht): zodra de sectie in beeld is (is-light)
-   krijgt ze de omgekeerde kleuren van de pagina, zoals de footer. De achtergrond is een canvas
-   (.about_haze) dat 20rem boven en onder uit de sectie steekt en daar zacht uitloopt. */
-.section_about { position: relative; z-index: 0; color: var(--light); transition: --light 1.6s ease, --bright-blue 1.6s ease, --white 1.6s ease; }
-.section_about.is-light { --light: #2e0cf2; --bright-blue: #eae3da; --white: #2e0cf2; }
-html.theme-light .section_about.is-light { --light: #eae3da; --bright-blue: #2e0cf2; --white: #eae3da; }
-.about_haze { position: absolute; left: 0; right: 0; top: -20rem; bottom: -20rem; z-index: -1; pointer-events: none; opacity: 0; transition: opacity 1.8s cubic-bezier(0.45, 0, 0.25, 1); }
-.section_about.is-light .about_haze { opacity: 1; }
-@media (prefers-reduced-motion: reduce) { .section_about, .about_haze { transition: none; } }
 
 /* Work-cases (pagina Work, script: work-cases): kader om de cases met lijnen en holle bolletjes op de
    hoeken, zoals de lijnen van het menu (stoppen voor de bolletjes). De canvas met de halftone ligt over
