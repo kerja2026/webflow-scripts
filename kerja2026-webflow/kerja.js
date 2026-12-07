@@ -3717,31 +3717,37 @@
 
 /* Kaders van de Work-cases (Home en Work) elastisch: de lijnen tussen de hoekbolletjes zijn met een muis geen
    CSS-achtergrond (.work-cases_visual::before) maar SVG-lijnen (.work-cases_frame), die net als de lijnen bij
-   What we do reageren op de cursor: beweegt de cursor over een lijn, dan neemt die hem een stukje mee
-   (PLUCK x de snelheid, hooguit PLUCK_MAX rem of 15% van de lengte) en zwaait hij uit (PLUCK_HZ per seconde,
-   demping PLUCK_DAMP). Zelfde lijnen als in kerja.css: met een muis vanaf 768px rijen van drie (bovenlijn alleen
+   What we do reageren op de cursor, maar subtieler: beweegt de cursor over een lijn, dan neemt die hem een klein
+   stukje mee (PLUCK x de snelheid, hooguit PLUCK_MAX rem of PLUCK_PART van de lengte) en zwaait hij uit
+   (PLUCK_HZ per seconde, demping PLUCK_DAMP). Buigt een lijn een case in, dan wijkt de halftone van die case
+   mee: de canvas wordt bijgesneden langs de lijn, met CLEAR rem ruimte, zodat er nooit een lijn over de
+   bolletjes loopt. Zelfde lijnen als in kerja.css: met een muis vanaf 768px rijen van drie (bovenlijn alleen
    op de eerste rij, rechterlijn op de laatste van een rij), anders vier kanten per case. De lijnen stoppen
-   GAP rem voor de hoek, de bolletjes (::after) blijven uit kerja.css. Zonder muis of bij 'reduced motion'
+   GAP rem voor de hoek, de hoekbolletjes (::after) blijven uit kerja.css. Zonder muis of bij 'reduced motion'
    blijven de CSS-lijnen staan. */
 (function () {
   var vis = document.querySelectorAll('.work-cases_item[data-work-case] .work-cases_visual');
   if (!vis.length) return;
   if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  var PLUCK = 0.45, PLUCK_MAX = 1.75, PLUCK_HZ = 3, PLUCK_DAMP = 0.12, GAP = 0.3125;
+  var PLUCK = 0.18, PLUCK_MAX = 0.625, PLUCK_PART = 0.06, PLUCK_HZ = 3.5, PLUCK_DAMP = 0.18, GAP = 0.3125, CLEAR = 0.25;
   var NS = 'http://www.w3.org/2000/svg', rows = window.matchMedia('(min-width: 768px)');
+  /* naar binnen, per kant */
+  var IN = { top: [0, 1], bottom: [0, -1], left: [1, 0], right: [-1, 0] };
   function rem() { return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; }
   var frames = Array.prototype.map.call(vis, function (v) {
     var item = v.closest('.work-cases_item'), list = item.parentElement;
     var svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('class', 'work-cases_frame'); svg.setAttribute('aria-hidden', 'true');
-    var P = ['top', 'bottom', 'left', 'right'].map(function (side) {
+    var P = {};
+    ['top', 'bottom', 'left', 'right'].forEach(function (side) {
       var p = document.createElementNS(NS, 'path'); svg.appendChild(p);
-      return { side: side, el: p, x: 0, v: 0, t: 0.5 };
+      P[side] = { side: side, el: p, x: 0, v: 0, t: 0.5, on: false };
     });
     v.appendChild(svg); v.classList.add('is-elastic');
-    return { v: v, item: item, list: list, P: P };
+    return { v: v, item: item, list: list, P: P, clip: false };
   });
+  frames.forEach(function (f, i) { f.next = frames[i + 1] && frames[i + 1].list === f.list ? frames[i + 1] : null; });
   /* welke kanten: zoals de regels in kerja.css */
   function sides(f) {
     var i = Array.prototype.indexOf.call(f.list.children, f.item), last = f.item === f.list.lastElementChild;
@@ -3751,8 +3757,16 @@
   var mx = null, my = null, M0 = null, M1 = null, lastT = 0, raf = 0;
   function kick() { if (!raf) raf = requestAnimationFrame(frame); }
   document.addEventListener('mousemove', function (e) { mx = e.clientX; my = e.clientY; kick(); }, { passive: true });
-  document.addEventListener('mouseleave', function () { mx = my = null; });
   window.addEventListener('resize', kick);
+  /* punten van een kant (schermcoördinaten) van begin naar eind, met de uitwijking op elk punt */
+  function samples(k, n) {
+    var out = [];
+    for (var j = 0; j <= n; j++) {
+      var t = j / n, a = (1 - t) * (1 - t), b = 2 * t * (1 - t), c = t * t;
+      out.push({ x: a * k.sx + b * k.cx + c * k.ex, y: a * k.sy + b * k.cy + c * k.ey, dx: k.nx * b * k.f, dy: k.ny * b * k.f });
+    }
+    return out;
+  }
   function frame(now) {
     raf = 0;
     /* na rust geen dt: reken dan met één frame (1/60 s); M0 is de muisplek van de vorige frame (elke
@@ -3762,35 +3776,66 @@
     var u = rem(), g = GAP * u, busy = false;
     frames.forEach(function (f) {
       var r = f.v.getBoundingClientRect(), w = r.width, h = r.height, on = sides(f);
-      if (r.bottom < -50 || r.top > innerHeight + 50) return;
+      f.r = r; f.off = r.bottom < -50 || r.top > innerHeight + 50;
+      if (f.off) return;
       var E = { top: [0, 0.5, w, 0.5], bottom: [0, h - 0.5, w, h - 0.5], left: [0.5, 0, 0.5, h], right: [w - 0.5, 0, w - 0.5, h] };
-      f.P.forEach(function (k) {
-        if (!on[k.side]) { k.el.setAttribute('d', ''); k.x = k.v = 0; return; }
-        var e = E[k.side], sx = e[0], sy = e[1], ex = e[2], ey = e[3], dx = ex - sx, dy = ey - sy, len = Math.sqrt(dx * dx + dy * dy) || 1;
+      Object.keys(f.P).forEach(function (side) {
+        var k = f.P[side];
+        k.on = on[side];
+        if (!k.on) { k.el.setAttribute('d', ''); k.x = k.v = 0; k.f = 0; return; }
+        var e = E[side], sx = e[0], sy = e[1], ex = e[2], ey = e[3], dx = ex - sx, dy = ey - sy, len = Math.sqrt(dx * dx + dy * dy) || 1;
         var nx = -dy / len, ny = dx / len;
-        /* kruist de cursorbeweging van deze frame de lijn? (in schermcoördinaten) */
+        /* kruist de cursorbeweging van deze frame de lijn? */
         if (M0 && M1) {
           var ax = M0[0] - r.left, ay = M0[1] - r.top, rx = M1[0] - M0[0], ry = M1[1] - M0[1];
           var qx = sx - ax, qy = sy - ay, den = rx * dy - ry * dx;
           if (den) {
             var tm = (qx * dy - qy * dx) / den, tl = (qx * ry - qy * rx) / den;
-            if (tm >= 0 && tm <= 1 && tl > 0.04 && tl < 0.96) { k.t = tl; k.v += (rx * nx + ry * ny) / Math.max(dt, 0.008) * PLUCK; }
+            if (tm >= 0 && tm <= 1 && tl > 0.04 && tl < 0.96) { k.t = tl; k.v += (rx * nx + ry * ny) / dt * PLUCK; }
           }
         }
         if (k.x || k.v) {
-          var wv = 2 * Math.PI * PLUCK_HZ, d = dt;
-          k.v += (-wv * wv * k.x - 2 * PLUCK_DAMP * wv * k.v) * d; k.x += k.v * d;
-          var cap = Math.min(PLUCK_MAX * u, 0.15 * len);
+          var wv = 2 * Math.PI * PLUCK_HZ;
+          k.v += (-wv * wv * k.x - 2 * PLUCK_DAMP * wv * k.v) * dt; k.x += k.v * dt;
+          var cap = Math.min(PLUCK_MAX * u, PLUCK_PART * len);
           if (Math.abs(k.x) > cap) { k.x = cap * (k.x > 0 ? 1 : -1); k.v *= 0.5; }
           if (Math.abs(k.x) < 0.05 && Math.abs(k.v) < 2) { k.x = 0; k.v = 0; } else busy = true;
         }
-        /* lijn van hoek tot hoek, GAP voor de hoeken ingekort; de uitwijking als boog met de top op plek t */
-        var tt = Math.min(0.75, Math.max(0.25, k.t)), f2 = k.x / (2 * tt * (1 - tt));
-        var cx = sx + dx * tt + nx * f2, cy = sy + dy * tt + ny * f2;
+        /* lijn van hoek tot hoek als boog met de top op plek t, GAP voor de hoeken ingekort */
+        var tt = Math.min(0.75, Math.max(0.25, k.t)), ff = k.x / (2 * tt * (1 - tt));
+        var cx = sx + dx * tt + nx * ff, cy = sy + dy * tt + ny * ff;
+        /* bewaard in schermcoördinaten, voor het bijsnijden van de halftone */
+        k.sx = sx + r.left; k.sy = sy + r.top; k.ex = ex + r.left; k.ey = ey + r.top; k.cx = cx + r.left; k.cy = cy + r.top;
+        k.nx = nx; k.ny = ny; k.f = ff;
         function cut(x, y) { var vx = cx - x, vy = cy - y, dd = Math.sqrt(vx * vx + vy * vy) || 1; return [x + vx / dd * g, y + vy / dd * g]; }
         var a = cut(sx, sy), b = cut(ex, ey);
         k.el.setAttribute('d', 'M' + a[0].toFixed(1) + ',' + a[1].toFixed(1) + ' Q' + cx.toFixed(1) + ',' + cy.toFixed(1) + ' ' + b[0].toFixed(1) + ',' + b[1].toFixed(1));
       });
+    });
+    /* halftone bijsnijden: per case de vier kanten (de rechterkant kan de linkerlijn van de volgende case zijn) */
+    frames.forEach(function (f) {
+      if (f.off) return;
+      var K = { top: f.P.top, bottom: f.P.bottom, left: f.P.left, right: f.P.right.on ? f.P.right : f.next && f.next.P.left.on ? f.next.P.left : null };
+      var moved = Object.keys(K).some(function (s) { return K[s] && K[s].on && K[s].f; });
+      var cv = f.v.querySelector('.work-cases_canvas');
+      if (!cv) return;
+      if (!moved) { if (f.clip) { cv.style.clipPath = ''; f.clip = false; } return; }
+      var r = f.r, m = CLEAR * u, pts = [];
+      function add(side, rev) {
+        var k = K[side], iv = IN[side];
+        if (!k || !k.on || !k.f) {
+          var w = r.width, h = r.height, c = { top: [[0, 0], [w, 0]], right: [[w, 0], [w, h]], bottom: [[w, h], [0, h]], left: [[0, h], [0, 0]] }[side];
+          pts.push(c[0], c[1]); return;
+        }
+        var S = samples(k, 16); if (rev) S.reverse();
+        S.forEach(function (q) {
+          var d = q.dx * iv[0] + q.dy * iv[1], extra = d > 0 ? Math.min(m, d) : 0;
+          pts.push([q.x - r.left + iv[0] * extra, q.y - r.top + iv[1] * extra]);
+        });
+      }
+      add('top', false); add('right', false); add('bottom', true); add('left', true);
+      cv.style.clipPath = 'polygon(' + pts.map(function (q) { return q[0].toFixed(1) + 'px ' + q[1].toFixed(1) + 'px'; }).join(',') + ')';
+      f.clip = true;
     });
     if (busy) kick(); else lastT = 0;
   }
