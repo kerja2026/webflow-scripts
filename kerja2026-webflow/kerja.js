@@ -2369,7 +2369,11 @@
      lijnen schieten in BACK ms terug.
    - Zonder muis (telefoon, tablet): tik op een groot label; nog een tik of een tik ernaast verbergt de labels.
      Onder 992px (Webflow: hub boven, grote labels onder elkaar) schuift het getikte label open (kerja.css) en staan
-     de kleine labels eronder; de lijnen van de hub lopen links langs.
+     de kleine labels eronder, als trap; de lijnen van de hub en naar de kleine labels lopen links langs.
+   - Bolletjes zijn holle ringen; elke lijn stopt DOT_GAP px voor een bolletje (kaders van de grote labels in kerja.css,
+     verbindingslijnen hier). Een lijn die vlak bij een hoek van een groot label zou beginnen, begint in die hoek.
+   - De kleine labels hebben geen vlak: een plek is pas goed als er geen lijn door het label loopt en de eigen lijn
+     door geen ander label loopt, met MARGIN rem speling voor het zweven en volgen.
    - 'reduced motion': alles meteen op zijn plek, zonder veer, zweven en volgen. */
 (function () {
   var comp = document.querySelector('.whatwedo_component');
@@ -2378,7 +2382,7 @@
   var SHOW = 0.25, HUB_IN = 600, CARD_STAGGER = 90, DRIFT = 5;
   var IN = 700, STAGGER = 45, STAGGER_TOUCH = 160, BACK = 160, FLOAT = 0.3, FOLLOW = 0.12;
   var PULL_CARD = 4, PULL_SMALL = 8, PULL_R = 20, GAP = 2.5;
-  var OVER = 1.1, BOW = 0.14, DOT_R = 0.21875;
+  var OVER = 1.1, BOW = 0.14, DOT_R = 0.21875, DOT_GAP = 1, MARGIN = 1.125;
   var NS = 'http://www.w3.org/2000/svg';
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var touch = !window.matchMedia('(hover: hover) and (pointer: fine)').matches;
@@ -2396,14 +2400,19 @@
   svg.setAttribute('aria-hidden', 'true');
   comp.insertBefore(svg, comp.firstChild);
   function newPath() { var p = document.createElementNS(NS, 'path'); p.setAttribute('visibility', 'hidden'); svg.appendChild(p); return p; }
-  function curve(p, sx, sy, ex, ey, r1, b, dir) {
+  /* boog van (sx,sy) naar (ex,ey); r0 en r1: zoveel px eraf aan het begin en het eind (ruimte voor een bolletje),
+     langs de richting van de boog */
+  function curve(p, sx, sy, ex, ey, r0, r1, b, dir) {
     var dx = ex - sx, dy = ey - sy, len = Math.sqrt(dx * dx + dy * dy) || 1;
-    if (len <= r1 + 1) { p.setAttribute('visibility', 'hidden'); return; }
+    if (len <= r0 + r1 + 1) { p.setAttribute('visibility', 'hidden'); return; }
     p.setAttribute('visibility', 'visible');
-    var x2 = ex - dx / len * r1, y2 = ey - dy / len * r1, off = (b || 0) * len * dir;
-    var cx = (sx + x2) / 2 - dy / len * off, cy = (sy + y2) / 2 + dx / len * off;
-    p.setAttribute('d', 'M' + sx.toFixed(1) + ',' + sy.toFixed(1) + ' Q' + cx.toFixed(1) + ',' + cy.toFixed(1) + ' ' + x2.toFixed(1) + ',' + y2.toFixed(1));
+    var off = (b || 0) * len * dir;
+    var cx = (sx + ex) / 2 - dy / len * off, cy = (sy + ey) / 2 + dx / len * off;
+    function cut(x, y, r) { var vx = cx - x, vy = cy - y, d = Math.sqrt(vx * vx + vy * vy) || 1; return [x + vx / d * r, y + vy / d * r]; }
+    var a = cut(sx, sy, r0), e = cut(ex, ey, r1);
+    p.setAttribute('d', 'M' + a[0].toFixed(1) + ',' + a[1].toFixed(1) + ' Q' + cx.toFixed(1) + ',' + cy.toFixed(1) + ' ' + e[0].toFixed(1) + ',' + e[1].toFixed(1));
   }
+  function dotCut(u) { return DOT_R * u + DOT_GAP; }
 
   /* hub: de tekst uit Webflow in het labelkader */
   var hubText = hub.textContent.replace(/\s+/g, ' ').trim();
@@ -2422,7 +2431,7 @@
       lab.querySelector('span').textContent = t;
       comp.appendChild(lab);
       return { el: lab, ln: newPath(), i: j, dir: 1, x: 0, y: 0, s: 0, tx: 0, ty: 0, ax: 0, ay: 0, ex: 0, ey: 0, w: 0, h: 0,
-        px: 0, py: 0, rx: 0, ry: 0, rax: 0, ph: Math.random() * 6.283, sp: 0.7 + Math.random() * 0.5 };
+        px: 0, py: 0, rx: 0, ry: 0, rax: 0, r0: 0, ph: Math.random() * 6.283, sp: 0.7 + Math.random() * 0.5 };
     });
     /* voor schermlezers: de steekwoorden als gewone tekst bij het label */
     if (words.length) {
@@ -2486,24 +2495,56 @@
     measure();
     var r = R.cards[card.i];
     card.L.forEach(function (l, j) {
-      /* rechts van de lijnen langs de linkerkant, om en om iets ingesprongen; ten opzichte van het label bewaard,
-         want labels erboven kunnen nog open- of dichtschuiven */
-      var x = Math.max(r.x, Math.min(R.W - l.w, r.x + (j % 2 ? 2.5 * u : 0) + Math.random() * 0.75 * u));
+      /* onder elkaar als een trap die naar links terugloopt: elk label 0.9 rem minder ingesprongen dan het label
+         erboven. De lijn loopt van de onderrand (0.8 rem links van het label) bijna recht naar de hoek linksboven,
+         dus links langs alle labels erboven: geen lijn door een label of door een andere lijn. Ten opzichte van het
+         label bewaard, want labels erboven kunnen nog open- of dichtschuiven */
+      var x = Math.max(r.x, Math.min(R.W - l.w, r.x + (1.4 + 0.9 * (card.L.length - 1 - j)) * u));
       var y = r.y + r.h + 1.25 * u + j * step;
       l.rx = x - r.x; l.ry = y - (r.y + r.h);
-      l.rax = Math.min(r.w - u, Math.max(u, x + l.w / 2 - r.x + (Math.random() - 0.5) * 3 * u));
+      l.rax = x - r.x - 0.8 * u;
       l.tx = x + l.w / 2; l.ty = y + h / 2; l.ax = r.x + l.rax; l.ay = r.y + r.h;
+      l.r0 = 0;
       l.dir = Math.random() < 0.5 ? -1 : 1;
     });
+  }
+  /* lijnstuk p-q door rechthoek b (met speling g)? */
+  function cross(p, q, b, g) {
+    var x0 = b.x - g, x1 = b.x + b.w + g, y0 = b.y - g, y1 = b.y + b.h + g, t0 = 0, t1 = 1, dx = q[0] - p[0], dy = q[1] - p[1];
+    var P = [-dx, dx, -dy, dy], Q = [p[0] - x0, x1 - p[0], p[1] - y0, y1 - p[1]];
+    for (var i = 0; i < 4; i++) {
+      if (P[i] === 0) { if (Q[i] < 0) return false; continue; }
+      var t = Q[i] / P[i];
+      if (P[i] < 0) { if (t > t1) return false; if (t > t0) t0 = t; } else { if (t < t0) return false; if (t < t1) t1 = t; }
+    }
+    return true;
+  }
+  /* anker op de rand van het kader voor een label op plek box; vlak bij een hoek: de hoek zelf (r0: ruimte voor het bolletje) */
+  function anchor(r, box, u) {
+    var lc = nearest(corners(box), center(r));
+    var ax = Math.min(r.x + r.w, Math.max(r.x, lc[0])), ay = Math.min(r.y + r.h, Math.max(r.y, lc[1]));
+    if (ax > r.x && ax < r.x + r.w && ay > r.y && ay < r.y + r.h) ay = Math.abs(ay - r.y) < Math.abs(ay - r.y - r.h) ? r.y : r.y + r.h;
+    var k = nearest(corners(r), [ax, ay]), r0 = 0;
+    if (dist(k, [ax, ay]) < dotCut(u) + 3) { ax = k[0]; ay = k[1]; r0 = dotCut(u); }
+    /* het lijnstuk eindigt in de hoek van het label aan de kant van het anker */
+    var bc = center(box), end = [bc[0] + (ax < bc[0] ? -1 : 1) * box.w / 2, bc[1] + (ay < bc[1] ? -1 : 1) * box.h / 2];
+    return { ax: ax, ay: ay, r0: r0, seg: [[ax, ay], end] };
+  }
+  /* de lijnen tussen de hub en de grote labels, in rust */
+  function hubLines() {
+    var u = rem(), hc = center(R.hub), hk = corners(R.hub).map(function (p) {
+      return [p[0] + (p[0] < hc[0] ? 1 : -1) * DOT_R * u, p[1] + (p[1] < hc[1] ? 1 : -1) * DOT_R * u];
+    });
+    return R.cards.map(function (r) { return [nearest(hk, center(r)), nearest(corners(r), hc)]; });
   }
   function place(card) {
     if (isSmall()) { placeSmall(card); return; }
     measure();
-    var u = rem(), r = R.cards[card.i], gap = GAP * u, blocks = [R.hub].concat(R.cards), placed = [];
+    var u = rem(), r = R.cards[card.i], gap = GAP * u, m = MARGIN * u, blocks = [R.hub].concat(R.cards), placed = [], segs = hubLines(), own = [];
     card.L.forEach(function (l) { l.w = l.el.offsetWidth; l.h = l.el.offsetHeight; });
     card.L.forEach(function (l) {
       var best = null, bestS = -1e12;
-      for (var k = 0; k < 300; k++) {
+      for (var k = 0; k < 500; k++) {
         /* een punt op de rand van het kader, dan een plek erbuiten in die richting */
         var t = Math.random() * 2 * (r.w + r.h), ax, ay, nx, ny;
         if (t < r.w) { ax = r.x + t; ay = r.y; nx = 0; ny = -1; }
@@ -2514,19 +2555,23 @@
         var cx = ax + nx * d0 + (nx ? 0 : side), cy = ay + ny * d0 + (ny ? 0 : side * 0.5);
         var box = { x: cx - l.w / 2, y: cy - l.h / 2, w: l.w, h: l.h };
         if (box.x < 0 || box.x + box.w > R.W || box.y < -8 * u || box.y + box.h > R.H + 8 * u) continue;
-        var ok = true, d = 1e9;
-        blocks.forEach(function (b) { if (hit(box, b, u * 0.75)) ok = false; });
-        placed.forEach(function (p) { if (hit(box, p, gap)) ok = false; d = Math.min(d, dist([cx, cy], center(p))); });
-        var s = (ok ? 0 : -1e9) + Math.min(d, 30 * u) - dist([cx, cy], [ax, ay]) * 0.15;
+        var bad = 0, d = 1e9, an = anchor(r, box, u);
+        blocks.forEach(function (b) { if (hit(box, b, u * 0.75)) bad += 2; });
+        placed.forEach(function (p) { if (hit(box, p, gap)) bad += 2; d = Math.min(d, dist([cx, cy], center(p))); });
+        /* geen lijn door dit label, en de eigen lijn door geen ander label, de hub of een ander groot label */
+        segs.concat(own).forEach(function (sg) { if (cross(sg[0], sg[1], box, m)) bad++; });
+        placed.forEach(function (p) { if (cross(an.seg[0], an.seg[1], p, m)) bad++; });
+        blocks.forEach(function (b, bi) { if (bi !== card.i + 1 && cross(an.seg[0], an.seg[1], b, 0)) bad++; });
+        var s = -1e6 * bad + Math.min(d, 30 * u) - dist([cx, cy], [ax, ay]) * 0.15;
         if (s > bestS) { bestS = s; best = box; }
       }
       if (!best) best = { x: r.x, y: r.y + r.h + u, w: l.w, h: l.h };
       placed.push(best);
       l.tx = best.x + l.w / 2; l.ty = best.y + l.h / 2;
       /* anker: het punt op de rand dat het dichtst bij de dichtstbijzijnde hoek van het label ligt */
-      var lc = nearest(corners(best), center(r));
-      l.ax = Math.min(r.x + r.w, Math.max(r.x, lc[0])); l.ay = Math.min(r.y + r.h, Math.max(r.y, lc[1]));
-      if (l.ax > r.x && l.ax < r.x + r.w && l.ay > r.y && l.ay < r.y + r.h) l.ay = Math.abs(l.ay - r.y) < Math.abs(l.ay - r.y - r.h) ? r.y : r.y + r.h;
+      var a = anchor(r, best, u);
+      own.push(a.seg);
+      l.ax = a.ax; l.ay = a.ay; l.r0 = a.r0;
       l.dir = Math.random() < 0.5 ? -1 : 1;
     });
   }
@@ -2580,7 +2625,7 @@
       c.el.style.transform = 'translate3d(' + (x - cc[0]).toFixed(2) + 'px,' + (y - cc[1]).toFixed(2) + 'px,0) scale(' + sc.toFixed(4) + ')';
       var live = { x: x - r.w * sc / 2, y: y - r.h * sc / 2, w: r.w * sc, h: r.h * sc };
       var b = small ? corners(live)[0] : nearest(corners(live), hc);
-      if (c.k > 0) curve(c.conn, a[0], a[1], b[0], b[1], 0, reduce ? 0 : BOW * bowAt(c.k), c.dir);
+      if (c.k > 0) curve(c.conn, a[0], a[1], b[0], b[1], dotCut(u) * hs, dotCut(u) * sc, reduce ? 0 : BOW * bowAt(c.k), c.dir);
       /* kleine labels; klein scherm: posities volgen het label als dat nog verschuift */
       if (small && c.on) c.L.forEach(function (l) { l.tx = r.x + l.rx + l.w / 2; l.ty = r.y + r.h + l.ry + l.h / 2; l.ax = r.x + l.rax; l.ay = r.y + r.h; });
       var st = touch ? STAGGER_TOUCH : STAGGER, t = (now - c.t0) / 1000;
@@ -2596,11 +2641,11 @@
           l.el.style.transform = 'translate3d(' + (l.x - l.w / 2) + 'px,' + (l.y - l.h / 2) + 'px,0) scale(' + l.s + ')';
           var hw = (l.w / 2 - DOT_R * u) * l.s, hh = (l.h / 2 - DOT_R * u) * l.s;
           l.ex = l.x + (ax < l.x ? -hw : hw); l.ey = l.y + (ay < l.y ? -hh : hh);
-          curve(l.ln, ax, ay, l.ex, l.ey, l.s > 0.5 ? DOT_R * u : 0, reduce ? 0 : BOW * bowAt(k), l.dir);
+          curve(l.ln, ax, ay, l.ex, l.ey, l.r0, dotCut(u) * l.s, reduce ? 0 : BOW * bowAt(k), l.dir);
           if (!reduce) busy = true;
         } else if (c.back) {
           var kb = Math.min(1, (now - c.back) / BACK), eb = kb * kb;
-          if (kb < 1) { curve(l.ln, ax, ay, l.ex + (ax - l.ex) * eb, l.ey + (ay - l.ey) * eb, 0, BOW * 0.6 * Math.sin(kb * Math.PI), l.dir); busy = true; }
+          if (kb < 1) { curve(l.ln, ax, ay, l.ex + (ax - l.ex) * eb, l.ey + (ay - l.ey) * eb, l.r0, 0, BOW * 0.6 * Math.sin(kb * Math.PI), l.dir); busy = true; }
           else l.ln.setAttribute('visibility', 'hidden');
         }
       });

@@ -360,18 +360,27 @@ html.theme-light .section_footer, html.theme-light .menu_component.is-foot-dia {
 
 /* What we do (Home, script: what we do). Layout en tekst in Webflow (.whatwedo_component, .whatwedo_hub,
    .whatwedo_card met combo's is-identity, is-digital, is-strategy, is-experience). Hier wat het script nodig heeft:
-   - de grote labels: kader en hoekbolletjes van 1px in --light, zoals de dots-lines op de site
-   - de hub en de kleine labels: zelfde opbouw en kleuren als de labels op Work (.menu_cell-frame, .menu_cell-dot)
+   - de grote labels: kader en hoekbolletjes van 1px in --light. Het kader is geen rand maar vier lijnstukken
+     (achtergrondlagen) die --wwd-gap voor de bolletjes stoppen: straal van het bolletje plus 1px. Bolletjes hol.
+     Tekst horizontaal in het midden (vanaf 992px; daaronder bepaalt Webflow de padding)
+   - de hub en de kleine labels: zelfde opbouw als de labels op Work (.menu_cell-frame, .menu_cell-dot), maar
+     zonder vlak: alleen lijnen, bolletjes en tekst
    - alles is verborgen tot de sectie in beeld komt (is-in); kleine labels tot ze verschijnen (is-on)
    - lijnen van 1px als svg-paden (boog die rechttrekt). svg.whatwedo_lines: Webflow zet svg:not(:root) op
      overflow hidden; zonder deze specificiteit worden lijnen buiten het blok afgeknipt */
-.whatwedo_card { box-sizing: border-box; border: 1px solid var(--light); cursor: default; visibility: hidden; transform-origin: 50% 50%; will-change: transform; }
+.whatwedo_card { --wwd-gap: calc(0.21875rem + 1.5px); --ln: linear-gradient(var(--light), var(--light));
+  box-sizing: border-box; border: 0; cursor: default; visibility: hidden; transform-origin: 50% 50%; will-change: transform;
+  background-image: var(--ln), var(--ln), var(--ln), var(--ln); background-repeat: no-repeat;
+  background-size: calc(100% - 2 * var(--wwd-gap)) 1px, calc(100% - 2 * var(--wwd-gap)) 1px, 1px calc(100% - 2 * var(--wwd-gap)), 1px calc(100% - 2 * var(--wwd-gap));
+  background-position: var(--wwd-gap) 0, var(--wwd-gap) 100%, 0 var(--wwd-gap), 100% var(--wwd-gap); }
+@media (min-width: 992px) { .whatwedo_component .whatwedo_card { justify-content: center; padding-left: 0; padding-right: 0; } }
 .whatwedo_card.is-in { visibility: visible; }
-.whatwedo_card-dot { position: absolute; width: 0.4375rem; height: 0.4375rem; border: 1px solid var(--light); border-radius: 50%; box-sizing: border-box; background-color: var(--bright-blue); pointer-events: none; }
-.whatwedo_card-dot.is-tl { left: -0.25rem; top: -0.25rem; }
-.whatwedo_card-dot.is-tr { right: -0.25rem; top: -0.25rem; }
-.whatwedo_card-dot.is-bl { left: -0.25rem; bottom: -0.25rem; }
-.whatwedo_card-dot.is-br { right: -0.25rem; bottom: -0.25rem; }
+.whatwedo_card-dot { position: absolute; width: 0.4375rem; height: 0.4375rem; border: 1px solid var(--light); border-radius: 50%; box-sizing: border-box; background-color: transparent; pointer-events: none; }
+/* midden van het bolletje op het midden van de lijn (0.5px van de buitenrand) */
+.whatwedo_card-dot.is-tl { left: calc(0.5px - 0.21875rem); top: calc(0.5px - 0.21875rem); }
+.whatwedo_card-dot.is-tr { right: calc(0.5px - 0.21875rem); top: calc(0.5px - 0.21875rem); }
+.whatwedo_card-dot.is-bl { left: calc(0.5px - 0.21875rem); bottom: calc(0.5px - 0.21875rem); }
+.whatwedo_card-dot.is-br { right: calc(0.5px - 0.21875rem); bottom: calc(0.5px - 0.21875rem); }
 .whatwedo_component svg.whatwedo_lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 1; }
 .whatwedo_lines path { stroke: var(--light); stroke-width: 1; fill: none; }
 /* de hub krijgt ook whatwedo_label, maar zijn plek staat in Webflow (.whatwedo_hub): daarom :not(.whatwedo_hub) */
@@ -379,7 +388,8 @@ html.theme-light .section_footer, html.theme-light .menu_component.is-foot-dia {
 .whatwedo_label { display: flex; align-items: center; min-width: 8.25rem; height: 2.875rem;
   padding: 0 1.625rem 0 0.9375rem; color: var(--light); font-size: 0.9375rem; line-height: 1;
   white-space: nowrap; visibility: hidden; transform-origin: 50% 50%; will-change: transform; }
-.whatwedo_label .menu_cell-frame { background-color: var(--bright-blue); }
+.whatwedo_label .menu_cell-frame { background-color: transparent; background-image: var(--ln), var(--ln), var(--ln), var(--ln);
+  -webkit-backdrop-filter: none; backdrop-filter: none; }
 .whatwedo_label.is-on, .whatwedo_label.is-in { visibility: visible; }
 .whatwedo_label-text { position: relative; z-index: 1; }
 .whatwedo_sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
