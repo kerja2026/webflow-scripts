@@ -443,6 +443,11 @@ html.theme-light .section_footer, html.theme-light .menu_component.is-foot-dia {
     var(--ring) left top / 0.6875rem 0.6875rem no-repeat, var(--ring) left bottom / 0.6875rem 0.6875rem no-repeat,
     var(--ring) right top / 0.6875rem 0.6875rem no-repeat, var(--ring) right bottom / 0.6875rem 0.6875rem no-repeat; }
 }
+/* Elastische kaders (script: kaders van de Work-cases): met een muis tekent het script de lijnen als SVG
+   (.work-cases_frame); de CSS-lijnen (::before) vallen dan weg. De hoekbolletjes (::after) blijven. */
+.work-cases_visual.is-elastic::before { display: none; }
+.work-cases_frame { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 2; }
+.work-cases_frame path { fill: none; stroke: var(--light); stroke-width: 1; }
 /* Casepagina's: kader om de beelden (.case-media) met lijnen en holle hoekbolletjes, zoals bij Work (4 kanten).
    Video (.case-media_video, Bunny) ligt over het stilstaande beeld; bij 'reduced motion' alleen het beeld.
    Hero-onthulling (script: hero-onthulling, kader met data-case-reveal): tot .is-revealed zijn foto en video
