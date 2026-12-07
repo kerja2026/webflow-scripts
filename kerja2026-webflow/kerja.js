@@ -1648,10 +1648,45 @@
       var want = wantDia(v, on);
       if (want !== on) el.classList.toggle('is-haze-dia', want);
     }
+    menuBg(r);
     var c = cx < 0 ? -1 : at(cx, cy, r);
     var next = wantDia(c, cursorDia);
     if (next !== cursorDia) { cursorDia = next; window.dispatchEvent(new Event('kerja-haze')); }
   }
+
+  /* Menu in de kleur van de ondergrond: elk vakje van het hoofdmenu (en de muziekknop) krijgt de kleur
+     van de gradient onder zijn midden (--menu-bg op het vakje; kerja.css gebruikt die voor het vlak en
+     de bolletjes). Onder de hero lost de gradient op in de achtergrond, net als in de shader (FADE_FROM).
+     Boven de footer (is-foot-dia) en tijdens de olievlek: de gewone --bright-blue. */
+  var menuEl = document.querySelector('.menu_component');
+  function colorAt(x, y, r) {
+    var h = host.getBoundingClientRect(), pb = flip > .5 ? 0 : .82, v = pb;
+    if (x >= h.left && x <= h.right && y >= h.top && y <= h.bottom) {
+      var uy = 1 - (y - r.top) / r.height, ext = Math.max(0, (h.height - r.height) / r.height);
+      var f = Math.min(1, Math.max(0, (FADE_FROM - uy) / (FADE_FROM + ext))); f = f * f * (3 - 2 * f);
+      var fv = field((x - r.left) / r.width, uy, r.width / r.height, t, cur[0], cur[1], flip);
+      v = fv * (1 - f) + pb * f;
+    }
+    var c = ramp(Math.min(1, Math.max(0, v)), flip > .5);
+    return 'rgb(' + Math.round(c[0] * 255) + ',' + Math.round(c[1] * 255) + ',' + Math.round(c[2] * 255) + ')';
+  }
+  function menuBg(r) {
+    if (!menuEl || !pushStarted) return;
+    var hosts = Array.prototype.map.call(menuEl.querySelectorAll('.menu_cell-frame, .volume_frame'), function (f) { return f.parentElement; });
+    var off = oilOn || menuEl.classList.contains('is-foot-dia');
+    hosts.forEach(function (el) {
+      if (off) { el.style.removeProperty('--menu-bg'); return; }
+      var b = el.getBoundingClientRect();
+      if (!b.width) return;
+      el.style.setProperty('--menu-bg', colorAt(b.left + b.width / 2, b.top + b.height / 2, r || heroRect()));
+    });
+  }
+  /* ook als de gradient stilstaat (hero uit beeld): bij scrollen, en even na het open- en dichtklappen */
+  window.addEventListener('scroll', function () { menuBg(heroRect()); }, { passive: true });
+  if (menuEl) new MutationObserver(function () {
+    var until = performance.now() + 900;
+    (function run(now) { menuBg(heroRect()); if (now < until) requestAnimationFrame(run); })(performance.now());
+  }).observe(menuEl, { attributes: true, attributeFilter: ['class'] });
 
   /* Olievlek (pagina-overgang): de gradient zelf is de vloeistof. Tijdens de overgang wordt de laag
      even vast over het hele venster gelegd (oilOn). Bij vertrek loopt de pagina als vloeistof weg naar
