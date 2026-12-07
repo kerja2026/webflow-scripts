@@ -2358,8 +2358,8 @@
    grote labels (.whatwedo_card, kader met h3). De steekwoorden staan per groot label in data-whatwedo-labels (komma's
    ertussen), dus aanpassen in Webflow. Posities en maten staan in Webflow; kader, bolletjes en labels in kerja.css.
    - Zodra de sectie voor SHOW in beeld is springt eerst de hub (HUB_IN ms), daarna springen de grote labels uit de
-     dichtstbijzijnde hoek van de hub naar hun plek, met dezelfde veer als de kleine labels (IN ms, CARD_STAGGER ms na
-     elkaar). De verbindingslijnen (hoek van de hub naar de dichtstbijzijnde hoek van het kader) groeien mee als een
+     dichtstbijzijnde hoek van de hub naar hun plek, met een zachtere veer dan de kleine labels (CARD_IN ms,
+     CARD_STAGGER ms na elkaar, het eerste zodra de hub staat). De verbindingslijnen (hoek van de hub naar de dichtstbijzijnde hoek van het kader) groeien mee als een
      elastiek: een boog van BOW x de lengte die rechttrekt, met een kleine naslinger.
    - Daarna zweven hub en grote labels licht (DRIFT px rondom), alleen zolang de sectie in beeld is.
    - Met een muis volgen alle labels de cursor licht, bovenop het zweven: grote labels hooguit PULL_CARD px, de hub
@@ -2379,7 +2379,7 @@
   var comp = document.querySelector('.whatwedo_component');
   var hub = comp && comp.querySelector('.whatwedo_hub');
   if (!comp || !hub) return;
-  var SHOW = 0.25, HUB_IN = 600, CARD_STAGGER = 90, DRIFT = 5;
+  var SHOW = 0.4, HUB_IN = 600, CARD_IN = 1100, CARD_STAGGER = 200, DRIFT = 5;
   var IN = 700, STAGGER = 45, STAGGER_TOUCH = 160, BACK = 160, FLOAT = 0.3, FOLLOW = 0.12;
   var PULL_CARD = 4, PULL_SMALL = 8, PULL_R = 20, GAP = 2.5;
   var OVER = 1.1, BOW = 0.14, DOT_R = 0.21875, DOT_GAP = 1, MARGIN = 1.125;
@@ -2387,6 +2387,8 @@
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var touch = !window.matchMedia('(hover: hover) and (pointer: fine)').matches;
   function spring(k) { return k >= 1 ? 1 : 1 - Math.exp(-6.5 * k) * Math.cos(k * Math.PI * 2 * OVER); }
+  /* grote labels: zachtere veer, zwaait rustiger uit */
+  function springCard(k) { return k >= 1 ? 1 : 1 - Math.exp(-5.5 * k) * Math.cos(k * Math.PI * 2); }
   function bowAt(k) { return k >= 1 ? 0 : Math.exp(-5 * k) * Math.cos(k * Math.PI * 2.2); }
   function rem() { return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; }
   function clamp01(v) { return Math.min(1, Math.max(0, v)); }
@@ -2616,7 +2618,7 @@
       var r = R.cards[c.i], cc = center(r);
       /* klein scherm: van de hoek linksonder van de hub naar de hoek linksboven van het label, links langs */
       var a = small ? hk[2] : nearest(hk, cc);
-      c.k = reduce ? 1 : clamp01((now - started - HUB_IN * 0.5 - c.i * CARD_STAGGER) / IN); c.e = spring(c.k);
+      c.k = reduce ? 1 : clamp01((now - started - HUB_IN - c.i * CARD_STAGGER) / CARD_IN); c.e = springCard(c.k);
       if (c.k < 1) busy = true;
       var cp = pull(cc[0], cc[1], PULL_CARD);
       if (!reduce) { c.ox += (cp[0] - c.ox) * FOLLOW; c.oy += (cp[1] - c.oy) * FOLLOW; }
