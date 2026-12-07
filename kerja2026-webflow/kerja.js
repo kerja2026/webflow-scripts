@@ -3937,8 +3937,8 @@
    de kaders van de Work-cases: beweegt de cursor over een lijn, dan neemt die hem een klein stukje mee (PLUCK x de
    snelheid, hooguit PLUCK_MAX rem of PLUCK_PART van de lengte) en zwaait hij uit (PLUCK_HZ per seconde, demping
    PLUCK_DAMP). Elk vlak tekent boven en links; rechts en onder alleen waar geen ander vlak tegenaan ligt (dus
-   naast elkaar en onder elkaar elke lijn één keer). Lijnen beginnen GAP0 rem na een hoek en stoppen GAP1 rem
-   ervoor, zoals in kerja.css. Zonder muis of bij 'reduced motion' blijven de CSS-lijnen staan. */
+   naast elkaar en onder elkaar elke lijn één keer). De onderlijn ligt net binnen het vlak; eronder viel hij op Home weg
+   (afgesneden onder de onderrand). Lijnen beginnen GAP0 rem na een hoek en stoppen GAP1 rem ervoor, zoals in kerja.css. Zonder muis of bij 'reduced motion' blijven de CSS-lijnen staan. */
 (function () {
   var items = Array.prototype.slice.call(document.querySelectorAll('.services_item'));
   if (!items.length) return;
@@ -3981,7 +3981,7 @@
         if (Math.abs(o.left - r.right) < 2 && o.top < r.bottom - 2 && o.bottom > r.top + 2) right = false;
         if (Math.abs(o.top - r.bottom) < 2 && o.left < r.right - 2 && o.right > r.left + 2) bottom = false;
       });
-      var E = { top: [0, 0.5, w, 0.5], left: [0.5, 0, 0.5, h], right: right && [w + 0.5, 0, w + 0.5, h], bottom: bottom && [0, h + 0.5, w, h + 0.5] };
+      var E = { top: [0, 0.5, w, 0.5], left: [0.5, 0, 0.5, h], right: right && [w + 0.5, 0, w + 0.5, h], bottom: bottom && [0, h - 0.5, w, h - 0.5] };
       Object.keys(f.P).forEach(function (side) {
         var k = f.P[side], e = E[side];
         if (!e) { k.el.setAttribute('d', ''); k.x = k.v = 0; return; }
