@@ -114,6 +114,14 @@ html.is-scrolling .kerja-scrollbar { opacity: 1; }
 .menu_list .menu_cell:nth-child(4) { --open: 4; --close: 2; z-index: 3; transform: translate(calc(var(--menu-pitch) * -1), 0); }
 .menu_list .menu_cell:nth-child(1) { --open: 5; --close: 1; z-index: 2; transform: translate(0, var(--menu-pitch)); }
 .menu_list .menu_cell:nth-child(2) { --open: 6; --close: 0; z-index: 1; transform: translate(calc(var(--menu-pitch) * -1), 0); }
+/* Work verborgen in Webflow (staat dan niet in de HTML): 5 cellen. De plek van Work (linksboven) blijft leeg,
+   de rest blijft staan. Volgorde in de DOM: 1 about, 2 expertise, 3 connect, 4 instagram, 5 linkedin.
+   About schuift als laatste omhoog uit Connect. Work weer tonen: zet hem zichtbaar, dan geldt de 6-cellenversie. */
+.menu_list:where(:has(> .menu_cell:nth-child(5):last-child)) .menu_cell:nth-child(1) { margin-left: var(--menu-pitch); --open: 5; --close: 0; z-index: 2; transform: translate(0, var(--menu-pitch)); }
+.menu_list:where(:has(> .menu_cell:nth-child(5):last-child)) .menu_cell:nth-child(2) { --open: 3; --close: 2; z-index: 4; transform: translate(0, var(--menu-pitch)); }
+.menu_list:where(:has(> .menu_cell:nth-child(5):last-child)) .menu_cell:nth-child(3) { --open: 4; --close: 1; z-index: 3; transform: translate(calc(var(--menu-pitch) * -1), 0); }
+.menu_list:where(:has(> .menu_cell:nth-child(5):last-child)) .menu_cell:nth-child(4) { --open: 1; --close: 4; z-index: 6; transform: translate(0, calc(100% + 0.25rem)); }
+.menu_list:where(:has(> .menu_cell:nth-child(5):last-child)) .menu_cell:nth-child(5) { --open: 2; --close: 3; z-index: 5; transform: translate(calc(var(--menu-pitch) * -1), 0); }
 
 /* Split-hover: letters worden door het script gemaakt en schuiven via transform.
    menu_label-letter = menulabels, link-split_letter = overige links.
@@ -307,6 +315,12 @@ html .menu_component :is(.menu_cell-frame, .volume_frame) { --menu-glass: var(--
   .menu_list .menu_cell:nth-child(3) { --open: 4; --close: 2; z-index: 3; transform: translate(0, var(--menu-pitch)); }
   .menu_list .menu_cell:nth-child(2) { --open: 5; --close: 1; z-index: 2; transform: translate(var(--menu-pitch), 0); }
   .menu_list .menu_cell:nth-child(1) { --open: 6; --close: 0; z-index: 1; transform: translate(var(--menu-pitch), 0); }
+  /* Work verborgen (5 cellen): plek linksboven leeg. Boven 1 about, 2 expertise; onder 3 connect, 4 instagram, 5 linkedin. */
+  .menu_list:where(:has(> .menu_cell:nth-child(5):last-child)) .menu_cell:nth-child(1) { margin-left: var(--menu-pitch); --open: 5; --close: 0; z-index: 1; transform: translate(var(--menu-pitch), 0); }
+  .menu_list:where(:has(> .menu_cell:nth-child(5):last-child)) .menu_cell:nth-child(2) { --open: 4; --close: 1; z-index: 3; transform: translate(0, var(--menu-pitch)); }
+  .menu_list:where(:has(> .menu_cell:nth-child(5):last-child)) .menu_cell:nth-child(3) { --open: 1; --close: 4; z-index: 6; transform: translate(0, calc(100% + 0.25rem)); }
+  .menu_list:where(:has(> .menu_cell:nth-child(5):last-child)) .menu_cell:nth-child(4) { --open: 2; --close: 3; z-index: 5; transform: translate(calc(var(--menu-pitch) * -1), 0); }
+  .menu_list:where(:has(> .menu_cell:nth-child(5):last-child)) .menu_cell:nth-child(5) { --open: 3; --close: 2; z-index: 4; transform: translate(calc(var(--menu-pitch) * -1), 0); }
 }
 
 /* Preloader (eerste bezoek in de sessie, script hero-gradient: kerjaHaze.preload).
