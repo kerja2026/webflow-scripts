@@ -259,6 +259,12 @@ html .menu_component :is(.menu_cell-frame, .volume_frame) { --menu-glass: var(--
 .services_item::before { left: 100%; width: 1px; top: 0.375rem; bottom: 0.3125rem; }
 .services_item::after { top: 100%; height: 1px; left: 0.375rem; right: 0.3125rem; }
 .services_dot { background-color: transparent; outline: 0; z-index: 2; }
+/* Elastisch (script: dienstenraster elastisch): met een muis tekent het script de lijnen als SVG (.services_frame);
+   de CSS-lijnen vallen dan weg. De bolletjes blijven. */
+.services_item.is-elastic { background-image: none; }
+.services_item.is-elastic::before, .services_item.is-elastic::after { display: none; }
+.services_frame { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 1; }
+.services_frame path { fill: none; stroke: var(--light); stroke-width: 1; }
 
 /* Muziekknop ([data-volume]): vakje rechts tegen de menuknop, matglas zoals het menu.
    Vier lijntjes van 1px, 7px uit elkaar. Elk lijntje heeft een niveau --lvl (script) van 0 tot 1:

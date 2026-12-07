@@ -1,6 +1,6 @@
 /* Kerja 2026 — kerja.js
    Geladen: sitebreed, footer, na lenis.min.js.
-   Lenis, ankers, menu en scrollstatus, FAQ, split-hover, dots-lines, zigzag, woord-hover, logo, pagina-overgang en light/dark mode, cursor, coming soon, hero-gradient, scrollbalk, muziek, doorlopende navigatie, footer-gradient, hero-logo, K op Home, what we do (hub met grote labels), work-cases, reviews, elastische kaders.
+   Lenis, ankers, menu en scrollstatus, FAQ, split-hover, dots-lines, zigzag, woord-hover, logo, pagina-overgang en light/dark mode, cursor, coming soon, hero-gradient, scrollbalk, muziek, doorlopende navigatie, footer-gradient, hero-logo, K op Home, what we do (hub met grote labels), work-cases, reviews, elastische kaders, services, elastisch dienstenraster.
    Bron: github.com/kerja2026/webflow-scripts, map kerja2026-webflow. Wijzig hier, niet in Webflow. */
 
 /* Lenis smooth scroll */
@@ -3758,6 +3758,8 @@
   function kick() { if (!raf) raf = requestAnimationFrame(frame); }
   document.addEventListener('mousemove', function (e) { mx = e.clientX; my = e.clientY; kick(); }, { passive: true });
   window.addEventListener('resize', kick);
+  /* buiten beeld wordt niet getekend: bij scrollen opnieuw tekenen */
+  window.addEventListener('scroll', kick, { passive: true });
   /* punten van een kant (schermcoördinaten) van begin naar eind, met de uitwijking op elk punt */
   function samples(k, n) {
     var out = [];
@@ -3842,4 +3844,173 @@
   /* eerste tekening, en opnieuw als de cases groeien of krimpen (transitie van de breedte) */
   kick();
   if (window.ResizeObserver) { var ro = new ResizeObserver(kick); frames.forEach(function (f) { ro.observe(f.v); }); }
+})();
+
+/* Services (Home en Expertise, [data-services]; verhuisd uit services.js):
+   - mouse-out: vier gelijke vlakken (Webflow, .services_item flex 1)
+   - hover over een vlak: dat vlak groeit naar GROW keer de breedte van de andere (is-active),
+     de andere vlakken schuiven opzij en worden smal; de verschuiving duurt DUR ms (ease-out)
+   - de tekst in het actieve vlak ([data-services-text]) verschijnt zoals bij een pagina-overgang:
+     willekeurige groepjes van 3 of 4 woorden, abrupt, binnen DUR ms; in het vorige vlak verdwijnt hij zo
+   - alleen op desktop met een muis (MQ); tablet en mobiel: vlakken onder elkaar, tekst altijd zichtbaar
+   is-active en svc-hide worden alleen door dit script gezet; de CSS staat hieronder. */
+(function () {
+  var list = document.querySelector('[data-services]');
+  if (!list) return;
+  var DUR = 600;   // ms voor verschuiven en tekst
+  var GROW = 5.25; // breedte van het actieve vlak t.o.v. de andere
+  var MQ = window.matchMedia('(min-width: 992px) and (hover: hover) and (pointer: fine)');
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var items = Array.prototype.slice.call(list.querySelectorAll('[data-services-item]'));
+
+  var css = document.createElement('style');
+  css.textContent = '@media (min-width: 992px){.services_item{transition:flex-grow ' + (reduce ? 0 : DUR) + 'ms cubic-bezier(.22,1,.36,1)}' +
+    '.services_item.is-active{flex-grow:' + GROW + '}}.svc-hide{visibility:hidden}';
+  document.head.appendChild(css);
+
+  /* tekst in losse woorden */
+  items.forEach(function (it) {
+    var p = it.querySelector('[data-services-text]');
+    it._words = [];
+    it._timers = [];
+    if (!p) return;
+    var frag = document.createDocumentFragment();
+    p.textContent.split(/(\s+)/).forEach(function (part) {
+      if (!part) return;
+      if (/^\s+$/.test(part)) { frag.appendChild(document.createTextNode(part)); return; }
+      var s = document.createElement('span');
+      s.textContent = part;
+      frag.appendChild(s);
+      it._words.push(s);
+    });
+    p.textContent = '';
+    p.appendChild(frag);
+  });
+
+  /* woorden gehusseld, in groepjes van 3 of 4 */
+  function groups(ws) {
+    ws = ws.slice();
+    for (var i = ws.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = ws[i]; ws[i] = ws[j]; ws[j] = t; }
+    var out = [];
+    for (var k = 0; k < ws.length;) { var n = Math.random() < 0.5 ? 3 : 4; out.push(ws.slice(k, k + n)); k += n; }
+    return out;
+  }
+  function show(it, on, dur) {
+    it._timers.forEach(clearTimeout);
+    it._timers = [];
+    if (reduce || !dur) { it._words.forEach(function (w) { w.classList.toggle('svc-hide', !on); }); return; }
+    groups(it._words).forEach(function (g) {
+      it._timers.push(setTimeout(function () {
+        g.forEach(function (w) { w.classList.toggle('svc-hide', !on); });
+      }, Math.random() * dur));
+    });
+  }
+
+  var active = null;
+  function activate(it) {
+    if (it === active) return;
+    if (active) { active.classList.remove('is-active'); show(active, false, DUR / 2); }
+    active = it;
+    if (it) { it.classList.add('is-active'); show(it, true, DUR); }
+  }
+
+  /* desktop: tekst verborgen tot hover; anders: alles zichtbaar */
+  function setup() {
+    activate(null);
+    items.forEach(function (it) { show(it, !MQ.matches, 0); });
+  }
+  setup();
+  if (MQ.addEventListener) MQ.addEventListener('change', setup); else if (MQ.addListener) MQ.addListener(setup);
+
+  items.forEach(function (it) {
+    it.addEventListener('pointerenter', function (e) {
+      if (e.pointerType === 'mouse' && MQ.matches) activate(it);
+    });
+  });
+  list.addEventListener('pointerleave', function (e) {
+    if (e.pointerType === 'mouse' && MQ.matches) activate(null);
+  });
+})();
+
+/* Dienstenraster elastisch (.services_item, Home en Expertise): met een muis zijn de lijnen geen
+   CSS-achtergrond en ::before/::after meer, maar SVG-lijnen (.services_frame) die reageren op de cursor, net als
+   de kaders van de Work-cases: beweegt de cursor over een lijn, dan neemt die hem een klein stukje mee (PLUCK x de
+   snelheid, hooguit PLUCK_MAX rem of PLUCK_PART van de lengte) en zwaait hij uit (PLUCK_HZ per seconde, demping
+   PLUCK_DAMP). Elk vlak tekent boven en links; rechts en onder alleen waar geen ander vlak tegenaan ligt (dus
+   naast elkaar en onder elkaar elke lijn één keer). Lijnen beginnen GAP0 rem na een hoek en stoppen GAP1 rem
+   ervoor, zoals in kerja.css. Zonder muis of bij 'reduced motion' blijven de CSS-lijnen staan. */
+(function () {
+  var items = Array.prototype.slice.call(document.querySelectorAll('.services_item'));
+  if (!items.length) return;
+  if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var PLUCK = 0.18, PLUCK_MAX = 0.625, PLUCK_PART = 0.06, PLUCK_HZ = 3.5, PLUCK_DAMP = 0.18, GAP0 = 0.375, GAP1 = 0.3125;
+  var NS = 'http://www.w3.org/2000/svg';
+  function rem() { return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; }
+  var frames = items.map(function (it) {
+    var svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'services_frame'); svg.setAttribute('aria-hidden', 'true');
+    var P = {};
+    ['top', 'left', 'right', 'bottom'].forEach(function (side) {
+      var p = document.createElementNS(NS, 'path'); svg.appendChild(p);
+      P[side] = { el: p, x: 0, v: 0, t: 0.5 };
+    });
+    it.appendChild(svg); it.classList.add('is-elastic');
+    return { it: it, P: P };
+  });
+  var mx = null, my = null, M0 = null, M1 = null, lastT = 0, raf = 0;
+  function kick() { if (!raf) raf = requestAnimationFrame(frame); }
+  document.addEventListener('mousemove', function (e) { mx = e.clientX; my = e.clientY; kick(); }, { passive: true });
+  window.addEventListener('resize', kick);
+  /* buiten beeld wordt niet getekend: bij scrollen opnieuw tekenen */
+  window.addEventListener('scroll', kick, { passive: true });
+  function frame(now) {
+    raf = 0;
+    /* na rust: één frame (1/60 s); M0 is de muisplek van de vorige frame */
+    var dt = lastT ? Math.min((now - lastT) / 1000, 1 / 30) : 1 / 60; lastT = now;
+    M0 = M1; M1 = mx === null ? null : [mx, my];
+    var u = rem(), g0 = GAP0 * u, g1 = GAP1 * u, busy = false;
+    var rects = frames.map(function (f) { return f.it.getBoundingClientRect(); });
+    frames.forEach(function (f, i) {
+      var r = rects[i], w = r.width, h = r.height;
+      if (r.bottom < -50 || r.top > innerHeight + 50) return;
+      /* ligt er rechts of onder een ander vlak tegenaan? dan tekent dat vlak die lijn (als links of boven) */
+      var right = true, bottom = true;
+      rects.forEach(function (o, j) {
+        if (j === i) return;
+        if (Math.abs(o.left - r.right) < 2 && o.top < r.bottom - 2 && o.bottom > r.top + 2) right = false;
+        if (Math.abs(o.top - r.bottom) < 2 && o.left < r.right - 2 && o.right > r.left + 2) bottom = false;
+      });
+      var E = { top: [0, 0.5, w, 0.5], left: [0.5, 0, 0.5, h], right: right && [w + 0.5, 0, w + 0.5, h], bottom: bottom && [0, h + 0.5, w, h + 0.5] };
+      Object.keys(f.P).forEach(function (side) {
+        var k = f.P[side], e = E[side];
+        if (!e) { k.el.setAttribute('d', ''); k.x = k.v = 0; return; }
+        var sx = e[0], sy = e[1], ex = e[2], ey = e[3], dx = ex - sx, dy = ey - sy, len = Math.sqrt(dx * dx + dy * dy) || 1;
+        var nx = -dy / len, ny = dx / len;
+        if (M0 && M1) {
+          var ax = M0[0] - r.left, ay = M0[1] - r.top, rx = M1[0] - M0[0], ry = M1[1] - M0[1];
+          var qx = sx - ax, qy = sy - ay, den = rx * dy - ry * dx;
+          if (den) {
+            var tm = (qx * dy - qy * dx) / den, tl = (qx * ry - qy * rx) / den;
+            if (tm >= 0 && tm <= 1 && tl > 0.04 && tl < 0.96) { k.t = tl; k.v += (rx * nx + ry * ny) / dt * PLUCK; }
+          }
+        }
+        if (k.x || k.v) {
+          var wv = 2 * Math.PI * PLUCK_HZ;
+          k.v += (-wv * wv * k.x - 2 * PLUCK_DAMP * wv * k.v) * dt; k.x += k.v * dt;
+          var cap = Math.min(PLUCK_MAX * u, PLUCK_PART * len);
+          if (Math.abs(k.x) > cap) { k.x = cap * (k.x > 0 ? 1 : -1); k.v *= 0.5; }
+          if (Math.abs(k.x) < 0.05 && Math.abs(k.v) < 2) { k.x = 0; k.v = 0; } else busy = true;
+        }
+        var tt = Math.min(0.75, Math.max(0.25, k.t)), ff = k.x / (2 * tt * (1 - tt));
+        var cx = sx + dx * tt + nx * ff, cy = sy + dy * tt + ny * ff;
+        function cut(x, y, gg) { var vx = cx - x, vy = cy - y, d = Math.sqrt(vx * vx + vy * vy) || 1; return [x + vx / d * gg, y + vy / d * gg]; }
+        var a = cut(sx, sy, g0), b = cut(ex, ey, g1);
+        k.el.setAttribute('d', 'M' + a[0].toFixed(1) + ',' + a[1].toFixed(1) + ' Q' + cx.toFixed(1) + ',' + cy.toFixed(1) + ' ' + b[0].toFixed(1) + ',' + b[1].toFixed(1));
+      });
+    });
+    if (busy) kick(); else lastT = 0;
+  }
+  kick();
+  if (window.ResizeObserver) { var ro = new ResizeObserver(kick); items.forEach(function (it) { ro.observe(it); }); }
 })();
