@@ -2370,6 +2370,9 @@
    - Zonder muis (telefoon, tablet): tik op een groot label; nog een tik of een tik ernaast verbergt de labels.
      Onder 992px (Webflow: hub boven, grote labels onder elkaar) schuift het getikte label open (kerja.css) en staan
      de kleine labels eronder, als trap; de lijnen van de hub en naar de kleine labels lopen links langs.
+   - De lijnen zijn elastiek: beweegt de cursor eroverheen, dan neemt de lijn hem een stukje mee (PLUCK x de snelheid
+     van de cursor, hooguit PLUCK_MAX rem of 15% van de lengte) en zwaait hij uit (PLUCK_HZ trillingen per seconde,
+     demping PLUCK_DAMP) terug naar zijn plek. Alleen met een muis, niet bij 'reduced motion'.
    - Bolletjes zijn holle ringen; elke lijn stopt DOT_GAP px voor een bolletje (kaders van de grote labels in kerja.css,
      verbindingslijnen hier). Een lijn die vlak bij een hoek van een groot label zou beginnen, begint in die hoek.
    - De kleine labels hebben geen vlak: een plek is pas goed als er geen lijn door het label loopt en de eigen lijn
@@ -2383,6 +2386,7 @@
   var IN = 700, STAGGER = 45, STAGGER_TOUCH = 160, BACK = 160, FLOAT = 0.3, FOLLOW = 0.12;
   var PULL_CARD = 4, PULL_SMALL = 8, PULL_R = 20, GAP = 2.5;
   var OVER = 1.1, BOW = 0.14, DOT_R = 0.21875, DOT_GAP = 1, MARGIN = 1.125;
+  var PLUCK = 0.45, PLUCK_MAX = 1.75, PLUCK_HZ = 3, PLUCK_DAMP = 0.12;
   var NS = 'http://www.w3.org/2000/svg';
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var touch = !window.matchMedia('(hover: hover) and (pointer: fine)').matches;
@@ -2404,12 +2408,45 @@
   function newPath() { var p = document.createElementNS(NS, 'path'); p.setAttribute('visibility', 'hidden'); svg.appendChild(p); return p; }
   /* boog van (sx,sy) naar (ex,ey); r0 en r1: zoveel px eraf aan het begin en het eind (ruimte voor een bolletje),
      langs de richting van de boog */
+  /* elastiek: per lijn uitwijking x (px, loodrecht op de lijn) en snelheid v, op plek t langs de lijn.
+     Kruist de cursorbeweging van deze frame (m0 -> m1) de lijn, dan krijgt hij een duw in de bewegingsrichting */
+  var DT = 0, M0 = null, M1 = null;
+  function pluck(p, sx, sy, ex, ey, len) {
+    var k = p.pk || (p.pk = { x: 0, v: 0, t: 0.5 });
+    if (p.getAttribute('visibility') !== 'visible') { k.x = 0; k.v = 0; }
+    var nx = -(ey - sy) / len, ny = (ex - sx) / len;
+    if (M0 && M1 && !touch && !reduce) {
+      var rx = M1[0] - M0[0], ry = M1[1] - M0[1], qx = sx - M0[0], qy = sy - M0[1], ux = ex - sx, uy = ey - sy;
+      var den = rx * uy - ry * ux;
+      if (den) {
+        var tm = (qx * uy - qy * ux) / den, tl = (qx * ry - qy * rx) / den;
+        if (tm >= 0 && tm <= 1 && tl > 0.04 && tl < 0.96) {
+          k.t = tl; k.v += (rx * nx + ry * ny) / Math.max(DT, 0.008) * PLUCK;
+        }
+      }
+    }
+    if (k.x || k.v) {
+      var w = 2 * Math.PI * PLUCK_HZ, d = Math.min(DT, 1 / 30);
+      k.v += (-w * w * k.x - 2 * PLUCK_DAMP * w * k.v) * d; k.x += k.v * d;
+      var cap = Math.min(PLUCK_MAX * rem(), 0.15 * len);
+      if (Math.abs(k.x) > cap) { k.x = cap * (k.x > 0 ? 1 : -1); k.v *= 0.5; }
+      if (Math.abs(k.x) < 0.05 && Math.abs(k.v) < 2) { k.x = 0; k.v = 0; }
+    }
+    return k;
+  }
+  function plucking(p) { return p.pk && (p.pk.x || p.pk.v); }
   function curve(p, sx, sy, ex, ey, r0, r1, b, dir) {
     var dx = ex - sx, dy = ey - sy, len = Math.sqrt(dx * dx + dy * dy) || 1;
     if (len <= r0 + r1 + 1) { p.setAttribute('visibility', 'hidden'); return; }
+    var k = pluck(p, sx, sy, ex, ey, len);
     p.setAttribute('visibility', 'visible');
     var off = (b || 0) * len * dir;
     var cx = (sx + ex) / 2 - dy / len * off, cy = (sy + ey) / 2 + dx / len * off;
+    if (k.x) {
+      /* top van de uitwijking op plek t: het stuurpunt schuift langs de lijn en krijgt x / (2t(1-t)) erbij */
+      var tt = Math.min(0.75, Math.max(0.25, k.t)), f = k.x / (2 * tt * (1 - tt));
+      cx += dx * (tt - 0.5) - dy / len * f; cy += dy * (tt - 0.5) + dx / len * f;
+    }
     function cut(x, y, r) { var vx = cx - x, vy = cy - y, d = Math.sqrt(vx * vx + vy * vy) || 1; return [x + vx / d * r, y + vy / d * r]; }
     var a = cut(sx, sy, r0), e = cut(ex, ey, r1);
     p.setAttribute('d', 'M' + a[0].toFixed(1) + ',' + a[1].toFixed(1) + ' Q' + cx.toFixed(1) + ',' + cy.toFixed(1) + ' ' + e[0].toFixed(1) + ',' + e[1].toFixed(1));
@@ -2595,11 +2632,13 @@
     card.back = performance.now(); kick();
   }
 
-  var raf = 0;
+  var raf = 0, lastT = 0;
   function frame(now) {
     raf = 0;
     if (!R || !started) return;
     var u = rem(), busy = false, small = isSmall();
+    DT = lastT ? (now - lastT) / 1000 : 0; lastT = now;
+    M0 = DT ? M1 : null; M1 = mx === null ? null : [mx, my]; if (!M1) M0 = null;
     if (small) { measure(); if (cards.some(function (c) { return c.on || c.back; })) busy = true; }
     var tt = (now - started) / 1000;
     function drift(ph, sp, k) { return reduce ? [0, 0] : [Math.sin(tt * sp + ph) * DRIFT * k, Math.cos(tt * sp * 0.8 + ph * 1.3) * DRIFT * k]; }
@@ -2653,7 +2692,9 @@
       });
       if (!c.on && c.back && now - c.back >= BACK) c.back = 0;
     });
+    if (cards.some(function (c) { return plucking(c.conn) || c.L.some(function (l) { return plucking(l.ln); }); })) busy = true;
     if (busy && (visible || cards.some(function (c) { return c.k < 1 || c.back; }))) raf = requestAnimationFrame(frame);
+    else lastT = 0;
   }
   function kick() { if (!raf) raf = requestAnimationFrame(frame); }
 
