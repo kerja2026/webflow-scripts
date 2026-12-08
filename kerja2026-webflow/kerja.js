@@ -3895,7 +3895,7 @@
 (function () {
   var list = document.querySelector('[data-services]');
   if (!list) return;
-  var DUR = 600;   // ms voor verschuiven en tekst
+  var DUR = 800;   // ms voor verschuiven, titel en tekst (was 600)
   var GROW = 5.25; // breedte van het actieve vlak t.o.v. de andere
   var TITLE = 5.625, TITLE_LH = 5.90625; // titel van het actieve vlak: 90px / 94.5px op 1512 (Figma 100px, op verzoek kleiner)
   var MQ = window.matchMedia('(min-width: 992px) and (hover: hover) and (pointer: fine)');
