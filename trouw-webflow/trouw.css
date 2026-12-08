@@ -110,14 +110,15 @@ body::-webkit-scrollbar{display:none}
    De tekst schuift één hoogte omlaag en krimpt naar 85%, terwijl een
    kopie van boven op volle grootte binnenkomt, in 0,23 seconde. trouw.js
    zet de tekst van elk element in ROLL twee keer in een .text-roll_clip
-   (de kopie met is-copy). Nu: het hoofdmenu (.navbar_link) en de
-   verzekeraars op Tarieven (.rates_tag). */
+   (de kopie met is-copy). Nu: het hoofdmenu (.navbar_link), de
+   verzekeraars op Tarieven (.rates_tag) en de tekstlinks in de footer
+   (.footer_link, .footer_item, .footer_meta). */
 .text-roll_clip{position:relative;display:inline-block;overflow:hidden;vertical-align:top;padding:0 .15em;margin:0 -.15em}
 .text-roll_item{display:block;transition:transform .23s cubic-bezier(.45,0,.55,1)}
 .text-roll_item.is-copy{position:absolute;inset:0 0 auto;padding:0 .15em;transform:translateY(-100%) scale(.85)}
 @media (hover:hover){
-  :is(.navbar_link,.rates_tag):hover .text-roll_item{transform:translateY(100%) scale(.85)}
-  :is(.navbar_link,.rates_tag):hover .text-roll_item.is-copy{transform:none}
+  :is(.navbar_link,.rates_tag,.footer_link,.footer_item,.footer_meta):hover .text-roll_item{transform:translateY(100%) scale(.85)}
+  :is(.navbar_link,.rates_tag,.footer_link,.footer_item,.footer_meta):hover .text-roll_item.is-copy{transform:none}
 }
 
 /* ===== SPECIALISATIES-MENU =====

@@ -155,12 +155,16 @@
      tekst kan rollen zoals bij de knoppen (beweging in trouw.css). De
      kopie is verborgen voor schermlezers. Voeg je hier een class toe,
      zet hem dan ook in de hover-regel in trouw.css (Tekstrol bij hover).
+     Heeft een link ook een icoon (zoals in de footer), dan rolt alleen
+     de tekst in zijn span; het icoon blijft staan.
 
      targets = wat er rolt */
-  var ROLL = { targets: '.navbar_link, .rates_tag' };
+  var ROLL = { targets: '.navbar_link, .rates_tag, .footer_link, .footer_item, .footer_meta' };
 
-  document.querySelectorAll(ROLL.targets).forEach(function (el) {
-    if (el.querySelector('.text-roll_clip')) return;
+  document.querySelectorAll(ROLL.targets).forEach(function (link) {
+    if (link.querySelector('.text-roll_clip')) return;
+    var el = link.children.length ? link.querySelector('span') : link;
+    if (!el) return;
     var text = el.textContent.trim();
     if (!text) return;
     var clip = document.createElement('span');
