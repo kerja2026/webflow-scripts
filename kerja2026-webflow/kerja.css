@@ -194,12 +194,12 @@ html.theme-light .is-haze-dia { --light: #eae3da; --bright-blue: #2e0cf2; --whit
    doorschijnen in de achtergrondkleur, met korrel erover (--kerja-grain, script).
    dark mode: de donkere tint van de gradient (#1b08a6), zodat het glas wegvalt in de achtergrond;
    light mode: creme.
-   Lijnen: geen rand maar vier losse lijnstukken (achtergrondlagen) die op --dot-gap (0.375rem) van
-   de hoeken stoppen. De bolletjes zijn daardoor alleen een ring, zonder vulling: overal schijnt de
+   Lijnen: geen rand maar vier losse lijnstukken (achtergrondlagen) die op --dot-gap van de hoeken van het
+   vlak stoppen: het bolletje (midden 0.03125rem buiten die hoek, straal 0.21875rem) plus 1px ruimte. De bolletjes zijn daardoor alleen een ring, zonder vulling: overal schijnt de
    echte achtergrond door, ook op de gradient. */
 .menu_cell-frame, .volume_frame {
   --menu-glass: color-mix(in srgb, #1b08a6 45%, transparent);
-  --dot-gap: 0.375rem;
+  --dot-gap: calc(0.25rem + 1px);
   --ln: linear-gradient(var(--light), var(--light));
   border: 0;
   background-color: var(--menu-glass);
@@ -217,14 +217,14 @@ html.theme-light .is-haze-dia { --light: #eae3da; --bright-blue: #2e0cf2; --whit
 }
 /* muziekknop: geen linkerlijn (die is van MENU). Het glas begint precies op de rand van het MENU-vlak
    (left -0.125rem in Webflow: 6.875 - 0.1875 - 6.8125), zodat er geen strook zonder glas tussen zit.
-   De lijnen boven en onder beginnen pas na het bolletje van MENU (0.3125rem) */
+   De lijnen boven en onder beginnen pas na het bolletje van MENU, met 1px ruimte (0.1875rem + 1px) */
 .volume_frame {
   background-image: var(--ln), var(--ln), var(--ln), var(--kerja-grain, none);
   background-repeat: no-repeat, no-repeat, no-repeat, repeat;
   background-size:
-    calc(100% - 0.3125rem - var(--dot-gap)) 1px, calc(100% - 0.3125rem - var(--dot-gap)) 1px,
+    calc(100% - 0.1875rem - 1px - var(--dot-gap)) 1px, calc(100% - 0.1875rem - 1px - var(--dot-gap)) 1px,
     1px calc(100% - 2 * var(--dot-gap)), 192px 192px;
-  background-position: 0.3125rem 0, 0.3125rem 100%, 100% var(--dot-gap), 0 0;
+  background-position: calc(0.1875rem + 1px) 0, calc(0.1875rem + 1px) 100%, 100% var(--dot-gap), 0 0;
 }
 html.theme-light :is(.menu_cell-frame, .volume_frame) { --menu-glass: color-mix(in srgb, var(--bright-blue) 55%, transparent); }
 /* hoofdmenu (menuknop, muziekknop en de uitgeklapte cellen): geen glas maar een solide achtergrond in
@@ -232,9 +232,6 @@ html.theme-light :is(.menu_cell-frame, .volume_frame) { --menu-glass: color-mix(
    en tekst (--light) leesbaar blijven. De korrel blijft erover liggen. */
 /* --menu-bg: de kleur van de gradient onder het vakje (script hero-gradient); zonder gradient --bright-blue */
 html .menu_component :is(.menu_cell-frame, .volume_frame) { --menu-glass: var(--menu-bg, var(--bright-blue)); -webkit-backdrop-filter: none; backdrop-filter: none; }
-/* bolletjes van het hoofdmenu: gevuld in de achtergrondkleur van het menu (blauw op het blauwe menu, licht
-   op het lichte), met de ring in de lijnkleur; zo lopen de lijnen niet door het bolletje */
-.menu_component .menu_cell-dot { background-color: var(--menu-bg, var(--bright-blue)); }
 /* tekst van het menu in --light van het menu zelf: zo wisselt hij mee boven de footer (is-foot-dia);
    anders erft hij de kleur van de pagina en valt hij weg tegen de achtergrond */
 .menu_component { color: var(--light); }
@@ -245,20 +242,21 @@ html .menu_component :is(.menu_cell-frame, .volume_frame) { --menu-glass: var(--
    lijnstukken die voor de bolletjes stoppen, en bolletjes als lege ring.
    Elk vlak tekent zijn eigen vier zijden: boven en links in het vlak (achtergrondlagen), rechts en
    onder net buiten het vlak (::before en ::after). Waar twee vlakken elkaar raken, vallen hun lijnen
-   op dezelfde pixel. De bolletjes zitten op de hoeken (services_dot in Webflow); de lijnen beginnen
-   0.375rem na een hoek en stoppen 0.3125rem ervoor. Werkt naast elkaar (desktop) en onder elkaar. */
+   op dezelfde pixel. De bolletjes zitten op de hoeken (services_dot in Webflow); de lijnen beginnen en
+   stoppen --g van een hoek: straal van het bolletje plus 1px ruimte. Werkt naast elkaar (desktop) en onder elkaar. */
 .services_list { border-right: 0; border-bottom: 0; }
 .services_item {
   --ln: linear-gradient(var(--light), var(--light));
+  --g: calc(0.21875rem + 1px);
   border-top: 0; border-left: 0;
   background-image: var(--ln), var(--ln);
   background-repeat: no-repeat;
-  background-size: calc(100% - 0.6875rem) 1px, 1px calc(100% - 0.6875rem);
-  background-position: 0.375rem 0, 0 0.375rem;
+  background-size: calc(100% - 2 * var(--g)) 1px, 1px calc(100% - 2 * var(--g));
+  background-position: var(--g) 0, 0 var(--g);
 }
 .services_item::before, .services_item::after { content: ""; position: absolute; background: var(--light); pointer-events: none; }
-.services_item::before { left: 100%; width: 1px; top: 0.375rem; bottom: 0.3125rem; }
-.services_item::after { top: 100%; height: 1px; left: 0.375rem; right: 0.3125rem; }
+.services_item::before { left: 100%; width: 1px; top: var(--g); bottom: var(--g); }
+.services_item::after { top: 100%; height: 1px; left: var(--g); right: var(--g); }
 .services_dot { background-color: transparent; outline: 0; z-index: 2; }
 /* Elastisch (script: dienstenraster elastisch): met een muis tekent het script de lijnen als SVG (.services_frame);
    de CSS-lijnen vallen dan weg. De bolletjes blijven. */
@@ -416,36 +414,37 @@ html.theme-light .section_footer, html.theme-light .menu_component.is-foot-dia {
    de foto, het kader daar weer boven. Rijen van drie: de laatste case van elke rij (en de allerlaatste) krijgt
    ook de rechterlijn. Op telefoon staan de cases onder elkaar en heeft elk een eigen kader. */
 .work-cases_canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; }
+/* --g: afstand van een hoek tot het begin van een lijn = straal van het bolletje (0.21875rem) + 1px ruimte */
+.work-cases_visual, .case-media { --g: calc(0.21875rem + 1px); }
 .work-cases_visual::before, .work-cases_visual::after { content: ""; position: absolute; pointer-events: none; z-index: 2; }
 .work-cases_visual::before {
   inset: 0;
   background:
-    linear-gradient(var(--light), var(--light)) 0.3125rem 0 / calc(100% - 0.625rem) 0.0625rem no-repeat,
-    linear-gradient(var(--light), var(--light)) 0.3125rem 100% / calc(100% - 0.625rem) 0.0625rem no-repeat,
-    linear-gradient(var(--light), var(--light)) 0 0.3125rem / 0.0625rem calc(100% - 0.625rem) no-repeat;
+    linear-gradient(var(--light), var(--light)) var(--g) 0 / calc(100% - 2 * var(--g)) 0.0625rem no-repeat,
+    linear-gradient(var(--light), var(--light)) var(--g) 100% / calc(100% - 2 * var(--g)) 0.0625rem no-repeat,
+    linear-gradient(var(--light), var(--light)) 0 var(--g) / 0.0625rem calc(100% - 2 * var(--g)) no-repeat;
 }
-/* hoekbolletjes: ring in var(--light) met een binnenkant in de paginakleur en daaromheen een rand in de
-   paginakleur (0.125rem), zodat lijnen van de cases ernaast netjes voor het bolletje stoppen. Boven alle
-   lijnen (z-index 3), ook die van de volgende case. */
+/* hoekbolletjes: alleen een ring in var(--light), zonder vulling. De lijnen stoppen --g voor het midden van
+   de hoek: straal van het bolletje plus 1px ruimte. Boven alle lijnen (z-index 3). */
 .work-cases_visual::after {
   inset: -0.34375rem; z-index: 3;
-  --ring: radial-gradient(circle, var(--bright-blue) 0 0.15625rem, var(--light) 0.15625rem 0.21875rem, var(--bright-blue) 0.21875rem 0.34375rem, transparent 0.34375rem);
+  --ring: radial-gradient(circle, transparent 0 0.15625rem, var(--light) 0.15625rem 0.21875rem, transparent 0.21875rem);
   background: var(--ring) left top / 0.6875rem 0.6875rem no-repeat, var(--ring) left bottom / 0.6875rem 0.6875rem no-repeat;
 }
 .work-cases_item:is(:nth-child(3n), :last-child) .work-cases_visual::before { background:
-    linear-gradient(var(--light), var(--light)) 0.3125rem 0 / calc(100% - 0.625rem) 0.0625rem no-repeat,
-    linear-gradient(var(--light), var(--light)) 0.3125rem 100% / calc(100% - 0.625rem) 0.0625rem no-repeat,
-    linear-gradient(var(--light), var(--light)) 0 0.3125rem / 0.0625rem calc(100% - 0.625rem) no-repeat,
-    linear-gradient(var(--light), var(--light)) 100% 0.3125rem / 0.0625rem calc(100% - 0.625rem) no-repeat; }
+    linear-gradient(var(--light), var(--light)) var(--g) 0 / calc(100% - 2 * var(--g)) 0.0625rem no-repeat,
+    linear-gradient(var(--light), var(--light)) var(--g) 100% / calc(100% - 2 * var(--g)) 0.0625rem no-repeat,
+    linear-gradient(var(--light), var(--light)) 0 var(--g) / 0.0625rem calc(100% - 2 * var(--g)) no-repeat,
+    linear-gradient(var(--light), var(--light)) 100% var(--g) / 0.0625rem calc(100% - 2 * var(--g)) no-repeat; }
 .work-cases_item:is(:nth-child(3n), :last-child) .work-cases_visual::after { background:
     var(--ring) left top / 0.6875rem 0.6875rem no-repeat, var(--ring) left bottom / 0.6875rem 0.6875rem no-repeat,
     var(--ring) right top / 0.6875rem 0.6875rem no-repeat, var(--ring) right bottom / 0.6875rem 0.6875rem no-repeat; }
 @media screen and (max-width: 767px) {
   .work-cases_item .work-cases_visual::before { background:
-    linear-gradient(var(--light), var(--light)) 0.3125rem 0 / calc(100% - 0.625rem) 0.0625rem no-repeat,
-    linear-gradient(var(--light), var(--light)) 0.3125rem 100% / calc(100% - 0.625rem) 0.0625rem no-repeat,
-    linear-gradient(var(--light), var(--light)) 0 0.3125rem / 0.0625rem calc(100% - 0.625rem) no-repeat,
-    linear-gradient(var(--light), var(--light)) 100% 0.3125rem / 0.0625rem calc(100% - 0.625rem) no-repeat; }
+    linear-gradient(var(--light), var(--light)) var(--g) 0 / calc(100% - 2 * var(--g)) 0.0625rem no-repeat,
+    linear-gradient(var(--light), var(--light)) var(--g) 100% / calc(100% - 2 * var(--g)) 0.0625rem no-repeat,
+    linear-gradient(var(--light), var(--light)) 0 var(--g) / 0.0625rem calc(100% - 2 * var(--g)) no-repeat,
+    linear-gradient(var(--light), var(--light)) 100% var(--g) / 0.0625rem calc(100% - 2 * var(--g)) no-repeat; }
   .work-cases_item .work-cases_visual::after { background:
     var(--ring) left top / 0.6875rem 0.6875rem no-repeat, var(--ring) left bottom / 0.6875rem 0.6875rem no-repeat,
     var(--ring) right top / 0.6875rem 0.6875rem no-repeat, var(--ring) right bottom / 0.6875rem 0.6875rem no-repeat; }
@@ -461,12 +460,12 @@ html.theme-light .section_footer, html.theme-light .menu_component.is-foot-dia {
    verborgen en staat de halftone (.case-media_canvas) erboven. */
 .case-media::before, .case-media::after { content: ""; position: absolute; pointer-events: none; }
 .case-media::before { inset: 0; z-index: 2; background:
-  linear-gradient(var(--light), var(--light)) 0.3125rem 0 / calc(100% - 0.625rem) 0.0625rem no-repeat,
-  linear-gradient(var(--light), var(--light)) 0.3125rem 100% / calc(100% - 0.625rem) 0.0625rem no-repeat,
-  linear-gradient(var(--light), var(--light)) 0 0.3125rem / 0.0625rem calc(100% - 0.625rem) no-repeat,
-  linear-gradient(var(--light), var(--light)) 100% 0.3125rem / 0.0625rem calc(100% - 0.625rem) no-repeat; }
+  linear-gradient(var(--light), var(--light)) var(--g) 0 / calc(100% - 2 * var(--g)) 0.0625rem no-repeat,
+  linear-gradient(var(--light), var(--light)) var(--g) 100% / calc(100% - 2 * var(--g)) 0.0625rem no-repeat,
+  linear-gradient(var(--light), var(--light)) 0 var(--g) / 0.0625rem calc(100% - 2 * var(--g)) no-repeat,
+  linear-gradient(var(--light), var(--light)) 100% var(--g) / 0.0625rem calc(100% - 2 * var(--g)) no-repeat; }
 .case-media::after { inset: -0.34375rem; z-index: 3;
-  --ring: radial-gradient(circle, var(--bright-blue) 0 0.15625rem, var(--light) 0.15625rem 0.21875rem, var(--bright-blue) 0.21875rem 0.34375rem, transparent 0.34375rem);
+  --ring: radial-gradient(circle, transparent 0 0.15625rem, var(--light) 0.15625rem 0.21875rem, transparent 0.21875rem);
   background: var(--ring) left top / 0.6875rem 0.6875rem no-repeat, var(--ring) left bottom / 0.6875rem 0.6875rem no-repeat,
     var(--ring) right top / 0.6875rem 0.6875rem no-repeat, var(--ring) right bottom / 0.6875rem 0.6875rem no-repeat; }
 .case-media_canvas { position: absolute; top: 0.3125rem; left: 0.3125rem; width: calc(100% - 0.625rem); height: calc(100% - 0.625rem); z-index: 1; display: block; pointer-events: none; }
@@ -510,12 +509,12 @@ html.is-case-cursor .cursor-dot { visibility: hidden; }
   .work-cases_list .work-cases_visual { margin-bottom: 0; }
   /* één lijn tussen de rijen: vanaf de tweede rij geen eigen bovenlijn, de onderlijn van de rij erboven telt */
   .work-cases_list > .work-cases_item:nth-child(n+4) .work-cases_visual::before { background:
-    linear-gradient(var(--light), var(--light)) 0.3125rem 100% / calc(100% - 0.625rem) 0.0625rem no-repeat,
-    linear-gradient(var(--light), var(--light)) 0 0.3125rem / 0.0625rem calc(100% - 0.625rem) no-repeat; }
+    linear-gradient(var(--light), var(--light)) var(--g) 100% / calc(100% - 2 * var(--g)) 0.0625rem no-repeat,
+    linear-gradient(var(--light), var(--light)) 0 var(--g) / 0.0625rem calc(100% - 2 * var(--g)) no-repeat; }
   .work-cases_list > .work-cases_item:nth-child(n+4):is(:nth-child(3n), :last-child) .work-cases_visual::before { background:
-    linear-gradient(var(--light), var(--light)) 0.3125rem 100% / calc(100% - 0.625rem) 0.0625rem no-repeat,
-    linear-gradient(var(--light), var(--light)) 0 0.3125rem / 0.0625rem calc(100% - 0.625rem) no-repeat,
-    linear-gradient(var(--light), var(--light)) 100% 0.3125rem / 0.0625rem calc(100% - 0.625rem) no-repeat; }
+    linear-gradient(var(--light), var(--light)) var(--g) 100% / calc(100% - 2 * var(--g)) 0.0625rem no-repeat,
+    linear-gradient(var(--light), var(--light)) 0 var(--g) / 0.0625rem calc(100% - 2 * var(--g)) no-repeat,
+    linear-gradient(var(--light), var(--light)) 100% var(--g) / 0.0625rem calc(100% - 2 * var(--g)) no-repeat; }
   .work-cases_list > .work-cases_item { flex: 0 0 calc(100% / 3); min-width: 0; transition: flex-basis 0.6s cubic-bezier(0.22, 1, 0.36, 1); }
   .work-cases_list > .work-cases_item.is-shrink { flex-basis: calc(100% / 3 - 1.5625rem); }
   .work-cases_list > .work-cases_item.is-active { flex-basis: calc(100% / 3 + 3.125rem); }
@@ -539,3 +538,6 @@ html.kerja-shell body > :not(.kerja-shell_frame) { display: none !important; }
 .connect-form_form :is(.menu_cell, .connect-form_back):focus { outline: 0; }
 .connect-form_form :is(.menu_cell, .connect-form_back):focus-visible { outline: 1px dashed var(--light); outline-offset: 0.25rem; }
 [data-cf-step][hidden] { display: none !important; }
+
+/* Dots-lines (titels): 1px ruimte tussen bolletje en lijn (in Webflow 0.125rem) */
+.dots-line_line { margin-left: 1px; margin-right: 1px; }

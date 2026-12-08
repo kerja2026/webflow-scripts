@@ -3758,14 +3758,14 @@
    mee: de canvas wordt bijgesneden langs de lijn, met CLEAR rem ruimte, zodat er nooit een lijn over de
    bolletjes loopt. Zelfde lijnen als in kerja.css: met een muis vanaf 768px rijen van drie (bovenlijn alleen
    op de eerste rij, rechterlijn op de laatste van een rij), anders vier kanten per case. De lijnen stoppen
-   GAP rem voor de hoek, de hoekbolletjes (::after) blijven uit kerja.css. Zonder muis of bij 'reduced motion'
+   GAP rem + 1px voor de hoek (straal van het bolletje plus 1px), de hoekbolletjes (::after) blijven uit kerja.css. Zonder muis of bij 'reduced motion'
    blijven de CSS-lijnen staan. */
 (function () {
   var vis = document.querySelectorAll('.work-cases_item[data-work-case] .work-cases_visual');
   if (!vis.length) return;
   if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  var PLUCK = 0.18, PLUCK_MAX = 0.625, PLUCK_PART = 0.06, PLUCK_HZ = 3.5, PLUCK_DAMP = 0.18, GAP = 0.3125, CLEAR = 0.25;
+  var PLUCK = 0.18, PLUCK_MAX = 0.625, PLUCK_PART = 0.06, PLUCK_HZ = 3.5, PLUCK_DAMP = 0.18, GAP = 0.21875, CLEAR = 0.25;
   var NS = 'http://www.w3.org/2000/svg', rows = window.matchMedia('(min-width: 768px)');
   /* naar binnen, per kant */
   var IN = { top: [0, 1], bottom: [0, -1], left: [1, 0], right: [-1, 0] };
@@ -3810,7 +3810,7 @@
        muisbeweging start een frame, dus die is altijd vers) */
     var dt = lastT ? Math.min((now - lastT) / 1000, 1 / 30) : 1 / 60; lastT = now;
     M0 = M1; M1 = mx === null ? null : [mx, my];
-    var u = rem(), g = GAP * u, busy = false;
+    var u = rem(), g = GAP * u + 1, busy = false; // straal van het bolletje + 1px
     frames.forEach(function (f) {
       var r = f.v.getBoundingClientRect(), w = r.width, h = r.height, on = sides(f);
       f.r = r; f.off = r.bottom < -50 || r.top > innerHeight + 50;
@@ -3999,13 +3999,13 @@
    snelheid, hooguit PLUCK_MAX rem of PLUCK_PART van de lengte) en zwaait hij uit (PLUCK_HZ per seconde, demping
    PLUCK_DAMP). Elk vlak tekent boven en links; rechts en onder alleen waar geen ander vlak tegenaan ligt (dus
    naast elkaar en onder elkaar elke lijn één keer). De rechter- en onderlijn liggen net binnen het vlak; erbuiten vielen ze op Home
-   (deels) weg, afgesneden langs de rand. Lijnen beginnen GAP0 rem na een hoek en stoppen GAP1 rem ervoor, zoals in kerja.css. Zonder muis of bij 'reduced motion' blijven de CSS-lijnen staan. */
+   (deels) weg, afgesneden langs de rand. Lijnen beginnen GAP0 rem + 1px na een hoek en stoppen GAP1 rem + 1px ervoor (straal van het bolletje plus 1px), zoals in kerja.css. Zonder muis of bij 'reduced motion' blijven de CSS-lijnen staan. */
 (function () {
   var items = Array.prototype.slice.call(document.querySelectorAll('.services_item'));
   if (!items.length) return;
   if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  var PLUCK = 0.18, PLUCK_MAX = 0.625, PLUCK_PART = 0.06, PLUCK_HZ = 3.5, PLUCK_DAMP = 0.18, GAP0 = 0.375, GAP1 = 0.3125;
+  var PLUCK = 0.18, PLUCK_MAX = 0.625, PLUCK_PART = 0.06, PLUCK_HZ = 3.5, PLUCK_DAMP = 0.18, GAP0 = 0.21875, GAP1 = 0.21875;
   var NS = 'http://www.w3.org/2000/svg';
   function rem() { return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; }
   var frames = items.map(function (it) {
@@ -4030,7 +4030,7 @@
     /* na rust: één frame (1/60 s); M0 is de muisplek van de vorige frame */
     var dt = lastT ? Math.min((now - lastT) / 1000, 1 / 30) : 1 / 60; lastT = now;
     M0 = M1; M1 = mx === null ? null : [mx, my];
-    var u = rem(), g0 = GAP0 * u, g1 = GAP1 * u, busy = false;
+    var u = rem(), g0 = GAP0 * u + 1, g1 = GAP1 * u + 1, busy = false; // straal van het bolletje + 1px
     var rects = frames.map(function (f) { return f.it.getBoundingClientRect(); });
     frames.forEach(function (f, i) {
       var r = rects[i], w = r.width, h = r.height;
