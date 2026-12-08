@@ -3887,6 +3887,9 @@
      de andere vlakken schuiven opzij en worden smal; de verschuiving duurt DUR ms (ease-out)
    - de tekst in het actieve vlak ([data-services-text]) verschijnt zoals bij een pagina-overgang:
      willekeurige groepjes van 3 of 4 woorden, abrupt, binnen DUR ms; in het vorige vlak verdwijnt hij zo
+   - de titel van het actieve vlak groeit in DUR ms naar TITLE rem (regelhoogte TITLE_LH rem); de lijn eronder
+     (.dots-line_component in .services_title) groeit mee tot precies de breedte van het woord op die maat
+     (--svc-w, gemeten per vlak); in de andere vlakken weer 14rem (Webflow, max-width van .services_title)
    - alleen op desktop met een muis (MQ); tablet en mobiel: vlakken onder elkaar, tekst altijd zichtbaar
    is-active en svc-hide worden alleen door dit script gezet; de CSS staat hieronder. */
 (function () {
@@ -3894,13 +3897,19 @@
   if (!list) return;
   var DUR = 600;   // ms voor verschuiven en tekst
   var GROW = 5.25; // breedte van het actieve vlak t.o.v. de andere
+  var TITLE = 5.625, TITLE_LH = 5.90625; // titel van het actieve vlak: 90px / 94.5px op 1512 (Figma 100px, op verzoek kleiner)
   var MQ = window.matchMedia('(min-width: 992px) and (hover: hover) and (pointer: fine)');
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var items = Array.prototype.slice.call(list.querySelectorAll('[data-services-item]'));
 
   var css = document.createElement('style');
   css.textContent = '@media (min-width: 992px){.services_item{transition:flex-grow ' + (reduce ? 0 : DUR) + 'ms cubic-bezier(.22,1,.36,1)}' +
-    '.services_item.is-active{flex-grow:' + GROW + '}}.svc-hide{visibility:hidden}';
+    '.services_item.is-active{flex-grow:' + GROW + '}' +
+    '.services_title{transition:max-width ' + (reduce ? 0 : DUR) + 'ms cubic-bezier(.22,1,.36,1)}' +
+    '.services_title>.heading-style-h6{transition:font-size ' + (reduce ? 0 : DUR) + 'ms cubic-bezier(.22,1,.36,1),line-height ' + (reduce ? 0 : DUR) + 'ms cubic-bezier(.22,1,.36,1)}' +
+    '.services_item.is-active .services_title{max-width:var(--svc-w,14rem)}' +
+    '.services_item.is-active .services_title>.heading-style-h6{font-size:' + TITLE + 'rem;line-height:' + TITLE_LH + 'rem}' +
+    '}.svc-hide{visibility:hidden}';
   document.head.appendChild(css);
 
   /* tekst in losse woorden */
@@ -3948,6 +3957,23 @@
     active = it;
     if (it) { it.classList.add('is-active'); show(it, true, DUR); }
   }
+
+  /* breedte van elke titel op de grote maat: daar groeit de lijn naartoe */
+  var ctx = document.createElement('canvas').getContext('2d');
+  function measure() {
+    var px = TITLE * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
+    items.forEach(function (it) {
+      var h = it.querySelector('.services_title > .heading-style-h6');
+      if (!h) return;
+      var cs = getComputedStyle(h);
+      ctx.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + px + 'px ' + cs.fontFamily;
+      var ls = parseFloat(cs.letterSpacing) || 0, txt = h.textContent.trim();
+      it.style.setProperty('--svc-w', Math.ceil(ctx.measureText(txt).width + ls * px / parseFloat(cs.fontSize) * txt.length) + 'px');
+    });
+  }
+  measure();
+  window.addEventListener('resize', measure);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(measure);
 
   /* desktop: tekst verborgen tot hover; anders: alles zichtbaar */
   function setup() {
