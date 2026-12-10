@@ -736,7 +736,8 @@
    Een woordgroep is 3 of 4 willekeurige woorden uit dezelfde kop (niet per se naast elkaar);
    elke groep verdwijnt en verschijnt op een eigen willekeurig moment.
    Light/dark mode ([data-theme-toggle], rechtsboven):
-   - dark is standaard; een keuze voor light wordt onthouden (localStorage kerja-theme)
+   - light is standaard; een keuze voor dark (via de switch) wordt onthouden (localStorage kerja-theme-v2). Staat er
+     geen switch op de pagina, dan altijd light.
    - het rechter bolletje toont de modus: blauw rechts = dark, licht rechts = light
    - mouse-over: de switch draait 180 graden met de klok mee en laat zo de andere modus zien;
      mouse-out: 180 graden terug
@@ -765,7 +766,7 @@
 (function () {
   var root = document.documentElement;
   var KEY = 'kerja-pt';
-  var THEME_KEY = 'kerja-theme';
+  var THEME_KEY = 'kerja-theme-v2'; // light standaard; zie kerja-head.js
   /* .work-cases_visual: de case als geheel (foto, halftone-canvas en kader), anders blijft de halftone staan */
   var SEL = 'h1,h2,h3,h4,h5,h6,p,img,svg,a,.dots-line_component,.menu_component,.text-size-tiny,[data-greeting],.hero_payoff,.theme-switch_component,.work-cases_visual';
   var STATEMENT = '[data-word-hover], .statement_heading, .footer_heading, .about_heading';
@@ -957,6 +958,8 @@
 
   /* light/dark mode */
   var sw = document.querySelector('[data-theme-toggle]');
+  /* geen switch op de pagina (verwijderd in Webflow): altijd light, ook als er eerder dark is gekozen */
+  if (!sw) { root.classList.add('theme-light'); try { localStorage.removeItem(THEME_KEY); } catch (err) {} }
   var base = 0;      // draaiing die bij de huidige modus hoort (0 = dark, 180 = light, en zo verder)
   var hover = false; // muis op de switch: 180 graden extra
   function isLight() { return root.classList.contains('theme-light'); }
@@ -1035,7 +1038,7 @@
     if (window.kerjaHaze && window.kerjaHaze.show) window.kerjaHaze.show();
     var saved = null;
     try { saved = localStorage.getItem(THEME_KEY); } catch (err) {}
-    root.classList.toggle('theme-light', saved === 'light');
+    root.classList.toggle('theme-light', !sw || saved !== 'dark');
     if (sw) {
       base = isLight() ? 180 : 0;
       hover = false;
@@ -3798,6 +3801,7 @@
   var dot = (gap - 1) - 0.5;
   var deck = document.createElementNS(NS, 'svg');
   deck.setAttribute('class', 'work-cases_deck'); deck.setAttribute('aria-hidden', 'true');
+  deck.style.overflow = 'visible'; // anders snijdt Webflow (svg:not(:root) { overflow: hidden }) de bolletjes op de rand half af
   var top = r0.top - lr.top, bot = r0.bottom - lr.top;
   var seams = vis.slice(1).map(function (v) {
     var x = v.getBoundingClientRect().left - lr.left;
@@ -4179,6 +4183,7 @@
     var gap = 0.21875 * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) + 1; // straal bolletje + 1px
     var deck = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     deck.setAttribute('class', 'services_frame services_deck'); deck.setAttribute('aria-hidden', 'true');
+    deck.style.overflow = 'visible'; // anders snijdt Webflow (svg:not(:root) { overflow: hidden }) de bolletjes op de rand half af
     var dot = (gap - 1) - 0.5; // bolletje: straal tot het midden van de 1px-rand
     var seams = items.slice(1).map(function (it) {
       var x = it.getBoundingClientRect().left - lr.left, top = r0.top - lr.top, bot = r0.bottom - lr.top;
