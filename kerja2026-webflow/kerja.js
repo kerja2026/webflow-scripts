@@ -3891,13 +3891,29 @@
      (.dots-line_component in .services_title) groeit mee tot precies de breedte van het woord op die maat
      (--svc-w, gemeten per vlak); in de andere vlakken weer 14rem (Webflow, max-width van .services_title)
    - alleen op desktop met een muis (MQ); tablet en mobiel: vlakken onder elkaar, tekst altijd zichtbaar
-   is-active en svc-hide worden alleen door dit script gezet; de CSS staat hieronder. */
+   - binnenkomst (vanaf 992px, niet bij 'reduced motion'), eenmalig per paginabezoek: de vlakken liggen leeg (zonder
+     titel, lijn en tekst) op elkaar als een kaartendek op de plek van het eerste vlak. Zodra de lijst voor DEAL_AT (90%)
+     in beeld is, schuiven ze in DEAL ms naar rechts naar hun eindpositie (per frame in het script; het bovenste, rechtse vlak eerst,
+     DEAL_STAGGER ms na elkaar). Tijdens het schuiven geen lijnen tussen de vlakken; de rechterlijn van het voorste vlak
+     laat op elke plek waar straks twee vlakken elkaar raken een stilstaande kopie achter (lijn en de twee bolletjes;
+     de bolletjes van de vlakken zelf op die naden zijn dan verborgen, zie kerja.css) zodra hij daar aankomt, één
+     voor één van links naar rechts (SVG .services_deck op de lijst, weg zodra alles stilstaat). De boven- en onderlijn
+     zijn dan één lijn van het eerste vlak tot de rechterlijn, onderbroken rond elk zichtbaar bolletje met dezelfde
+     ruimte als in rust. Meteen zodra een vlak er is (het eerste bij de start, de andere zodra hun linkerlijn als naad
+     is achtergelaten; het laatste vlak niet voor LAST_TITLE_AT ms) verschijnen daarin de lijn (groeit opnieuw, zoals de dots-lines) en de titel, per groepje van
+     2 of 3 letters, samen in TITLE_DUR ms. Elke titel staat daarbij al op de eindplek
+     van zijn vlak (tegengesteld verschoven zolang het vlak nog schuift). Pas als alles staat en verschenen is,
+     werkt de hover. Terugscrollen doet niets; bij een nieuw bezoek aan de pagina gebeurt het opnieuw.
+   is-active, svc-hide en svc-empty worden alleen door dit script gezet; de CSS staat hieronder. */
 (function () {
   var list = document.querySelector('[data-services]');
   if (!list) return;
   var DUR = 800;   // ms voor verschuiven, titel en tekst (was 600)
   var GROW = 5.25; // breedte van het actieve vlak t.o.v. de andere
   var TITLE = 5.625, TITLE_LH = 5.90625; // titel van het actieve vlak: 90px / 94.5px op 1512 (Figma 100px, op verzoek kleiner)
+  var DEAL = 1800, DEAL_STAGGER = 180, DEAL_AT = 0.9; // binnenkomst als kaartendek
+  var TITLE_DUR = 800; // titel en lijn per vlak (start: meteen zodra het vlak er is)
+  var LAST_TITLE_AT = 410; // titel van het laatste vlak (Brand experience) niet eerder dan dit (ms na de start)
   var MQ = window.matchMedia('(min-width: 992px) and (hover: hover) and (pointer: fine)');
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var items = Array.prototype.slice.call(list.querySelectorAll('[data-services-item]'));
@@ -3909,7 +3925,9 @@
     '.services_title>.heading-style-h6{transition:font-size ' + (reduce ? 0 : DUR) + 'ms cubic-bezier(.22,1,.36,1),line-height ' + (reduce ? 0 : DUR) + 'ms cubic-bezier(.22,1,.36,1)}' +
     '.services_item.is-active .services_title{max-width:var(--svc-w,14rem)}' +
     '.services_item.is-active .services_title>.heading-style-h6{font-size:' + TITLE + 'rem;line-height:' + TITLE_LH + 'rem}' +
-    '}.svc-hide{visibility:hidden}';
+    '}.svc-hide{visibility:hidden}' +
+    '.svc-empty .services_title .dots-line_component,.svc-empty [data-services-text]{visibility:hidden}' +
+    '.services_list.is-dealing .services_inner{overflow:visible}'; // titel op de eindplek mag tijdens het schuiven buiten het vlak vallen
   document.head.appendChild(css);
 
   /* tekst in losse woorden */
@@ -3983,13 +4001,152 @@
   setup();
   if (MQ.addEventListener) MQ.addEventListener('change', setup); else if (MQ.addListener) MQ.addListener(setup);
 
+  /* binnenkomst als kaartendek (zie boven); tot die klaar is geen hover */
+  var ready = true;
+  if (!reduce && window.matchMedia('(min-width: 992px)').matches && items.length > 1 && 'IntersectionObserver' in window) {
+    ready = false;
+    list.classList.add('is-dealing'); // kerja.css en elastisch script: geen lijnen tussen de vlakken tijdens het schuiven
+    /* titels in groepjes van 2 of 3 letters, verborgen; lijn en tekst verborgen via svc-empty */
+    items.forEach(function (it) {
+      it.classList.add('svc-empty');
+      it._title = it.querySelector('.services_title');
+      var h = it.querySelector('.services_title > .heading-style-h6');
+      it._chunks = [];
+      if (!h) return;
+      var txt = h.textContent.trim(), frag = document.createDocumentFragment();
+      for (var k = 0; k < txt.length;) {
+        var n = Math.random() < 0.5 ? 2 : 3, c = document.createElement('span');
+        c.textContent = txt.slice(k, k + n); c.className = 'svc-hide';
+        frag.appendChild(c); it._chunks.push(c); k += n;
+      }
+      h.textContent = ''; h.appendChild(frag);
+    });
+    /* stilstaande lijnen op de eindplek van elke naad (zie boven) */
+    if (getComputedStyle(list).position === 'static') list.style.position = 'relative';
+    var lr = list.getBoundingClientRect(), r0 = items[0].getBoundingClientRect();
+    var gap = 0.21875 * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) + 1; // straal bolletje + 1px
+    var deck = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    deck.setAttribute('class', 'services_frame services_deck'); deck.setAttribute('aria-hidden', 'true');
+    var dot = (gap - 1) - 0.5; // bolletje: straal tot het midden van de 1px-rand
+    var seams = items.slice(1).map(function (it) {
+      var x = it.getBoundingClientRect().left - lr.left, top = r0.top - lr.top, bot = r0.bottom - lr.top;
+      var g = document.createElementNS('http://www.w3.org/2000/svg', 'g'), ln = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      ln.setAttribute('d', 'M' + (x + 0.5).toFixed(1) + ',' + (top + gap).toFixed(1) + ' V' + (bot - gap).toFixed(1));
+      g.appendChild(ln);
+      [top, bot].forEach(function (y) {
+        var c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        c.setAttribute('cx', x.toFixed(1)); c.setAttribute('cy', y.toFixed(1)); c.setAttribute('r', dot.toFixed(2));
+        c.style.fill = 'none'; c.style.stroke = 'var(--light)'; c.style.strokeWidth = '1';
+        g.appendChild(c);
+      });
+      g.style.visibility = 'hidden'; deck.appendChild(g);
+      return { x: x, el: g, on: false };
+    });
+    /* boven- en onderlijn: van het eerste vlak tot de rechterlijn, ruimte gap rond elk zichtbaar bolletje */
+    var xl = r0.left - lr.left, yt = r0.top - lr.top + 0.5, yb = r0.bottom - lr.top - 0.5;
+    var hl = document.createElementNS('http://www.w3.org/2000/svg', 'path'); deck.appendChild(hl);
+    function rails(right) {
+      var stops = [xl], d = '';
+      seams.forEach(function (s) { if (s.on && s.x < right - 1) stops.push(s.x); });
+      stops.push(right);
+      for (var k = 0; k < stops.length - 1; k++) {
+        var a = stops[k] + gap, b = stops[k + 1] - gap;
+        if (b > a) d += 'M' + a.toFixed(1) + ',' + yt.toFixed(1) + ' H' + b.toFixed(1) + ' M' + a.toFixed(1) + ',' + yb.toFixed(1) + ' H' + b.toFixed(1) + ' ';
+      }
+      hl.setAttribute('d', d);
+    }
+    rails(r0.right - lr.left);
+    list.appendChild(deck);
+    /* op elkaar op de plek van het eerste vlak; het laatste vlak bovenop */
+    var x0 = r0.left, offs = [], leadRight = items[items.length - 1].getBoundingClientRect().right - lr.left;
+    items.forEach(function (it, i) {
+      offs[i] = x0 - it.getBoundingClientRect().left;
+      it.style.zIndex = String(10 + i);
+      it.style.transform = 'translateX(' + offs[i] + 'px)';
+    });
+    var io = new IntersectionObserver(function (es) {
+      if (!es.some(function (e) { return e.isIntersecting; })) return;
+      io.disconnect();
+      var last = items.length - 1;
+      items.forEach(function (it) { it.style.willChange = 'transform'; });
+      /* schuiven per frame in het script (niet met een CSS-transition), zodat vlakken, titels en lijnen in hetzelfde
+         frame bewegen; easing gelijk aan cubic-bezier(.22,1,.36,1) */
+      var dealing = true, started = 0, t0 = performance.now();
+      (function trace(now) {
+        if (!dealing) return;
+        var t = (now || performance.now()) - t0, right = leadRight;
+        items.forEach(function (it, i) {
+          var rest = offs[i] * (1 - ease((t - (last - i) * DEAL_STAGGER) / DEAL)); // nog af te leggen (px, negatief)
+          it.style.transform = rest ? 'translateX(' + rest.toFixed(2) + 'px)' : '';
+          /* titel (met lijn) staat al op de eindplek van zijn vlak, ook als het vlak nog schuift */
+          if (it._title) it._title.style.transform = rest ? 'translateX(' + (-rest).toFixed(2) + 'px)' : '';
+          if (i === last) right = leadRight + rest;
+        });
+        /* rechterlijn van het voorste vlak: bij elke naad een kopie laten staan */
+        seams.forEach(function (s) { if (!s.on && right >= s.x - 1) { s.on = true; s.el.style.visibility = ''; } });
+        /* titel meteen zodra zijn vlak er is: het eerste vlak bij de start, de andere zodra hun linkerlijn (naad) staat */
+        items.forEach(function (it, i) { if (!it._shown && (!i || seams[i - 1].on) && (i < last || t >= LAST_TITLE_AT)) { it._shown = true; title(it); started = Math.max(t, 1); } });
+        rails(right);
+        requestAnimationFrame(trace);
+      })();
+      var settled = DEAL + last * DEAL_STAGGER + 60, titlesLen = TITLE_DUR;
+      setTimeout(function () {
+        dealing = false;
+        items.forEach(function (it) { it.style.transform = ''; it.style.zIndex = ''; it.style.willChange = ''; if (it._title) it._title.style.transform = ''; });
+        list.classList.remove('is-dealing');
+        window.dispatchEvent(new Event('kerja-services-dealt')); // elastische lijnen: gedeelde randen weer één keer
+        /* de vlakken tekenen hun eigen lijnen weer (CSS meteen, elastisch in het volgende frame) */
+        requestAnimationFrame(function () { requestAnimationFrame(function () { deck.remove(); }); });
+      }, settled);
+      setTimeout(function () {
+        items.forEach(function (it) { if (!it._shown) { it._shown = true; title(it); started = settled; } }); // vangnet
+        setTimeout(function () {
+          ready = true;
+          /* staat de muis al op een vlak, dan dat vlak meteen openen */
+          if (MQ.matches) { var on = items.filter(function (it) { return it.matches(':hover'); })[0]; if (on) activate(on); }
+        }, Math.max(0, started + titlesLen - settled) + 100);
+      }, settled);
+    }, { threshold: DEAL_AT });
+    io.observe(list);
+  }
+  /* cubic-bezier(.22,1,.36,1) voor p van 0 tot 1 */
+  function ease(p) {
+    if (p <= 0) return 0; if (p >= 1) return 1;
+    var x1 = 0.22, y1 = 1, x2 = 0.36, y2 = 1, s = p;
+    function bz(a, b, u) { return 3 * a * u * (1 - u) * (1 - u) + 3 * b * u * u * (1 - u) + u * u * u; }
+    for (var k = 0; k < 8; k++) { // Newton: zoek u met x(u) = p
+      var d = 3 * x1 * (1 - s) * (1 - s) + 6 * (x2 - x1) * s * (1 - s) + 3 * (1 - x2) * s * s;
+      if (Math.abs(d) < 1e-6) break;
+      s -= (bz(x1, x2, s) - p) / d; s = Math.min(1, Math.max(0, s));
+    }
+    return bz(y1, y2, s);
+  }
+  /* titel en lijn van één vlak: de lijn groeit, de titel verschijnt per lettergroep, samen TITLE_DUR ms */
+  function title(it) {
+    var step = TITLE_DUR / Math.max(1, it._chunks.length);
+    it.classList.remove('svc-empty');
+    /* lijn opnieuw laten groeien vanaf nul (dots-lines, html.dl-anim) */
+    var dl = it.querySelector('.services_title .dots-line_component');
+    if (dl) {
+      /* zonder transition terug naar nul (anders loopt hij terug en meteen weer heen), dan groeien */
+      var ln = dl.querySelector('.dots-line_line');
+      if (ln) { ln.style.transition = 'none'; ln.style.transitionDelay = '0s'; }
+      dl.classList.remove('is-in');
+      void dl.offsetWidth;
+      if (ln) { ln.style.transition = ''; void dl.offsetWidth; }
+      dl.classList.add('is-in');
+    }
+    it._chunks.forEach(function (c, j) { setTimeout(function () { c.classList.remove('svc-hide'); }, j * step); });
+  }
+
+
   items.forEach(function (it) {
     it.addEventListener('pointerenter', function (e) {
-      if (e.pointerType === 'mouse' && MQ.matches) activate(it);
+      if (ready && e.pointerType === 'mouse' && MQ.matches) activate(it);
     });
   });
   list.addEventListener('pointerleave', function (e) {
-    if (e.pointerType === 'mouse' && MQ.matches) activate(null);
+    if (ready && e.pointerType === 'mouse' && MQ.matches) activate(null);
   });
 })();
 
@@ -3998,7 +4155,9 @@
    de kaders van de Work-cases: beweegt de cursor over een lijn, dan neemt die hem een klein stukje mee (PLUCK x de
    snelheid, hooguit PLUCK_MAX rem of PLUCK_PART van de lengte) en zwaait hij uit (PLUCK_HZ per seconde, demping
    PLUCK_DAMP). Elk vlak tekent boven en links; rechts en onder alleen waar geen ander vlak tegenaan ligt (dus
-   naast elkaar en onder elkaar elke lijn één keer). De rechter- en onderlijn liggen net binnen het vlak; erbuiten vielen ze op Home
+   naast elkaar en onder elkaar elke lijn één keer). Tijdens de binnenkomst als kaartendek (services) geen verticale
+   lijnen tussen de vlakken: links bij het eerste vlak, rechts bij het laatste, en geen boven- en onderlijnen. Die en
+   de lijnen die de rechterlijn onderweg achterlaat, tekent het script services (.services_deck, stilstaand op de lijst). De rechter- en onderlijn liggen net binnen het vlak; erbuiten vielen ze op Home
    (deels) weg, afgesneden langs de rand. Lijnen beginnen GAP0 rem + 1px na een hoek en stoppen GAP1 rem + 1px ervoor (straal van het bolletje plus 1px), zoals in kerja.css. Zonder muis of bij 'reduced motion' blijven de CSS-lijnen staan. */
 (function () {
   var items = Array.prototype.slice.call(document.querySelectorAll('.services_item'));
@@ -4017,8 +4176,12 @@
       P[side] = { el: p, x: 0, v: 0, t: 0.5 };
     });
     it.appendChild(svg); it.classList.add('is-elastic');
-    return { it: it, P: P };
+    var sib = Array.prototype.filter.call(it.parentNode.children, function (c) { return c.classList.contains('services_item'); });
+    return { it: it, P: P, first: sib[0] === it, last: sib[sib.length - 1] === it,
+      deck: it.parentNode.classList.contains('is-dealing') };
   });
+  /* kaartendek: na afloop weer gewone lijnen (tijdens het schuiven bewegen de lijnen mee met het vlak) */
+  window.addEventListener('kerja-services-dealt', function () { frames.forEach(function (f) { f.deck = false; }); kick(); });
   var mx = null, my = null, M0 = null, M1 = null, lastT = 0, raf = 0;
   function kick() { if (!raf) raf = requestAnimationFrame(frame); }
   document.addEventListener('mousemove', function (e) { mx = e.clientX; my = e.clientY; kick(); }, { passive: true });
@@ -4042,7 +4205,10 @@
         if (Math.abs(o.left - r.right) < 2 && o.top < r.bottom - 2 && o.bottom > r.top + 2) right = false;
         if (Math.abs(o.top - r.bottom) < 2 && o.left < r.right - 2 && o.right > r.left + 2) bottom = false;
       });
-      var E = { top: [0, 0.5, w, 0.5], left: [0.5, 0, 0.5, h], right: right && [w - 0.5, 0, w - 0.5, h], bottom: bottom && [0, h - 0.5, w, h - 0.5] };
+      var left = true;
+      var top = true;
+      if (f.deck) { left = f.first; if (!f.last) right = false; top = bottom = false; } // kaartendek: zie boven
+      var E = { top: top && [0, 0.5, w, 0.5], left: left && [0.5, 0, 0.5, h], right: right && [w - 0.5, 0, w - 0.5, h], bottom: bottom && [0, h - 0.5, w, h - 0.5] };
       Object.keys(f.P).forEach(function (side) {
         var k = f.P[side], e = E[side];
         if (!e) { k.el.setAttribute('d', ''); k.x = k.v = 0; return; }

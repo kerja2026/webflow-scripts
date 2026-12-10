@@ -258,6 +258,17 @@ html .menu_component :is(.menu_cell-frame, .volume_frame) { --menu-glass: var(--
 .services_item::before { left: 100%; width: 1px; top: var(--g); bottom: var(--g); }
 .services_item::after { top: 100%; height: 1px; left: var(--g); right: var(--g); }
 .services_dot { background-color: transparent; outline: 0; z-index: 2; }
+/* Binnenkomst als kaartendek (script services zet is-dealing): geen verticale lijnen tussen de vlakken, alleen links
+   van het eerste en rechts van het laatste vlak. Zonder muis verschijnen ze aan het eind; met een muis tekent het
+   script services laat ze onderweg als stilstaande kopie achter (lijn en bolletjes, .services_deck). Ook de
+   horizontale lijnen tekent dat script dan, als één lijn met overal dezelfde ruimte rond de bolletjes. */
+.services_list.is-dealing .services_item { background-size: 0 0, 1px calc(100% - 2 * var(--g)); }
+.services_list.is-dealing .services_item:not(:first-of-type) { background-size: 0 0, 0 0; }
+.services_list.is-dealing .services_item:not(:last-of-type)::before,
+.services_list.is-dealing .services_item::after { display: none; }
+/* ook de bolletjes op die naden: het script laat ze als kopie achter, samen met de lijn */
+.services_list.is-dealing .services_item:not(:first-of-type) > .services_dot:is(.is-tl, .is-bl),
+.services_list.is-dealing .services_item:not(:last-of-type) > .services_dot:is(.is-tr, .is-br) { visibility: hidden; }
 /* Elastisch (script: dienstenraster elastisch): met een muis tekent het script de lijnen als SVG (.services_frame);
    de CSS-lijnen vallen dan weg. De bolletjes blijven. */
 .services_item.is-elastic { background-image: none; }
