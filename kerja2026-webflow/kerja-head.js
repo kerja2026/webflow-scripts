@@ -32,14 +32,10 @@ if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
   window.addEventListener('load', function () { setTimeout(kerjaPtFallback, 2000); });
   setTimeout(kerjaPtFallback, kerjaSeen ? 12000 : 15000);
 }
-/* Thema: light is standaard, ook als de computer op donker staat. Alleen een eigen keuze voor dark (via de switch,
-   [data-theme-toggle]) wordt onthouden, onder kerja-theme-v2; oude keuzes (kerja-theme, uit de tijd dat dark standaard
-   was) tellen niet meer. Zonder switch op de pagina zet kerja.js altijd light. */
-(function () {
-  var dark = false;
-  try { dark = localStorage.getItem('kerja-theme-v2') === 'dark'; } catch (e) {}
-  if (!dark) document.documentElement.classList.add('theme-light');
-})();
+/* Thema: blauw (dark) is standaard, ook als de computer op licht staat. Alleen een eigen keuze voor light (via de
+   switch, [data-theme-toggle]) wordt onthouden, onder kerja-theme-v2. Zonder switch op de pagina zet kerja.js altijd
+   blauw. */
+try { if (localStorage.getItem('kerja-theme-v2') === 'light') document.documentElement.classList.add('theme-light'); } catch (e) {}
 /* Mobiel: meten hoeveel het vaste beeld verder loopt dan het zichtbare scherm (zie de CSS bij --kerja-bottom-offset).
    Twee onzichtbare meetpunten: de onderkant van het vaste beeld en 100svh. Het verschil is de offset.
    Alleen bij laden en bij draaien van het scherm, niet tijdens scrollen, zodat het menu niet verspringt.

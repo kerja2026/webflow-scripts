@@ -736,8 +736,8 @@
    Een woordgroep is 3 of 4 willekeurige woorden uit dezelfde kop (niet per se naast elkaar);
    elke groep verdwijnt en verschijnt op een eigen willekeurig moment.
    Light/dark mode ([data-theme-toggle], rechtsboven):
-   - light is standaard; een keuze voor dark (via de switch) wordt onthouden (localStorage kerja-theme-v2). Staat er
-     geen switch op de pagina, dan altijd light.
+   - blauw (dark) is standaard; een keuze voor light (via de switch) wordt onthouden (localStorage kerja-theme-v2).
+     Staat er geen switch op de pagina, dan altijd blauw.
    - het rechter bolletje toont de modus: blauw rechts = dark, licht rechts = light
    - mouse-over: de switch draait 180 graden met de klok mee en laat zo de andere modus zien;
      mouse-out: 180 graden terug
@@ -766,7 +766,7 @@
 (function () {
   var root = document.documentElement;
   var KEY = 'kerja-pt';
-  var THEME_KEY = 'kerja-theme-v2'; // light standaard; zie kerja-head.js
+  var THEME_KEY = 'kerja-theme-v2'; // blauw standaard; zie kerja-head.js
   /* .work-cases_visual: de case als geheel (foto, halftone-canvas en kader), anders blijft de halftone staan */
   var SEL = 'h1,h2,h3,h4,h5,h6,p,img,svg,a,.dots-line_component,.menu_component,.text-size-tiny,[data-greeting],.hero_payoff,.theme-switch_component,.work-cases_visual';
   var STATEMENT = '[data-word-hover], .statement_heading, .footer_heading, .about_heading';
@@ -958,8 +958,8 @@
 
   /* light/dark mode */
   var sw = document.querySelector('[data-theme-toggle]');
-  /* geen switch op de pagina (verwijderd in Webflow): altijd light, ook als er eerder dark is gekozen */
-  if (!sw) { root.classList.add('theme-light'); try { localStorage.removeItem(THEME_KEY); } catch (err) {} }
+  /* geen switch op de pagina (verborgen in Webflow): altijd blauw, ook als er eerder light is gekozen */
+  if (!sw) { root.classList.remove('theme-light'); try { localStorage.removeItem(THEME_KEY); } catch (err) {} }
   var base = 0;      // draaiing die bij de huidige modus hoort (0 = dark, 180 = light, en zo verder)
   var hover = false; // muis op de switch: 180 graden extra
   function isLight() { return root.classList.contains('theme-light'); }
@@ -1038,7 +1038,7 @@
     if (window.kerjaHaze && window.kerjaHaze.show) window.kerjaHaze.show();
     var saved = null;
     try { saved = localStorage.getItem(THEME_KEY); } catch (err) {}
-    root.classList.toggle('theme-light', !sw || saved !== 'dark');
+    root.classList.toggle('theme-light', !!sw && saved === 'light');
     if (sw) {
       base = isLight() ? 180 : 0;
       hover = false;
@@ -3775,6 +3775,7 @@
      mee tot de breedte van het woord (--prc-w); de tekst ([data-process-text]) verschijnt in willekeurige groepjes van
      3 of 4 woorden, abrupt, binnen DUR ms; in het vorige vlak verdwijnt hij zo
    - alles in DUR ms (ease-out). Alleen op desktop met een muis (MQ); tablet en mobiel: vlakken onder elkaar, tekst zichtbaar.
+   - lijnen elastisch zoals het Dienstenraster op Home (zie de PLUCK-waarden hieronder)
    - lijnen en bolletjes zoals op de rest van de site: een SVG (.process_frame) over het geheel tekent op elke hoek en
      elk T-punt een open bolletje en de lijnen ertussen met GAP rem (+1px) ruimte rond elk bolletje. Tijdens het
      verschuiven tekent hij elke frame mee. De CSS-randen van de vlakken vallen dan weg (is-drawn).
@@ -3878,30 +3879,81 @@
   var svg = document.createElementNS(NS, 'svg'); svg.setAttribute('class', 'process_frame'); svg.setAttribute('aria-hidden', 'true');
   var lines = document.createElementNS(NS, 'path'), rings = document.createElementNS(NS, 'path');
   svg.appendChild(lines); svg.appendChild(rings); box.appendChild(svg); box.classList.add('is-drawn');
-  function draw() {
-    var b = box.getBoundingClientRect(), g = GAP * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) + 1, r = g - 1.5;
+  /* elastisch, zoals het Dienstenraster op Home: beweegt de cursor over een lijnstuk, dan neemt die het een klein
+     stukje mee (PLUCK x de snelheid, hooguit PLUCK_MAX rem of PLUCK_PART van de lengte) en zwaait het uit (PLUCK_HZ per
+     seconde, demping PLUCK_DAMP). Alleen met een muis en zonder 'reduced motion'. Elk vlak tekent boven en links, en
+     rechts/onder alleen langs de buitenrand, zodat elke lijn één keer bestaat; een lijn wordt opgeknipt bij elk
+     bolletje erop, elk stuk zwaait los. */
+  var PLUCK = 0.18, PLUCK_MAX = 0.625, PLUCK_PART = 0.06, PLUCK_HZ = 3.5, PLUCK_DAMP = 0.18;
+  var elastic = window.matchMedia('(hover: hover) and (pointer: fine)').matches && !reduce;
+  var K = {}, mx = null, my = null, M0 = null, M1 = null, lastT = 0, busy = false;
+  function draw(now) {
+    var b = box.getBoundingClientRect(), u = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16, g = GAP * u + 1, r = g - 1.5;
+    var dt = lastT && now ? Math.min((now - lastT) / 1000, 1 / 30) : 1 / 60; lastT = now || 0;
+    M0 = M1; M1 = mx === null ? null : [mx - b.left, my - b.top];
     var R = items.map(function (it) { var q = it.getBoundingClientRect(); return { l: q.left - b.left, t: q.top - b.top, r: q.right - b.left, b: q.bottom - b.top }; });
-    var V = [];
+    var V = [], W = b.width, H = b.height;
     function vert(x, y) { for (var i = 0; i < V.length; i++) if (Math.abs(V[i][0] - x) < 1 && Math.abs(V[i][1] - y) < 1) return; V.push([x, y]); }
     R.forEach(function (q) { vert(q.l, q.t); vert(q.r, q.t); vert(q.l, q.b); vert(q.r, q.b); });
-    var d = '';
-    function edge(x1, y1, x2, y2) { // horizontaal of verticaal, opgeknipt bij elk punt erop
+    var d = '', seen = {};
+    busy = false;
+    function edge(key, x1, y1, x2, y2) { // horizontaal of verticaal, opgeknipt bij elk bolletje erop
       var h = Math.abs(y1 - y2) < 0.5, a = h ? x1 : y1, z = h ? x2 : y2, k = h ? y1 : x1, stops = [a, z];
-      V.forEach(function (v) { var on = h ? Math.abs(v[1] - k) < 1 : Math.abs(v[0] - k) < 1, u = h ? v[0] : v[1]; if (on && u > a + 1 && u < z - 1) stops.push(u); });
+      V.forEach(function (v) { var on = h ? Math.abs(v[1] - k) < 1 : Math.abs(v[0] - k) < 1, w = h ? v[0] : v[1]; if (on && w > a + 1 && w < z - 1) stops.push(w); });
       stops.sort(function (m, n) { return m - n; });
-      var o = h ? Math.round(k) + 0.5 : Math.round(k) + 0.5;
+      var o = Math.round(k) + 0.5;
       for (var i = 0; i < stops.length - 1; i++) {
-        var s0 = stops[i] + g, s1 = stops[i + 1] - g; if (s1 <= s0) continue;
-        d += h ? 'M' + s0.toFixed(1) + ',' + o + 'H' + s1.toFixed(1) : 'M' + o + ',' + s0.toFixed(1) + 'V' + s1.toFixed(1);
+        var id = key + i; seen[id] = 1;
+        var st = K[id] || (K[id] = { x: 0, v: 0, t: 0.5 });
+        var sx = h ? stops[i] : o, sy = h ? o : stops[i], ex = h ? stops[i + 1] : o, ey = h ? o : stops[i + 1];
+        var dx = ex - sx, dy = ey - sy, len = Math.sqrt(dx * dx + dy * dy) || 1, nx = -dy / len, ny = dx / len;
+        if (len <= 2 * g) continue;
+        if (elastic && M0 && M1) { // kruist de cursor dit stuk?
+          var rx = M1[0] - M0[0], ry = M1[1] - M0[1], qx = sx - M0[0], qy = sy - M0[1], den = rx * dy - ry * dx;
+          if (den) {
+            var tm = (qx * dy - qy * dx) / den, tl = (qx * ry - qy * rx) / den;
+            if (tm >= 0 && tm <= 1 && tl > 0.04 && tl < 0.96) { st.t = tl; st.v += (rx * nx + ry * ny) / dt * PLUCK; }
+          }
+        }
+        if (st.x || st.v) {
+          var wv = 2 * Math.PI * PLUCK_HZ;
+          st.v += (-wv * wv * st.x - 2 * PLUCK_DAMP * wv * st.v) * dt; st.x += st.v * dt;
+          var cap = Math.min(PLUCK_MAX * u, PLUCK_PART * len);
+          if (Math.abs(st.x) > cap) { st.x = cap * (st.x > 0 ? 1 : -1); st.v *= 0.5; }
+          if (Math.abs(st.x) < 0.05 && Math.abs(st.v) < 2) { st.x = 0; st.v = 0; } else busy = true;
+        }
+        if (!st.x) { // recht
+          d += h ? 'M' + (sx + g).toFixed(1) + ',' + o + 'H' + (ex - g).toFixed(1) : 'M' + o + ',' + (sy + g).toFixed(1) + 'V' + (ey - g).toFixed(1);
+          continue;
+        }
+        var tt = Math.min(0.75, Math.max(0.25, st.t)), ff = st.x / (2 * tt * (1 - tt));
+        var cx = sx + dx * tt + nx * ff, cy = sy + dy * tt + ny * ff;
+        var cut = function (x, y) { var vx = cx - x, vy = cy - y, dd = Math.sqrt(vx * vx + vy * vy) || 1; return [x + vx / dd * g, y + vy / dd * g]; };
+        var p0 = cut(sx, sy), p1 = cut(ex, ey);
+        d += 'M' + p0[0].toFixed(1) + ',' + p0[1].toFixed(1) + 'Q' + cx.toFixed(1) + ',' + cy.toFixed(1) + ' ' + p1[0].toFixed(1) + ',' + p1[1].toFixed(1);
       }
     }
-    R.forEach(function (q) { edge(q.l, q.t, q.r, q.t); edge(q.l, q.b, q.r, q.b); edge(q.l, q.t, q.l, q.b); edge(q.r, q.t, q.r, q.b); });
+    R.forEach(function (q, i) {
+      edge(i + 't', q.l, q.t, q.r, q.t);
+      edge(i + 'l', q.l, q.t, q.l, q.b);
+      if (Math.abs(q.r - W) < 2) edge(i + 'r', q.r, q.t, q.r, q.b);
+      if (Math.abs(q.b - H) < 2) edge(i + 'b', q.l, q.b, q.r, q.b);
+    });
+    Object.keys(K).forEach(function (id) { if (!seen[id]) delete K[id]; });
     lines.setAttribute('d', d);
     rings.setAttribute('d', V.map(function (v) { var x = Math.round(v[0]) + 0.5, y = Math.round(v[1]) + 0.5; return 'M' + (x - r).toFixed(2) + ',' + y + 'a' + r.toFixed(2) + ',' + r.toFixed(2) + ' 0 1,0 ' + (2 * r).toFixed(2) + ',0a' + r.toFixed(2) + ',' + r.toFixed(2) + ' 0 1,0 ' + (-2 * r).toFixed(2) + ',0'; }).join(''));
   }
   var until = 0, raf = 0;
-  function loop() { raf = 0; draw(); if (performance.now() < until) raf = requestAnimationFrame(loop); }
+  function loop(now) { raf = 0; draw(now); if (busy || performance.now() < until) raf = requestAnimationFrame(loop); else lastT = 0; }
   function redraw(ms) { until = Math.max(until, performance.now() + (ms || 0)); if (!raf) raf = requestAnimationFrame(loop); }
+  if (elastic) {
+    document.addEventListener('mousemove', function (e) {
+      mx = e.clientX; my = e.clientY;
+      var q = box.getBoundingClientRect();
+      if (mx > q.left - 20 && mx < q.right + 20 && my > q.top - 20 && my < q.bottom + 20) redraw(0); else M1 = null;
+    }, { passive: true });
+  }
+  window.addEventListener('scroll', function () { M1 = null; }, { passive: true });
   window.addEventListener('resize', function () { redraw(0); });
   if (window.ResizeObserver) new ResizeObserver(function () { redraw(0); }).observe(box);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { redraw(0); });
