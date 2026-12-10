@@ -2852,6 +2852,7 @@
   var WORK_EDGE = 0.06;   // deel van het vlak (per kant) waarover de ringen naar de rand uitlopen
   var WORK_RATIO = 463 / 470;   // breedte/hoogte van een case in rust (gelijk aan aspect-ratio in Webflow)
   var WORK_SEEDS = [3.1, 7.7, 12.4];   // eigen korrel van de rand per case (op volgorde)
+  var BUILD_END = 1.2;   // opbouw (bld) vanaf hier klaar; zie Recent work als kaartendek
   /* Uitwijken rond de cursor (maten in rem, zodat ze meeschalen): */
   var PUSH_CLEAR = 0.75;    // straal van de lege cirkel rond de cursor (12px op 1512)
   var PUSH_RADIUS = 7;      // tot hoe ver rond de cursor de bolletjes uitwijken (minstens 1,5 x PUSH_CLEAR)
@@ -2867,6 +2868,9 @@
     /* cursor: xy = plek (px, vanuit het midden van het vlak, y omhoog), z = bereik (px), w = lege cirkel
        (px, al maal de sterkte) */
     'uniform vec4 cur;varying vec2 v;',
+    /* opbouw (Recent work als kaartendek): bld van 0 tot BUILD_END; elk bolletje groeit vanuit het midden van het
+       vlak naar buiten op, met wat korrel in de volgorde. Daarbuiten (bld >= BUILD_END) staat alles er gewoon. */
+    'uniform float bld;',
     'float h(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}',
     'float n(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}',
     'float fbm(vec2 q){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*n(q);q=q*2.03+17.;a*=.5;}return s;}',
@@ -2896,10 +2900,11 @@
     '    vec2 cq=vec2(cc.x*res.x/res.y,cc.y);',
     '    float ed=min(min(cc.x,1.-cc.x),min(cc.y,1.-cc.y));float en=ed+(fbm(cq*5.+seed*3.1)-.5)*.1;',
     '    float fall=smoothstep(0.,' + WORK_EDGE.toFixed(3) + ',en);dk*=mix(.3,1.,fall);float keep=step(h(ci+seed*1.3),fall*1.25);',
-    '    float rad=.14+.34*dk;float wid=.06+.14*dk;float dd=length(f);',
+    '    float bs=1.;if(bld<' + BUILD_END.toFixed(2) + '){float bd=length((cc-.5)*vec2(res.x/res.y,1.))*1.35;bs=clamp((bld-bd*.8-h(ci+seed*7.1)*.2)/.18,0.,1.);}',
+    '    float rad=(.14+.34*dk)*bs;float wid=(.06+.14*dk)*bs;float dd=length(f);',
     '    float ring=smoothstep(rad-wid*.5-aa,rad-wid*.5,dd)*(1.-smoothstep(rad+wid*.5,rad+wid*.5+aa,dd));',
     '    float fill=(1.-smoothstep(rad-aa,rad,dd))*smoothstep(.82,1.,dk);',
-    '    cov=max(cov,max(ring,fill)*step(.03,dk)*keep);',
+    '    cov=max(cov,max(ring,fill)*step(.03,dk)*keep*step(.001,bs));',
     '  }}',
     /* alles tussen de ringen is doorzichtig: daar is de achtergrond van de pagina te zien.
        Premultiplied (kleur maal dekking): Safari op iPhone gaat niet goed om met premultipliedAlpha:false */
@@ -3124,9 +3129,12 @@
     gl.enableVertexAttribArray(al);
     gl.vertexAttribPointer(al, 2, gl.FLOAT, false, 0, 0);
     var U = {};
-    ['tc', 'paper', 'res', 'sc', 'off', 'cellpx', 'seed', 'cur'].forEach(function (k) { U[k] = gl.getUniformLocation(pr, k); });
+    ['tc', 'paper', 'res', 'sc', 'off', 'cellpx', 'seed', 'cur', 'bld'].forEach(function (k) { U[k] = gl.getUniformLocation(pr, k); });
     gl.uniform1i(U.tc, 0);
     gl.uniform1f(U.seed, seed);
+    gl.uniform1f(U.bld, 9);
+    /* opbouw van buitenaf aan te sturen (Recent work als kaartendek): p van 0 (leeg) tot 1 (alles staat) */
+    box.kerjaBuild = function (p) { gl.uniform1f(U.bld, p >= 1 ? 9 : p * BUILD_END); draw(); };
 
     var iw = 1, ih = 1, ready = false, raf = 0;
     var tx = 0, ty = 0, cx = 0, cy = 0, str = 0, goal = 0, last = 0;   // cursor (CSS-px in het vlak), sterkte
@@ -3209,9 +3217,13 @@
     if (hover) {
       var labels = makeLabels(item, box);
       var push = !reduce;
-      item.addEventListener('mouseenter', function (e) { item.classList.add('is-active'); row(item, true); labels.show(e); if (push && ready) { aim(e, true); goal = 1; kick(); } });
-      item.addEventListener('mousemove', function (e) { labels.move(e); if (push && ready) { aim(e); kick(); } });
-      item.addEventListener('mouseleave', function (e) { item.classList.remove('is-active'); row(item, false); labels.hide(e); if (push && ready) { aim(e); goal = 0; kick(); } });
+      /* tijdens de binnenkomst als kaartendek (Recent work, is-dealing) nog geen mouse-over; staat de cursor er
+         daarna al op, dan begint hij bij de eerste beweging */
+      var dealing = function () { return !!item.closest('.is-dealing'); }, inside = false;
+      function enter(e) { inside = true; item.classList.add('is-active'); row(item, true); labels.show(e); if (push && ready) { aim(e, true); goal = 1; kick(); } }
+      item.addEventListener('mouseenter', function (e) { if (!dealing()) enter(e); });
+      item.addEventListener('mousemove', function (e) { if (dealing()) return; if (!inside) { enter(e); return; } labels.move(e); if (push && ready) { aim(e); kick(); } });
+      item.addEventListener('mouseleave', function (e) { if (!inside) return; inside = false; item.classList.remove('is-active'); row(item, false); labels.hide(e); if (push && ready) { aim(e); goal = 0; kick(); } });
     }
   });
   }
@@ -3750,6 +3762,137 @@
   }
 })();
 
+/* Recent work als kaartendek (Home, .section_work-cases.is-home): dezelfde binnenkomst als de Services.
+   Alleen met een muis vanaf 768px (rij van drie), niet bij 'reduced motion'; eenmalig per paginabezoek.
+   - de cases (.work-cases_item) liggen leeg (zonder halftone of foto) op elkaar op de plek van de eerste case,
+     de laatste bovenop. Zodra de lijst voor WD_AT (90%) in beeld is, schuiven ze naar rechts naar hun eindplek:
+     het voorste (rechtse) eerst, elk WD_DEAL ms, de volgende WD_STAGGER ms later (per frame in het script,
+     easing cubic-bezier(.22,1,.36,1)).
+   - tijdens het schuiven geen lijnen tussen de cases en geen bolletjes op de naden (kerja.css, is-dealing). De
+     rechterlijn van de voorste case laat op elke plek waar straks twee cases elkaar raken een stilstaande lijn met
+     twee bolletjes achter (SVG .work-cases_deck op de lijst). Boven- en onderlijn zijn één lijn van de eerste case
+     tot de rechterlijn, onderbroken rond elk zichtbaar bolletje met dezelfde ruimte als in rust.
+   - de halftone (of foto) verschijnt meteen zodra zijn case er is (de eerste bij de start, de andere zodra hun
+     linkerlijn als naad staat), opbouwend vanuit het midden van de eigen case: de bolletjes groeien in WD_REVEAL ms
+     van binnen naar buiten op, met wat korrel in de volgorde (shader van work-cases, box.kerjaBuild), al op de eindplek van de case (tegengesteld verschoven zolang de case schuift) en
+     afgesneden bij de rechterlijn van de voorste case zolang die zijn rechterrand nog niet heeft bereikt.
+   - mouse-over (groeien, labels, uitwijkende bolletjes) pas als alles stilstaat (script work-cases kijkt naar
+     is-dealing). Event kerja-work-dealt: de elastische kaders tekenen daarna weer gewoon. */
+(function () {
+  var list = document.querySelector('.section_work-cases.is-home .work-cases_list');
+  if (!list) return;
+  if (!window.matchMedia('(hover: hover) and (pointer: fine) and (min-width: 768px)').matches) return;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (!('IntersectionObserver' in window)) return;
+  var items = Array.prototype.filter.call(list.children, function (c) { return c.classList.contains('work-cases_item'); });
+  if (items.length < 2 || items.length > 3) return; // één rij
+  var WD_DEAL = 1800, WD_STAGGER = 180, WD_AT = 0.9, WD_REVEAL = 1000; // ms: schuiven per case, na elkaar, halftone opbouwen
+  var NS = 'http://www.w3.org/2000/svg';
+  var vis = items.map(function (it) { return it.querySelector('.work-cases_visual'); });
+  if (vis.some(function (v) { return !v; })) return;
+  list.classList.add('is-dealing');
+  items.forEach(function (it) { it.classList.add('wc-empty'); });
+  if (getComputedStyle(list).position === 'static') list.style.position = 'relative';
+  var lr = list.getBoundingClientRect(), r0 = vis[0].getBoundingClientRect();
+  var gap = 0.21875 * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) + 1; // straal bolletje + 1px
+  var dot = (gap - 1) - 0.5;
+  var deck = document.createElementNS(NS, 'svg');
+  deck.setAttribute('class', 'work-cases_deck'); deck.setAttribute('aria-hidden', 'true');
+  var top = r0.top - lr.top, bot = r0.bottom - lr.top;
+  var seams = vis.slice(1).map(function (v) {
+    var x = v.getBoundingClientRect().left - lr.left;
+    var g = document.createElementNS(NS, 'g'), ln = document.createElementNS(NS, 'path');
+    ln.setAttribute('d', 'M' + (x + 0.5).toFixed(1) + ',' + (top + gap).toFixed(1) + ' V' + (bot - gap).toFixed(1));
+    g.appendChild(ln);
+    [top, bot].forEach(function (y) {
+      var c = document.createElementNS(NS, 'circle');
+      c.setAttribute('cx', x.toFixed(1)); c.setAttribute('cy', y.toFixed(1)); c.setAttribute('r', dot.toFixed(2));
+      g.appendChild(c);
+    });
+    g.style.visibility = 'hidden'; deck.appendChild(g);
+    return { x: x, el: g, on: false };
+  });
+  var xl = r0.left - lr.left, yt = top + 0.5, yb = bot - 0.5;
+  var hl = document.createElementNS(NS, 'path'); deck.appendChild(hl);
+  function rails(right) {
+    var stops = [xl], d = '';
+    seams.forEach(function (s) { if (s.on && s.x < right - 1) stops.push(s.x); });
+    stops.push(right);
+    for (var k = 0; k < stops.length - 1; k++) {
+      var a = stops[k] + gap, b = stops[k + 1] - gap;
+      if (b > a) d += 'M' + a.toFixed(1) + ',' + yt.toFixed(1) + ' H' + b.toFixed(1) + ' M' + a.toFixed(1) + ',' + yb.toFixed(1) + ' H' + b.toFixed(1) + ' ';
+    }
+    hl.setAttribute('d', d);
+  }
+  rails(r0.right - lr.left);
+  list.appendChild(deck);
+  /* op elkaar op de plek van de eerste case; de laatste bovenop */
+  var last = items.length - 1, offs = [], leadRight = vis[last].getBoundingClientRect().right - lr.left;
+  var cellRight = vis.map(function (v) { return v.getBoundingClientRect().right - lr.left; }); // eindplek, rechterrand
+  items.forEach(function (it, i) {
+    offs[i] = r0.left - vis[i].getBoundingClientRect().left;
+    it.style.position = it.style.position || 'relative';
+    it.style.zIndex = String(10 + i);
+    it.style.transform = 'translateX(' + offs[i] + 'px)';
+  });
+  function ease(p) { // cubic-bezier(.22,1,.36,1)
+    if (p <= 0) return 0; if (p >= 1) return 1;
+    var x1 = 0.22, x2 = 0.36, u = p;
+    function bz(a, b, t) { return 3 * a * t * (1 - t) * (1 - t) + 3 * b * t * t * (1 - t) + t * t * t; }
+    for (var k = 0; k < 8; k++) {
+      var d = 3 * x1 * (1 - u) * (1 - u) + 6 * (x2 - x1) * u * (1 - u) + 3 * (1 - x2) * u * u;
+      if (Math.abs(d) < 1e-6) break;
+      u -= (bz(x1, x2, u) - p) / d; u = Math.min(1, Math.max(0, u));
+    }
+    return bz(1, 1, u);
+  }
+  /* inhoud van een case (halftone-canvas of foto, ook als die pas later komt) */
+  function media(it) { return it.querySelectorAll('.work-cases_canvas, .work-cases_image'); }
+  var io = new IntersectionObserver(function (es) {
+    if (!es.some(function (e) { return e.isIntersecting; })) return;
+    io.disconnect();
+    items.forEach(function (it) { it.style.willChange = 'transform'; });
+    var dealing = true, t0 = performance.now();
+    (function trace(now) {
+      if (!dealing) return;
+      var t = (now || performance.now()) - t0, right = leadRight;
+      items.forEach(function (it, i) {
+        var rest = offs[i] * (1 - ease((t - (last - i) * WD_STAGGER) / WD_DEAL)); // nog af te leggen (px, negatief)
+        it.style.transform = rest ? 'translateX(' + rest.toFixed(2) + 'px)' : '';
+        if (i === last) right = leadRight + rest;
+      });
+      /* halftone al op de eindplek van de case, maar niet voorbij de rechterlijn die nog onderweg is */
+      items.forEach(function (it, i) {
+        var rest = parseFloat((it.style.transform.match(/-?[\d.]+/) || [0])[0]) || 0, cut = Math.max(0, cellRight[i] - right);
+        /* opbouwen vanuit het midden van de eigen case: de bolletjes groeien van binnen naar buiten op (shader) */
+        var k = it._r0 === undefined ? 0 : Math.min(1, (t - it._r0) / WD_REVEAL);
+        if (vis[i].kerjaBuild && it._k !== k) { it._k = k; vis[i].kerjaBuild(1 - Math.pow(1 - k, 2)); }
+        Array.prototype.forEach.call(media(it), function (m) {
+          m.style.transform = rest ? 'translateX(' + (-rest).toFixed(2) + 'px)' : '';
+          m.style.clipPath = cut > 0.5 ? 'inset(0 ' + cut.toFixed(1) + 'px 0 0)' : '';
+        });
+      });
+      seams.forEach(function (s) { if (!s.on && right >= s.x - 1) { s.on = true; s.el.style.visibility = ''; } });
+      items.forEach(function (it, i) { if (it.classList.contains('wc-empty') && (!i || seams[i - 1].on)) { it.classList.remove('wc-empty'); it._r0 = t; } });
+      rails(right);
+      requestAnimationFrame(trace);
+    })();
+    setTimeout(function () {
+      dealing = false;
+      items.forEach(function (it, i) {
+        if (vis[i].kerjaBuild) vis[i].kerjaBuild(1);
+        it.classList.remove('wc-empty');
+        it.style.transform = ''; it.style.zIndex = ''; it.style.willChange = '';
+        Array.prototype.forEach.call(media(it), function (m) { m.style.transform = ''; m.style.clipPath = ''; });
+      });
+      list.classList.remove('is-dealing');
+      window.dispatchEvent(new Event('kerja-work-dealt')); // elastische kaders: weer gewone lijnen
+      requestAnimationFrame(function () { requestAnimationFrame(function () { deck.remove(); }); });
+    }, WD_DEAL + last * WD_STAGGER + 60); // de laatste halftone is dan al open (start uiterlijk na ~0,5 s, WD_REVEAL)
+  }, { threshold: WD_AT });
+  io.observe(list);
+})();
+
 /* Kaders van de Work-cases (Home en Work) elastisch: de lijnen tussen de hoekbolletjes zijn met een muis geen
    CSS-achtergrond (.work-cases_visual::before) maar SVG-lijnen (.work-cases_frame), die net als de lijnen bij
    What we do reageren op de cursor, maar subtieler: beweegt de cursor over een lijn, dan neemt die hem een klein
@@ -3782,6 +3925,14 @@
     v.appendChild(svg); v.classList.add('is-elastic');
     return { v: v, item: item, list: list, P: P, clip: false };
   });
+  /* Recent work als kaartendek (Home): tijdens het schuiven alleen links van de eerste en rechts van de laatste case
+     een lijn; de rest tekent dat script (.work-cases_deck). Daarna weer gewoon. */
+  frames.forEach(function (f) {
+    if (!f.list.classList.contains('is-dealing')) return;
+    var its = Array.prototype.filter.call(f.list.children, function (c) { return c.classList.contains('work-cases_item'); });
+    f.deck = { first: its[0] === f.item, last: its[its.length - 1] === f.item };
+  });
+  window.addEventListener('kerja-work-dealt', function () { frames.forEach(function (f) { f.deck = null; }); kick(); });
   frames.forEach(function (f, i) { f.next = frames[i + 1] && frames[i + 1].list === f.list ? frames[i + 1] : null; });
   /* welke kanten: zoals de regels in kerja.css */
   function sides(f) {
@@ -3813,6 +3964,7 @@
     var u = rem(), g = GAP * u + 1, busy = false; // straal van het bolletje + 1px
     frames.forEach(function (f) {
       var r = f.v.getBoundingClientRect(), w = r.width, h = r.height, on = sides(f);
+      if (f.deck) on = { top: false, bottom: false, left: f.deck.first, right: f.deck.last };
       f.r = r; f.off = r.bottom < -50 || r.top > innerHeight + 50;
       if (f.off) return;
       var E = { top: [0, 0.5, w, 0.5], bottom: [0, h - 0.5, w, h - 0.5], left: [0.5, 0, 0.5, h], right: [w - 0.5, 0, w - 0.5, h] };

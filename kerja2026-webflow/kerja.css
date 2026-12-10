@@ -465,6 +465,20 @@ html.theme-light .section_footer, html.theme-light .menu_component.is-foot-dia {
 .work-cases_visual.is-elastic::before { display: none; }
 .work-cases_frame { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 2; }
 .work-cases_frame path { fill: none; stroke: var(--light); stroke-width: 1; }
+/* Recent work als kaartendek (Home, script: Recent work als kaartendek zet is-dealing en wc-empty): tijdens het
+   schuiven geen eigen lijnen tussen de cases en geen bolletjes op de naden; alleen links van de eerste en rechts van
+   de laatste case. Het script tekent de rest (.work-cases_deck). Een case is leeg tot hij er is (wc-empty). */
+.work-cases_list.is-dealing .work-cases_visual::before { display: none; }
+.work-cases_list.is-dealing > .work-cases_item:not(:first-of-type):not(:last-of-type) .work-cases_visual::after { visibility: hidden; }
+.work-cases_list.is-dealing > .work-cases_item:last-of-type:not(:first-of-type) .work-cases_visual::after { background:
+    var(--ring) right top / 0.6875rem 0.6875rem no-repeat, var(--ring) right bottom / 0.6875rem 0.6875rem no-repeat; }
+.work-cases_list.is-dealing > .work-cases_item:first-of-type .work-cases_visual::after { background:
+    var(--ring) left top / 0.6875rem 0.6875rem no-repeat, var(--ring) left bottom / 0.6875rem 0.6875rem no-repeat; }
+.work-cases_list.is-dealing .work-cases_visual { overflow: visible; }
+.work-cases_item.wc-empty :is(.work-cases_canvas, .work-cases_image) { visibility: hidden; }
+.work-cases_deck { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 20; }
+.work-cases_deck path { fill: none; stroke: var(--light); stroke-width: 1; }
+.work-cases_deck circle { fill: none; stroke: var(--light); stroke-width: 1; }
 /* Casepagina's: kader om de beelden (.case-media) met lijnen en holle hoekbolletjes, zoals bij Work (4 kanten).
    Video (.case-media_video, Bunny) ligt over het stilstaande beeld; bij 'reduced motion' alleen het beeld.
    Hero-onthulling (script: hero-onthulling, kader met data-case-reveal): tot .is-revealed zijn foto en video
