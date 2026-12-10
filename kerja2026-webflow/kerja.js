@@ -3765,6 +3765,170 @@
   }
 })();
 
+/* Proces (pagina Process, [data-process]): zes vlakken, 3 kolommen x 2 rijen ([data-process-item], op volgorde 01..06).
+   - mouse-out: zes gelijke vlakken (elk 1/3 breed, 1/2 hoog)
+   - hover over een vlak: dat vlak wordt GROW keer zo breed en hoog (Figma: 350 -> 525 op 1050 x 700). De ruimte komt
+     van de aangrenzende kolom(men): die krimpen; aangrenzende vlakken in dezelfde rij krijgen de hoogte van het actieve
+     vlak, het vlak eronder/erboven de breedte. Een kolom die niet grenst aan het actieve vlak blijft zoals hij is.
+     Hover op de middelste kolom: beide buitenkolommen krimpen evenveel en volgen de rijhoogte.
+   - de titel van het actieve vlak groeit naar TITLE rem (zelfde maat als de Services op Home), de lijn eronder groeit
+     mee tot de breedte van het woord (--prc-w); de tekst ([data-process-text]) verschijnt in willekeurige groepjes van
+     3 of 4 woorden, abrupt, binnen DUR ms; in het vorige vlak verdwijnt hij zo
+   - alles in DUR ms (ease-out). Alleen op desktop met een muis (MQ); tablet en mobiel: vlakken onder elkaar, tekst zichtbaar.
+   - lijnen en bolletjes zoals op de rest van de site: een SVG (.process_frame) over het geheel tekent op elke hoek en
+     elk T-punt een open bolletje en de lijnen ertussen met GAP rem (+1px) ruimte rond elk bolletje. Tijdens het
+     verschuiven tekent hij elke frame mee. De CSS-randen van de vlakken vallen dan weg (is-drawn).
+   De vlakken staan absoluut in [data-process] (left/top/width/height in %, door dit script gezet). */
+(function () {
+  var box = document.querySelector('[data-process]');
+  if (!box) return;
+  var items = Array.prototype.slice.call(box.querySelectorAll('[data-process-item]'));
+  if (items.length !== 6) return;
+  var DUR = 800, GROW = 1.5, TITLE = 5.625, TITLE_LH = 5.90625, GAP = 0.21875; // GAP: straal bolletje (rem)
+  var MQ = window.matchMedia('(min-width: 992px) and (hover: hover) and (pointer: fine)');
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var ease = 'cubic-bezier(.22,1,.36,1)', d = reduce ? 0 : DUR;
+  var css = document.createElement('style');
+  css.textContent = '@media (min-width: 992px) and (hover: hover) and (pointer: fine){' +
+    '[data-process].is-live{position:relative}' +
+    '[data-process].is-live [data-process-item]{position:absolute;transition:left ' + d + 'ms ' + ease + ',top ' + d + 'ms ' + ease + ',width ' + d + 'ms ' + ease + ',height ' + d + 'ms ' + ease + '}' +
+    '[data-process-item] .process_title{transition:max-width ' + d + 'ms ' + ease + '}' +
+    '[data-process-item] .process_title>.heading-style-h6{transition:font-size ' + d + 'ms ' + ease + ',line-height ' + d + 'ms ' + ease + '}' +
+    '[data-process-item].is-active .process_title{max-width:var(--prc-w,14rem)}' +
+    '[data-process-item].is-active .process_title>.heading-style-h6{font-size:var(--prc-fs,' + TITLE + 'rem);line-height:calc(var(--prc-fs,' + TITLE + 'rem) * ' + (TITLE_LH / TITLE) + ')}' +
+    '}.prc-hide{visibility:hidden}' +
+    '[data-process].is-drawn,[data-process].is-drawn [data-process-item]{border-color:transparent!important}' +
+    '.process_frame{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible!important;pointer-events:none;z-index:2}' +
+    '.process_frame path,.process_frame circle{fill:none;stroke:var(--light);stroke-width:1}';
+  document.head.appendChild(css);
+
+  /* indeling: kolombreedtes en per kolom de hoogte van de bovenste rij (fracties van het geheel) */
+  function layout(a) {
+    var w = [1 / 3, 1 / 3, 1 / 3], top = [0.5, 0.5, 0.5];
+    if (a >= 0) {
+      var c = a % 3, r = Math.floor(a / 3), big = GROW / 3, hBig = GROW / 2, extra = big - 1 / 3;
+      var nb = c === 1 ? [0, 2] : [1];          // aangrenzende kolom(men)
+      w[c] = big;
+      nb.forEach(function (k) { w[k] = 1 / 3 - extra / nb.length; });
+      [c].concat(nb).forEach(function (k) { top[k] = r === 0 ? hBig : 1 - hBig; });
+    }
+    var x = 0;
+    items.forEach(function (it, i) {
+      var c = i % 3, r = Math.floor(i / 3), left = 0;
+      for (var k = 0; k < c; k++) left += w[k];
+      it.style.left = (left * 100) + '%';
+      it.style.width = (w[c] * 100) + '%';
+      it.style.top = r === 0 ? '0%' : (top[c] * 100) + '%';
+      it.style.height = ((r === 0 ? top[c] : 1 - top[c]) * 100) + '%';
+    });
+  }
+  function clear() { items.forEach(function (it) { it.style.left = it.style.top = it.style.width = it.style.height = ''; }); }
+
+  /* tekst in losse woorden, getoond in gehusselde groepjes van 3 of 4 */
+  items.forEach(function (it) {
+    var p = it.querySelector('[data-process-text]');
+    it._words = []; it._timers = [];
+    if (!p) return;
+    var frag = document.createDocumentFragment();
+    p.textContent.split(/(\s+)/).forEach(function (part) {
+      if (!part) return;
+      if (/^\s+$/.test(part)) { frag.appendChild(document.createTextNode(part)); return; }
+      var s = document.createElement('span'); s.textContent = part; frag.appendChild(s); it._words.push(s);
+    });
+    p.textContent = ''; p.appendChild(frag);
+  });
+  function groups(ws) {
+    ws = ws.slice();
+    for (var i = ws.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = ws[i]; ws[i] = ws[j]; ws[j] = t; }
+    var out = [];
+    for (var k = 0; k < ws.length;) { var n = Math.random() < 0.5 ? 3 : 4; out.push(ws.slice(k, k + n)); k += n; }
+    return out;
+  }
+  function show(it, on, dur) {
+    it._timers.forEach(clearTimeout); it._timers = [];
+    if (reduce || !dur) { it._words.forEach(function (w) { w.classList.toggle('prc-hide', !on); }); return; }
+    groups(it._words).forEach(function (g) {
+      it._timers.push(setTimeout(function () { g.forEach(function (w) { w.classList.toggle('prc-hide', !on); }); }, Math.random() * dur));
+    });
+  }
+  /* breedte van elke titel op de grote maat: daar groeit de lijn naartoe. Past een titel op TITLE rem niet in het
+     vergrote vlak (breedte min padding), dan wordt hij voor dat vlak kleiner (--prc-fs), tot hij precies past. */
+  var ctx = document.createElement('canvas').getContext('2d');
+  function measure() {
+    var px = TITLE * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
+    items.forEach(function (it) {
+      var h = it.querySelector('.process_title > .heading-style-h6'); if (!h) return;
+      var cs = getComputedStyle(h), txt = h.textContent.trim(), ics = getComputedStyle(it);
+      ctx.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + px + 'px ' + cs.fontFamily;
+      var ls = parseFloat(cs.letterSpacing) || 0;
+      var w = ctx.measureText(txt).width + ls * px / parseFloat(cs.fontSize) * txt.length;
+      var avail = box.clientWidth * GROW / 3 - (parseFloat(ics.paddingLeft) || 0) - (parseFloat(ics.paddingRight) || 0) - 2;
+      var k = w > avail && avail > 0 ? avail / w : 1;
+      it.style.setProperty('--prc-fs', (px * k).toFixed(2) + 'px');
+      it.style.setProperty('--prc-w', Math.ceil(w * k) + 'px');
+    });
+  }
+  measure();
+  window.addEventListener('resize', measure);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(measure);
+
+  /* lijnen en bolletjes (zie boven) */
+  var NS = 'http://www.w3.org/2000/svg';
+  if (getComputedStyle(box).position === 'static') box.style.position = 'relative';
+  var svg = document.createElementNS(NS, 'svg'); svg.setAttribute('class', 'process_frame'); svg.setAttribute('aria-hidden', 'true');
+  var lines = document.createElementNS(NS, 'path'), rings = document.createElementNS(NS, 'path');
+  svg.appendChild(lines); svg.appendChild(rings); box.appendChild(svg); box.classList.add('is-drawn');
+  function draw() {
+    var b = box.getBoundingClientRect(), g = GAP * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) + 1, r = g - 1.5;
+    var R = items.map(function (it) { var q = it.getBoundingClientRect(); return { l: q.left - b.left, t: q.top - b.top, r: q.right - b.left, b: q.bottom - b.top }; });
+    var V = [];
+    function vert(x, y) { for (var i = 0; i < V.length; i++) if (Math.abs(V[i][0] - x) < 1 && Math.abs(V[i][1] - y) < 1) return; V.push([x, y]); }
+    R.forEach(function (q) { vert(q.l, q.t); vert(q.r, q.t); vert(q.l, q.b); vert(q.r, q.b); });
+    var d = '';
+    function edge(x1, y1, x2, y2) { // horizontaal of verticaal, opgeknipt bij elk punt erop
+      var h = Math.abs(y1 - y2) < 0.5, a = h ? x1 : y1, z = h ? x2 : y2, k = h ? y1 : x1, stops = [a, z];
+      V.forEach(function (v) { var on = h ? Math.abs(v[1] - k) < 1 : Math.abs(v[0] - k) < 1, u = h ? v[0] : v[1]; if (on && u > a + 1 && u < z - 1) stops.push(u); });
+      stops.sort(function (m, n) { return m - n; });
+      var o = h ? Math.round(k) + 0.5 : Math.round(k) + 0.5;
+      for (var i = 0; i < stops.length - 1; i++) {
+        var s0 = stops[i] + g, s1 = stops[i + 1] - g; if (s1 <= s0) continue;
+        d += h ? 'M' + s0.toFixed(1) + ',' + o + 'H' + s1.toFixed(1) : 'M' + o + ',' + s0.toFixed(1) + 'V' + s1.toFixed(1);
+      }
+    }
+    R.forEach(function (q) { edge(q.l, q.t, q.r, q.t); edge(q.l, q.b, q.r, q.b); edge(q.l, q.t, q.l, q.b); edge(q.r, q.t, q.r, q.b); });
+    lines.setAttribute('d', d);
+    rings.setAttribute('d', V.map(function (v) { var x = Math.round(v[0]) + 0.5, y = Math.round(v[1]) + 0.5; return 'M' + (x - r).toFixed(2) + ',' + y + 'a' + r.toFixed(2) + ',' + r.toFixed(2) + ' 0 1,0 ' + (2 * r).toFixed(2) + ',0a' + r.toFixed(2) + ',' + r.toFixed(2) + ' 0 1,0 ' + (-2 * r).toFixed(2) + ',0'; }).join(''));
+  }
+  var until = 0, raf = 0;
+  function loop() { raf = 0; draw(); if (performance.now() < until) raf = requestAnimationFrame(loop); }
+  function redraw(ms) { until = Math.max(until, performance.now() + (ms || 0)); if (!raf) raf = requestAnimationFrame(loop); }
+  window.addEventListener('resize', function () { redraw(0); });
+  if (window.ResizeObserver) new ResizeObserver(function () { redraw(0); }).observe(box);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { redraw(0); });
+
+  var active = null;
+  function activate(it) {
+    if (it === active) return;
+    if (active) { active.classList.remove('is-active'); show(active, false, DUR / 2); }
+    active = it;
+    if (it) { it.classList.add('is-active'); show(it, true, DUR); }
+    layout(it ? items.indexOf(it) : -1);
+    redraw(d + 60);
+  }
+  function setup() {
+    active = null;
+    items.forEach(function (it) { it.classList.remove('is-active'); show(it, !MQ.matches, 0); });
+    if (MQ.matches) { box.classList.add('is-live'); layout(-1); } else { box.classList.remove('is-live'); clear(); }
+    redraw(0);
+  }
+  setup();
+  if (MQ.addEventListener) MQ.addEventListener('change', setup); else if (MQ.addListener) MQ.addListener(setup);
+  items.forEach(function (it) {
+    it.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse' && MQ.matches) activate(it); });
+  });
+  box.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse' && MQ.matches) activate(null); });
+})();
+
 /* Recent work als kaartendek (Home, .section_work-cases.is-home): dezelfde binnenkomst als de Services.
    Alleen met een muis vanaf 768px (rij van drie), niet bij 'reduced motion'; eenmalig per paginabezoek.
    - de cases (.work-cases_item) liggen leeg (zonder halftone of foto) op elkaar op de plek van de eerste case,
