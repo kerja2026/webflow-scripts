@@ -237,6 +237,10 @@ html .menu_component :is(.menu_cell-frame, .volume_frame) { --menu-glass: var(--
 .menu_component { color: var(--light); }
 /* bolletjes: alleen de ring, boven het glas van een vakje ernaast (de muziekknop ligt deels over MENU) */
 .menu_cell-dot { background-color: transparent; outline: 0; z-index: 2; }
+/* menu over lijnen van de pagina (het menu staat vast): een lijn eronder mag niet door het bolletje heen te zien zijn.
+   Het bolletje krijgt daarom de kleur van het vakje (--menu-bg, anders --bright-blue) als vulling en als 1px rand
+   eromheen: het blijft een ring, met 1px ruimte tot een lijn eronder. */
+.menu_component .menu_cell-dot { background-color: var(--menu-bg, var(--bright-blue)); box-shadow: 0 0 0 1px var(--menu-bg, var(--bright-blue)); }
 
 /* Dienstenraster (.services_list, Home en Expertise): zelfde aanpak als het menu. Geen randen, maar
    lijnstukken die voor de bolletjes stoppen, en bolletjes als lege ring.
