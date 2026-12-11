@@ -1917,6 +1917,85 @@
   queue();
 })();
 
+/* Menu elastisch: met een muis zijn de lijnen van het hoofdmenu (.menu_cell-frame en de muziekknop .volume_frame)
+   geen achtergrondlagen meer maar SVG-lijnen (is-elastic, kerja.css) die reageren op de cursor, net als het
+   procesraster en het Dienstenraster: beweegt de cursor over een lijn, dan neemt die hem een klein stukje mee
+   (PLUCK x de snelheid, hooguit PLUCK_MAX rem of PLUCK_PART van de lengte) en zwaait hij uit (PLUCK_HZ per seconde,
+   demping PLUCK_DAMP). De lijnen stoppen zoals in kerja.css op --dot-gap (0.25rem + 1px) van de hoeken; de
+   muziekknop heeft geen linkerlijn en begint boven en onder op 0.1875rem + 1px. Werkt ook als het menu geschaald is
+   (--menu-fit). Zonder muis of bij 'reduced motion' blijven de CSS-lijnen staan. */
+(function () {
+  var menu = document.querySelector('.menu_component');
+  if (!menu) return;
+  if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var PLUCK = 0.18, PLUCK_MAX = 0.625, PLUCK_PART = 0.06, PLUCK_HZ = 3.5, PLUCK_DAMP = 0.18;
+  var NS = 'http://www.w3.org/2000/svg';
+  function rem() { return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; }
+  var frames = Array.prototype.map.call(menu.querySelectorAll('.menu_cell-frame, .volume_frame'), function (el) {
+    var svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'menu_lines'); svg.setAttribute('aria-hidden', 'true');
+    svg.style.overflow = 'visible'; // anders snijdt Webflow (svg:not(:root)) de uitzwaai af
+    var vol = el.classList.contains('volume_frame'), P = {};
+    (vol ? ['top', 'bottom', 'right'] : ['top', 'bottom', 'left', 'right']).forEach(function (side) {
+      var p = document.createElementNS(NS, 'path'); svg.appendChild(p); P[side] = { el: p, x: 0, v: 0, t: 0.5 };
+    });
+    el.appendChild(svg); el.classList.add('is-elastic');
+    return { el: el, vol: vol, P: P };
+  });
+  var mx = null, my = null, M0 = null, M1 = null, lastT = 0, raf = 0;
+  function kick() { if (!raf) raf = requestAnimationFrame(frame); }
+  document.addEventListener('mousemove', function (e) {
+    mx = e.clientX; my = e.clientY;
+    var b = menu.getBoundingClientRect();
+    /* het uitgeklapte menu steekt boven en rechts buiten de knop uit: ruime marge */
+    if (mx < b.right + 400 && my > b.top - 400 && my < b.bottom + 40 && mx > b.left - 40) kick();
+  }, { passive: true });
+  window.addEventListener('resize', kick);
+  new MutationObserver(function () { kick(); }).observe(menu, { attributes: true, attributeFilter: ['class', 'style'] });
+  function frame(now) {
+    raf = 0;
+    var dt = lastT ? Math.min((now - lastT) / 1000, 1 / 30) : 1 / 60; lastT = now;
+    M0 = M1; M1 = mx === null ? null : [mx, my];
+    var u = rem(), g = 0.25 * u + 1, gv = 0.1875 * u + 1, busy = false;
+    frames.forEach(function (f) {
+      var r = f.el.getBoundingClientRect(), w = f.el.offsetWidth, h = f.el.offsetHeight;
+      if (!w || !h || !r.width) return;
+      var kx = w / r.width, ky = h / r.height; // schaal (--menu-fit) terugrekenen naar het vakje
+      var E = {
+        top: [f.vol ? gv : g, 0.5, w - g, 0.5], bottom: [f.vol ? gv : g, h - 0.5, w - g, h - 0.5],
+        left: [0.5, g, 0.5, h - g], right: [w - 0.5, g, w - 0.5, h - g]
+      };
+      Object.keys(f.P).forEach(function (side) {
+        var k = f.P[side], e = E[side];
+        var sx = e[0], sy = e[1], ex = e[2], ey = e[3], dx = ex - sx, dy = ey - sy, len = Math.sqrt(dx * dx + dy * dy) || 1;
+        var nx = -dy / len, ny = dx / len;
+        if (M0 && M1) {
+          var ax = (M0[0] - r.left) * kx, ay = (M0[1] - r.top) * ky, rx = (M1[0] - M0[0]) * kx, ry = (M1[1] - M0[1]) * ky;
+          var qx = sx - ax, qy = sy - ay, den = rx * dy - ry * dx;
+          if (den) {
+            var tm = (qx * dy - qy * dx) / den, tl = (qx * ry - qy * rx) / den;
+            if (tm >= 0 && tm <= 1 && tl > 0.04 && tl < 0.96) { k.t = tl; k.v += (rx * nx + ry * ny) / dt * PLUCK; }
+          }
+        }
+        if (k.x || k.v) {
+          var wv = 2 * Math.PI * PLUCK_HZ;
+          k.v += (-wv * wv * k.x - 2 * PLUCK_DAMP * wv * k.v) * dt; k.x += k.v * dt;
+          var cap = Math.min(PLUCK_MAX * u, PLUCK_PART * len);
+          if (Math.abs(k.x) > cap) { k.x = cap * (k.x > 0 ? 1 : -1); k.v *= 0.5; }
+          if (Math.abs(k.x) < 0.05 && Math.abs(k.v) < 2) { k.x = 0; k.v = 0; } else busy = true;
+        }
+        var tt = Math.min(0.75, Math.max(0.25, k.t)), ff = k.x / (2 * tt * (1 - tt));
+        var cx = sx + dx * tt + nx * ff, cy = sy + dy * tt + ny * ff;
+        k.el.setAttribute('d', 'M' + sx.toFixed(1) + ',' + sy.toFixed(1) + ' Q' + cx.toFixed(1) + ',' + cy.toFixed(1) + ' ' + ex.toFixed(1) + ',' + ey.toFixed(1));
+      });
+    });
+    if (busy) kick(); else lastT = 0;
+  }
+  kick();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(kick);
+})();
+
 /* Muziek ([data-volume]): een eigen vakje rechts tegen de menuknop (Volume-component in de Menu-component),
    dus op elke pagina, en verdwijnt tijdens scrollen mee met het menu. Opent het menu, dan schuift het
    vakje een cel naar rechts en komt de FAQ-knop op zijn plek (CSS in de head).
