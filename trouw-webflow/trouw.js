@@ -340,7 +340,7 @@
   /* ---------- 4b. SPECIALISATIES-MENU ----------
      Een klik op "Specialisaties" (.navbar_link.is-mega) opent het paneel
      .mega-menu_component in de header. De opbouw gaat in vaste volgorde, met een
-     kleine overlap zodat het geheel rond de 2 seconden blijft:
+     kleine overlap zodat het geheel rond de 1,7 seconde blijft:
 
        1. Het paneel groeit uit vanuit de menupil. Het begint exact als de
           pil: zelfde verloop (115deg, #8da089 naar #415442), zelfde plek,
@@ -364,6 +364,8 @@
      Sluiten gaat precies omgekeerd: eerst weer dekkend, dan terug naar
      de pil. Sluiten kan door opnieuw te klikken, buiten het paneel of op
      de waas te klikken, met Escape, of door het venster te verkleinen.
+     Een klik op een behandeling sluit eerst het paneel op deze manier;
+     daarna gaat de bezoeker naar die pagina, met de paginatransitie.
 
      Zolang het paneel open is, staat de pagina op slot (.mega-open,
      alleen op html: op body zou de sticky header wegspringen) en ligt
@@ -382,9 +384,9 @@
      De afrondingen komen uit de styles zelf: de pil (.navbar_menu) en
      het open paneel (.mega-menu_component). */
   var MEGA = {
-    grow: 1.4, cardsAt: 0.85, cards: 0.6, each: 0.06, tilt: 20, perspective: 1000,
-    lightAt: 1.1,
-    glassAt: 1.2, glass: 0.8, alpha: 0.55, blur: 1.5,
+    grow: 1.15, cardsAt: 0.7, cards: 0.6, each: 0.06, tilt: 20, perspective: 1000,
+    lightAt: 0.9,
+    glassAt: 1.0, glass: 0.7, alpha: 0.55, blur: 1.5,
     easeOpen: 'power3.inOut', easeClose: 'power3.inOut'
   };
 
@@ -394,6 +396,8 @@
   var megaScrim = document.querySelector('.mega-menu_scrim');
   var megaOpen = false;
   var closeMega = function () {};
+  /* Naar een andere pagina, met de paginatransitie (5. zet deze goed). */
+  var goTo = function (url) { window.location.href = url; };
 
   if (mega && megaTrigger && navMenu && header) {
     var megaCards = gsap.utils.toArray(mega.querySelectorAll('.mega-menu_card'));
@@ -474,7 +478,8 @@
       megaTl.to(megaState, { glass: 1, duration: at(MEGA.glass), ease: 'power2.inOut', onUpdate: renderMega }, at(MEGA.glassAt));
     };
 
-    closeMega = function () {
+    /* done = optioneel, draait als het paneel helemaal dicht is */
+    closeMega = function (done) {
       if (!megaOpen) return;
       megaOpen = false;
       megaTrigger.setAttribute('aria-expanded', 'false');
@@ -489,6 +494,7 @@
           setClass('is-mega', false);
           html.classList.remove('mega-open');
           if (lenis) lenis.start();
+          if (typeof done === 'function') done();
         }
       });
       /* omgekeerd: 4. eerst weer dekkend, 3. logo, contactregel en knop terug */
@@ -509,6 +515,17 @@
         e.preventDefault();
         e.stopPropagation();
         if (megaOpen) closeMega(); else openMega();
+        return;
+      }
+      /* Klik op een behandeling: eerst het paneel dicht, dan naar de
+         pagina. Cmd-, Ctrl- of Shift-klik opent gewoon een nieuw tabblad. */
+      var card = megaOpen ? e.target.closest('.mega-menu_card[href]') : null;
+      if (card && !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0)) {
+        e.preventDefault();
+        e.stopPropagation();
+        var url = new URL(card.href, location.href);
+        var same = url.pathname === location.pathname && url.search === location.search;
+        closeMega(same ? null : function () { goTo(url.href); });
         return;
       }
       if (megaOpen && !e.target.closest('.mega-menu_component')) closeMega();
@@ -532,6 +549,11 @@
     ease: 'power2.inOut',
     shift: 20,
     maxWait: 2500
+  };
+
+  goTo = function (url) {
+    if (!overlay || reduced) { window.location.href = url; return; }
+    leave(url);
   };
 
   var leave = function (url) {
