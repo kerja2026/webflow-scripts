@@ -736,8 +736,8 @@
    Een woordgroep is 3 of 4 willekeurige woorden uit dezelfde kop (niet per se naast elkaar);
    elke groep verdwijnt en verschijnt op een eigen willekeurig moment.
    Light/dark mode ([data-theme-toggle], rechtsboven):
-   - blauw (dark) is standaard; een keuze voor light (via de switch) wordt onthouden (localStorage kerja-theme-v2).
-     Staat er geen switch op de pagina, dan altijd blauw.
+   - blauw (dark) is standaard, de casepagina's (/cases/...) light; een keuze via de switch wordt onthouden
+     (localStorage kerja-theme-v2). Staat er geen switch op de pagina, dan altijd de standaard van de pagina.
    - het rechter bolletje toont de modus: blauw rechts = dark, licht rechts = light
    - mouse-over: de switch draait 180 graden met de klok mee en laat zo de andere modus zien;
      mouse-out: 180 graden terug
@@ -958,8 +958,10 @@
 
   /* light/dark mode */
   var sw = document.querySelector('[data-theme-toggle]');
-  /* geen switch op de pagina (verborgen in Webflow): altijd blauw, ook als er eerder light is gekozen */
-  if (!sw) { root.classList.remove('theme-light'); try { localStorage.removeItem(THEME_KEY); } catch (err) {} }
+  /* standaard per pagina: casepagina's light, de rest blauw */
+  var CASE_LIGHT = /^\/cases\//.test(location.pathname);
+  /* geen switch op de pagina (verborgen in Webflow): altijd de standaard, ook als er eerder iets anders is gekozen */
+  if (!sw) { root.classList.toggle('theme-light', CASE_LIGHT); try { localStorage.removeItem(THEME_KEY); } catch (err) {} }
   var base = 0;      // draaiing die bij de huidige modus hoort (0 = dark, 180 = light, en zo verder)
   var hover = false; // muis op de switch: 180 graden extra
   function isLight() { return root.classList.contains('theme-light'); }
@@ -1038,7 +1040,7 @@
     if (window.kerjaHaze && window.kerjaHaze.show) window.kerjaHaze.show();
     var saved = null;
     try { saved = localStorage.getItem(THEME_KEY); } catch (err) {}
-    root.classList.toggle('theme-light', !!sw && saved === 'light');
+    root.classList.toggle('theme-light', sw && (saved === 'light' || saved === 'dark') ? saved === 'light' : CASE_LIGHT);
     if (sw) {
       base = isLight() ? 180 : 0;
       hover = false;
