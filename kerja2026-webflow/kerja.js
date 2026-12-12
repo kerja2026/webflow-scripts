@@ -462,8 +462,18 @@
   var FOLLOW = 0.1;   // naloop per frame (lager = zachter en trager volgen)
   var DOT_R = 0.1875;   // rem, straal van het bolletje (midden van de ring van 1px), 3px op 1512
   var DOT_GAP = 0.3125; // rem, lijnen stoppen zo ver voor de hoek (gelijk aan de kaders)
-  function rem() { return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; }
+  /* Snelheid: rem en de maat van elke zigzag worden bewaard (bij resize / ResizeObserver bijgewerkt);
+     tijdens het scrollen bewegen alleen de zigzags die in beeld zijn, en eerst wordt alles gemeten,
+     daarna pas getekend, en alleen wat echt verandert. */
+  var REM = 16;
+  function readRem() { REM = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; }
+  readRem();
+  function rem() { return REM; }
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var seen = window.IntersectionObserver ? new IntersectionObserver(function (es) {
+    es.forEach(function (e) { e.target._zzIn = e.isIntersecting; });
+    kick();
+  }, { rootMargin: '100px 0px' }) : null;
   /* rustige start, daarna steeds langzamer: nadert 1 zonder hem hard te raken */
   function curve(p) { return p <= 0 ? 0 : 1 - Math.exp(-CURVE * Math.pow(p, 1.5)); }
   function randX() { return 0.15 + Math.random() * 0.7; }
@@ -497,13 +507,16 @@
     var down = Math.random() < 0.5; // richting van de schuine lijnen, vast per zigzag
     var start = randX(), end = randX();
     while (Math.abs(end - start) < 0.25) end = randX();
-    var last = .5;
+    var last = .5, W = 0, H = 0, vb = '', lastD = '', lastR = '';
+    var size0 = svg.getBoundingClientRect(); W = size0.width; H = size0.height;
+    svg._zzIn = true;
+    if (seen) seen.observe(svg);
 
     function draw(x) {
       last = x;
-      var r = svg.getBoundingClientRect(), W = r.width, H = r.height;
       if (!W || !H) return;
-      svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+      var v = '0 0 ' + W + ' ' + H;
+      if (v !== vb) { vb = v; svg.setAttribute('viewBox', v); lastR = ''; }
       var pad = 0.5, top = pad, bot = H - pad, xl = pad, xr = W - pad;
       var ya = down ? bot : top, yb = down ? top : bot;
       var xm = pad + x * (W - 2 * pad);
@@ -515,11 +528,17 @@
         var ux = dx / len * g, uy = dy / len * g;
         d += 'M' + (a[0] + ux) + ' ' + (a[1] + uy) + 'L' + (b[0] - ux) + ' ' + (b[1] - uy);
       }
-      path.setAttribute('d', d);
+      if (d !== lastD) { lastD = d; path.setAttribute('d', d); }
       var rr = DOT_R * rem();
-      pts.forEach(function (pt, k) { dots[k].setAttribute('cx', pt[0]); dots[k].setAttribute('cy', pt[1]); dots[k].setAttribute('r', rr); });
+      /* alle bolletjes alleen bij een nieuwe maat; daarna schuiven alleen de twee middelste */
+      if (lastR !== String(rr)) {
+        lastR = String(rr);
+        pts.forEach(function (pt, k) { dots[k].setAttribute('cx', pt[0]); dots[k].setAttribute('cy', pt[1]); dots[k].setAttribute('r', rr); });
+      } else { dots[2].setAttribute('cx', pts[2][0]); dots[3].setAttribute('cx', pts[3][0]); }
     }
-    if (window.ResizeObserver) new ResizeObserver(function () { draw(last); }).observe(svg);
+    if (window.ResizeObserver) new ResizeObserver(function (es) {
+      var r = es[0].contentRect; W = r.width; H = r.height; readRem(); lastR = ''; draw(last);
+    }).observe(svg);
 
     function target() {
       var vh = window.innerHeight;
@@ -533,9 +552,10 @@
     var cur = target();
     draw(cur);
     items.push({
-      /* één stap richting het doel; geeft true terug zolang hij nog beweegt */
-      step: function () {
-        var goal = target();
+      svg: svg,
+      target: target,
+      /* één stap richting het doel (vooraf gemeten); geeft true terug zolang hij nog beweegt */
+      step: function (goal) {
         var d = goal - cur;
         if (Math.abs(d) < 0.0002) { if (d) { cur = goal; draw(cur); } return false; }
         cur += d * FOLLOW;
@@ -549,7 +569,9 @@
   var running = false;
   function loop() {
     var moving = false;
-    items.forEach(function (it) { if (it.step()) moving = true; });
+    var act = items.filter(function (it) { return it.svg._zzIn; });
+    var goals = act.map(function (it) { return it.target(); });   // eerst meten...
+    act.forEach(function (it, i) { if (it.step(goals[i])) moving = true; });   // ...dan tekenen
     if (moving) requestAnimationFrame(loop); else running = false;
   }
   function kick() {
@@ -1073,25 +1095,39 @@
   css.textContent = 'html.has-dot-cursor, html.has-dot-cursor * { cursor: none !important; }';
   document.head.appendChild(css);
 
+  /* Snelheid: een klein canvas (net zo groot als het bolletje) dat met transform over het scherm schuift,
+     in plaats van een canvas over het hele venster dat bij elke muisbeweging helemaal opnieuw getekend werd.
+     De kleuren worden alleen opnieuw opgevraagd als het thema wisselt (niet bij elke beweging). */
   var canvas = document.createElement('canvas');
   canvas.className = 'cursor-dot';
   canvas.setAttribute('aria-hidden', 'true');
-  canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9999;';
+  canvas.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;z-index:9999;will-change:transform;';
   document.body.appendChild(canvas);
   var ctx = canvas.getContext('2d');
 
-  var dpr = 1, W = 0, H = 0, rem = 16;
+  var dpr = 1, S = 0, rem = 16;
   var px = 0, py = 0, inside = false, queued = false;
   /* vulling: fill loopt van 0 (open) tot 1 (gevuld); from/goal/start voor de lopende ease */
   var fill = 0, from = 0, goal = 0, start = 0;
+  /* wat er nu op het canvas staat: alleen opnieuw tekenen als vulling of kleur verandert */
+  var drawnFill = -1, drawnColor = '', drawnInside = null, colors = null;
 
   function easeOut(t) { return 1 - Math.pow(1 - t, 3); }
 
+  function readColors() {
+    var cs = getComputedStyle(root);
+    colors = { light: cs.getPropertyValue('--light').trim() || '#eae3da', blue: cs.getPropertyValue('--bright-blue').trim() || '#2e0cf2' };
+    drawnColor = '';
+  }
+
   function resize() {
     dpr = window.devicePixelRatio || 1;
-    W = window.innerWidth; H = window.innerHeight;
-    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
     rem = parseFloat(getComputedStyle(root).fontSize) || 16;
+    S = 2 * Math.ceil(CURSOR * rem + 2);   // CSS-pixels (even): het bolletje plus een rand voor de lijn
+    canvas.width = Math.round(S * dpr); canvas.height = Math.round(S * dpr);
+    canvas.style.width = canvas.style.height = S + 'px';
+    drawnFill = -1;
+    readColors();
     queue();
   }
 
@@ -1113,22 +1149,30 @@
       fill = from + (goal - from) * easeOut(t);
       if (t < 1) animating = true; else fill = goal;
     }
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, W, H);
+    /* plek: alleen een transform, dat doet de videokaart */
+    canvas.style.transform = 'translate3d(' + (px - S / 2) + 'px,' + (py - S / 2) + 'px,0)';
+    var c = '';
     if (inside) {
       /* op het lichte deel van de hero-gradient wordt het bolletje diapositief; boven de footer (omgekeerde
          kleuren, zie Footer vast onderin) ook */
       var dia = window.kerjaHaze && window.kerjaHaze.dia(px, py);
       if (window.kerjaFoot && window.kerjaFoot.at(px, py)) dia = !dia;
-      var c = getComputedStyle(root).getPropertyValue(dia ? '--bright-blue' : '--light').trim() || (dia ? '#2e0cf2' : '#eae3da');
-      var r = CURSOR * rem;
-      if (fill > 0) {
-        ctx.fillStyle = c;
-        ctx.beginPath(); ctx.arc(px, py, r * fill, 0, Math.PI * 2); ctx.fill();
+      c = dia ? colors.blue : colors.light;
+    }
+    if (inside !== drawnInside || fill !== drawnFill || c !== drawnColor) {
+      drawnInside = inside; drawnFill = fill; drawnColor = c;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, S, S);
+      if (inside) {
+        var r = CURSOR * rem, m = S / 2;
+        if (fill > 0) {
+          ctx.fillStyle = c;
+          ctx.beginPath(); ctx.arc(m, m, r * fill, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.strokeStyle = c;
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(m, m, r, 0, Math.PI * 2); ctx.stroke();
       }
-      ctx.strokeStyle = c;
-      ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.stroke();
     }
     if (animating) queue();
   }
@@ -1144,12 +1188,16 @@
     queue();
   }, { passive: true });
   /* bij scrollen schuift de pagina onder een stilstaande cursor door: opnieuw kijken wat eronder ligt */
+  /* (hooguit één keer per beeld: elementFromPoint laat de browser de layout bijwerken) */
+  var hitQueued = false;
   window.addEventListener('scroll', function () {
-    if (inside) check(document.elementFromPoint(px, py));
+    if (!inside || hitQueued) return;
+    hitQueued = true;
+    requestAnimationFrame(function () { hitQueued = false; if (inside) check(document.elementFromPoint(px, py)); });
   }, { passive: true });
   document.addEventListener('mouseleave', function () { inside = false; setGoal(0); fill = 0; queue(); });
   /* kleur bijwerken als light/dark mode wisselt terwijl de muis stilstaat */
-  new MutationObserver(queue).observe(root, { attributes: true, attributeFilter: ['class'] });
+  new MutationObserver(function () { readColors(); queue(); }).observe(root, { attributes: true, attributeFilter: ['class'] });
   /* de hero-gradient meldt het als de kleur onder de cursor omslaat */
   window.addEventListener('kerja-haze', queue);
 })();
@@ -1285,6 +1333,7 @@
   }
   var STEP = CELL / gdpr;   // verspringen in hele korrels, zodat het scherp blijft
   if (!reduce) setInterval(function () {
+    if (document.hidden) return;   // tabblad niet zichtbaar: niets doen
     var n = TILE;
     grainLayer.style.transform = 'translate3d(' + (Math.floor(Math.random() * n) * STEP) + 'px,' + (Math.floor(Math.random() * n) * STEP) + 'px,0)';
   }, 83);
@@ -1590,8 +1639,15 @@
   }
 
   var dpr = 1;
+  /* Snelheid: de maten van hero en laag bewaren (bijgewerkt bij resize en via ResizeObserver),
+     in plaats van ze in elk beeld opnieuw op te vragen */
+  var heroW = 1, heroH = 1, hostH = 1;
+  function dims() { heroW = hero.offsetWidth || 1; heroH = hero.offsetHeight || 1; hostH = host.offsetHeight || 1; }
+  dims();
+  if (window.ResizeObserver) { var dimsRO = new ResizeObserver(dims); dimsRO.observe(hero); dimsRO.observe(host); }
   function size() {
     dpr = 1;   // op CSS-pixels rekenen, niet op Retina: 4x minder werk, de korrel blijft even groot
+    dims();
     canvas.width = Math.max(1, Math.round(canvas.clientWidth * dpr));
     canvas.height = Math.max(1, Math.round(canvas.clientHeight * dpr));
     if (gl) gl.viewport(0, 0, canvas.width, canvas.height);
@@ -1600,17 +1656,15 @@
 
   var target = REST.slice(), cur = REST.slice();
   var flip = light() ? 1 : 0, flipGoal = flip, t = 0;
-  var cx = -1, cy = -1, cursorDia = false;
+  var cx = -1, cy = -1, cursorDia = false, aim = false;
 
   if (mouse && !reduce) {
+    /* alleen de plek onthouden; het volgpunt wordt in frame() bepaald (geen layout-meting per muisbeweging) */
     window.addEventListener('pointermove', function (e) {
       if (e.pointerType !== 'mouse') return;
-      cx = e.clientX; cy = e.clientY;
-      var r = heroRect();
-      if (cy < r.top || cy > r.bottom) return;
-      target = [(cx - r.left) / r.width, 1 - (cy - r.top) / r.height];
+      cx = e.clientX; cy = e.clientY; aim = true;
     }, { passive: true });
-    document.addEventListener('mouseleave', function () { target = REST.slice(); cx = cy = -1; });
+    document.addEventListener('mouseleave', function () { target = REST.slice(); cx = cy = -1; aim = false; });
   } else if (mouse) {
     window.addEventListener('pointermove', function (e) { cx = e.clientX; cy = e.clientY; }, { passive: true });
   }
@@ -1625,7 +1679,7 @@
   window.kerjaHaze.dia = function () { return cursorDia; };
   /* de rechthoek van het hero-deel van de gradient: schuift door de parallax mee met de laag */
   function heroRect() {
-    var h = host.getBoundingClientRect(), H = hero.offsetHeight;
+    var h = host.getBoundingClientRect(), H = heroH;
     return { left: h.left, right: h.right, width: h.width, top: h.top, bottom: h.top + H, height: H };
   }
 
@@ -1646,14 +1700,18 @@
       lc = push(.74 * asp0, L_Y, L_W * asp0 * PUSH_R, .36 * PUSH_R);
       gc = push(cur[0] * asp0 + .08, cur[1] + .06, .42 * PUSH_R, .42 * PUSH_R);
     }
+    /* eerst alles meten, daarna pas klassen wisselen: afwisselend meten en wijzigen dwingt de browser
+       om de layout steeds opnieuw te berekenen */
+    var rects = targets.map(function (el) { return el.getBoundingClientRect(); });
+    var bg = menuColors(r);
     for (var i = 0; i < targets.length; i++) {
-      var el = targets[i], b = el.getBoundingClientRect();
+      var el = targets[i], b = rects[i];
       var v = at(b.left + b.width / 2, b.top + b.height / 2, r);
       var on = el.classList.contains('is-haze-dia');
       var want = wantDia(v, on);
       if (want !== on) el.classList.toggle('is-haze-dia', want);
     }
-    menuBg(r);
+    applyMenuBg(bg);
     var c = cx < 0 ? -1 : at(cx, cy, r);
     var next = wantDia(c, cursorDia);
     if (next !== cursorDia) { cursorDia = next; window.dispatchEvent(new Event('kerja-haze')); }
@@ -1664,8 +1722,8 @@
      de bolletjes). Onder de hero lost de gradient op in de achtergrond, net als in de shader (FADE_FROM).
      Boven de footer (is-foot-dia) en tijdens de olievlek: de gewone --bright-blue. */
   var menuEl = document.querySelector('.menu_component');
-  function colorAt(x, y, r) {
-    var h = host.getBoundingClientRect(), pb = flip > .5 ? 0 : .82, v = pb;
+  function colorAt(x, y, r, h) {
+    var pb = flip > .5 ? 0 : .82, v = pb;
     if (x >= h.left && x <= h.right && y >= h.top && y <= h.bottom) {
       var uy = 1 - (y - r.top) / r.height, ext = Math.max(0, (h.height - r.height) / r.height);
       var f = Math.min(1, Math.max(0, (FADE_FROM - uy) / (FADE_FROM + ext))); f = f * f * (3 - 2 * f);
@@ -1675,19 +1733,33 @@
     var c = ramp(Math.min(1, Math.max(0, v)), flip > .5);
     return 'rgb(' + Math.round(c[0] * 255) + ',' + Math.round(c[1] * 255) + ',' + Math.round(c[2] * 255) + ')';
   }
-  function menuBg(r) {
-    if (!menuEl || !pushStarted) return;
-    var hosts = Array.prototype.map.call(menuEl.querySelectorAll('.menu_cell-frame, .volume_frame'), function (f) { return f.parentElement; });
-    var off = oilOn || menuEl.classList.contains('is-foot-dia');
-    hosts.forEach(function (el) {
-      if (off) { el.style.removeProperty('--menu-bg'); return; }
+  /* Snelheid: de vakjes worden één keer opgezocht; eerst alles meten (menuColors), dan schrijven
+     (applyMenuBg), en alleen als de kleur echt verandert */
+  var menuHosts = menuEl ? Array.prototype.map.call(menuEl.querySelectorAll('.menu_cell-frame, .volume_frame'), function (f) { return f.parentElement; }) : [];
+  var menuLast = [];
+  function menuColors(r) {
+    if (!menuEl || !pushStarted) return null;
+    if (oilOn || menuEl.classList.contains('is-foot-dia')) return menuHosts.map(function () { return ''; });
+    r = r || heroRect();
+    var h = host.getBoundingClientRect();
+    return menuHosts.map(function (el) {
       var b = el.getBoundingClientRect();
-      if (!b.width) return;
-      el.style.setProperty('--menu-bg', colorAt(b.left + b.width / 2, b.top + b.height / 2, r || heroRect()));
+      if (!b.width) return null;   // null = laten staan
+      return colorAt(b.left + b.width / 2, b.top + b.height / 2, r, h);
     });
   }
-  /* ook als de gradient stilstaat (hero uit beeld): bij scrollen, en even na het open- en dichtklappen */
-  window.addEventListener('scroll', function () { menuBg(heroRect()); }, { passive: true });
+  function applyMenuBg(cols) {
+    if (!cols) return;
+    menuHosts.forEach(function (el, i) {
+      var c = cols[i];
+      if (c === null || c === menuLast[i]) return;
+      menuLast[i] = c;
+      if (c) el.style.setProperty('--menu-bg', c); else el.style.removeProperty('--menu-bg');
+    });
+  }
+  function menuBg(r) { applyMenuBg(menuColors(r)); }
+  /* ook als de gradient stilstaat (hero uit beeld): bij scrollen (zie onderaan, hooguit één keer per beeld),
+     en even na het open- en dichtklappen */
   if (menuEl) new MutationObserver(function () {
     var until = performance.now() + 900;
     (function run(now) { menuBg(heroRect()); if (now < until) requestAnimationFrame(run); })(performance.now());
@@ -1814,9 +1886,14 @@
     lastDraw = now;
     t = reduce ? 4 : (now - start) / 1000;
     var k = reduce ? 1 : EASE;
+    if (aim) {
+      aim = false;
+      var hr = heroRect();
+      if (cy >= hr.top && cy <= hr.bottom) target = [(cx - hr.left) / hr.width, 1 - (cy - hr.top) / hr.height];
+    }
     cur[0] += (target[0] - cur[0]) * k; cur[1] += (target[1] - cur[1]) * k;
     for (var bj = 0; bj < NB * 4; bj++) box[bj] += (boxGoal[bj] - box[bj]) * (reduce ? 1 : .2);
-    var asp = hero.offsetWidth / Math.max(1, hero.offsetHeight);
+    var asp = heroW / heroH;
     var lGoal = push(.74 * asp + .05 * Math.sin(t * .09), L_Y + .05 * Math.cos(t * .12), L_W * asp * PUSH_R, .36 * PUSH_R);
     var gGoal = push(cur[0] * asp + .08, cur[1] + .06, .42 * PUSH_R, .42 * PUSH_R);
     var pk = reduce ? 1 : PUSH_EASE;
@@ -1845,14 +1922,14 @@
       gl.uniform1f(U.seed, seed);
       gl.uniform1f(U.grain, 1.5 * dpr);
       gl.uniform1f(U.flip, flip);
-      gl.uniform1f(U.frac, Math.min(1, hero.offsetHeight / Math.max(1, host.offsetHeight)));
-      gl.uniform1f(U.heroA, hero.offsetWidth / Math.max(1, hero.offsetHeight));
+      gl.uniform1f(U.frac, Math.min(1, heroH / hostH));
+      gl.uniform1f(U.heroA, heroW / heroH);
       gl.uniform1f(U.oilOn, oilOn ? 1 : 0);
       gl.uniform1f(U.oilP, oilP);
       gl.uniform1f(U.oilUnder, oilUnder);
       if (oilOn) {
         gl.uniform1f(U.hostTop, host.getBoundingClientRect().top * dpr);
-        gl.uniform1f(U.hostH, host.offsetHeight * dpr);
+        gl.uniform1f(U.hostH, hostH * dpr);
       }
       gl.uniform1f(U.fadeFrom, FADE_FROM);
       gl.uniform4f(U.lt, L_AMT, L_Y, L_W, GLOW);
@@ -1888,7 +1965,21 @@
       if (visible) kick(); else update();
     }).observe(host);
   }
-  window.addEventListener('scroll', function () { parallax(); if (!visible || reduce) update(); }, { passive: true });
+  /* bij scrollen: de parallax meteen (alleen een transform), de rest hooguit één keer per beeld.
+     Staat de hero uit beeld, dan de diapositief-controle hooguit om de 100 ms (met een laatste ronde na het scrollen) */
+  var scrollQueued = false, scrollTimer = 0;
+  function afterScroll() { update(); lastUpdate = performance.now(); }
+  window.addEventListener('scroll', function () {
+    parallax();
+    if (scrollQueued) return;
+    scrollQueued = true;
+    requestAnimationFrame(function (now) {
+      scrollQueued = false;
+      if (visible && !reduce) { menuBg(heroRect()); return; }
+      clearTimeout(scrollTimer);
+      if (now - lastUpdate >= 100) afterScroll(); else { menuBg(heroRect()); scrollTimer = setTimeout(afterScroll, 100); }
+    });
+  }, { passive: true });
   parallax();
   window.addEventListener('resize', function () { size(); kick(); });
   kick();
@@ -1947,11 +2038,18 @@
   });
   var mx = null, my = null, M0 = null, M1 = null, lastT = 0, raf = 0;
   function kick() { if (!raf) raf = requestAnimationFrame(frame); }
-  document.addEventListener('mousemove', function (e) {
-    mx = e.clientX; my = e.clientY;
+  /* muisbewegingen per beeld bundelen: de plek van het menu wordt hooguit één keer per beeld gemeten
+     (een muis meldt zich soms 500-1000 keer per seconde) */
+  var chk = 0;
+  function near() {
+    chk = 0;
     var b = menu.getBoundingClientRect();
     /* het uitgeklapte menu steekt boven en rechts buiten de knop uit: ruime marge */
     if (mx < b.right + 400 && my > b.top - 400 && my < b.bottom + 40 && mx > b.left - 40) kick();
+  }
+  document.addEventListener('mousemove', function (e) {
+    mx = e.clientX; my = e.clientY;
+    if (!chk && !raf) chk = requestAnimationFrame(near);
   }, { passive: true });
   window.addEventListener('resize', kick);
   new MutationObserver(function () { kick(); }).observe(menu, { attributes: true, attributeFilter: ['class', 'style'] });
@@ -2396,18 +2494,24 @@
 
   var target = [.2, .2], cur = [.2, .2], visible = false, raf = 0, last = 0, start = performance.now(), seed = 1, lastSeed = 0, beat = 0;
   var flip = root.classList.contains('theme-light') ? 0 : 1;
+  /* muispositie alleen onthouden; omrekenen gebeurt in frame(), hooguit 30 keer per seconde */
+  var px = null, py = null;
   if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
-    window.addEventListener('pointermove', function (e) {
-      var r = host.getBoundingClientRect();
-      target = [(e.clientX - r.left) / r.width, 1 - (e.clientY - r.top) / r.height];
-    }, { passive: true });
+    window.addEventListener('pointermove', function (e) { px = e.clientX; py = e.clientY; }, { passive: true });
   }
+  /* footer vast onderin: zolang de pagina de footer helemaal bedekt, niet tekenen (kerjaFoot.open, event kerja-foot) */
+  function shown() { return visible && !(window.kerjaFoot && window.kerjaFoot.open === false); }
+  window.addEventListener('kerja-foot', function () { if (shown()) kick(); });
   function frame(now) {
     raf = 0;
-    if (!visible) return;
+    if (!shown()) return;
     if (!reduce) raf = requestAnimationFrame(frame);
     if (!reduce && now - last < 33) return;
     last = now;
+    if (px !== null) {
+      var hr = host.getBoundingClientRect();
+      if (hr.width && hr.height) target = [(px - hr.left) / hr.width, 1 - (py - hr.top) / hr.height];
+    }
     cur[0] += (target[0] - cur[0]) * .035; cur[1] += (target[1] - cur[1]) * .035;
     if (now - lastSeed > 83) { seed = Math.random() * 100; lastSeed = now; }
     var bp = !reduce && window.kerjaMusic && window.kerjaMusic.pulse ? window.kerjaMusic.pulse() : 0;
@@ -2850,26 +2954,40 @@
   var inner = footer.querySelector('.padding-global');
   var menu = document.querySelector('.menu_component');
   var on = false, fh = 0, queued = false;
+  /* Snelheid: de maten van footer en pagina worden één keer per beeld gemeten (measure, in update) en
+     bewaard. at() en shows() worden heel vaak gevraagd (cursor, menu); die rekenen met de bewaarde maten. */
+  var FR = null, MB = 0, lastHide = -1, lastShift = '';
+  function measure() { FR = footer.getBoundingClientRect(); MB = main.getBoundingClientRect().bottom; }
 
   /* bovenkant van het zichtbare deel van de footer, in schermpixels */
   function revealTop() {
-    var r = footer.getBoundingClientRect();
-    return on ? Math.max(r.top, main.getBoundingClientRect().bottom) : r.top;
+    if (!FR) measure();
+    return on ? Math.max(FR.top, MB) : FR.top;
   }
   window.kerjaFoot = {
-    at: function (x, y) { var r = footer.getBoundingClientRect(); return y >= revealTop() && y <= r.bottom && x >= r.left && x <= r.right; },
+    open: true,   // false = de footer ligt helemaal verborgen onder de pagina (de footer-gradient tekent dan niet)
+    at: function (x, y) { var t = revealTop(); return y >= t && y <= FR.bottom && x >= FR.left && x <= FR.right; },
     shows: function (el) { return el.getBoundingClientRect().top >= revealTop() - 1; }
   };
 
   function update() {
     queued = false;
+    measure();
+    var open = true;
     if (on) {
       var top = window.innerHeight - fh;
-      var hide = Math.min(fh, Math.max(0, main.getBoundingClientRect().bottom - top));
-      footer.style.clipPath = 'inset(' + hide + 'px 0 0 0)';
-      footer.style.visibility = hide >= fh ? 'hidden' : '';
-      if (inner) inner.style.transform = reduce ? '' : 'translate3d(0,' + (hide / fh * SHIFT * fh).toFixed(1) + 'px,0)';
+      var hide = Math.round(Math.min(fh, Math.max(0, MB - top)) * 10) / 10;
+      open = hide < fh;
+      /* alleen schrijven als er iets verandert: anders moet de browser bij elke scrollstap opnieuw rekenen */
+      if (hide !== lastHide) {
+        lastHide = hide;
+        footer.style.clipPath = 'inset(' + hide + 'px 0 0 0)';
+        footer.style.visibility = open ? '' : 'hidden';
+        var sh = reduce ? '' : 'translate3d(0,' + (hide / fh * SHIFT * fh).toFixed(1) + 'px,0)';
+        if (inner && sh !== lastShift) { lastShift = sh; inner.style.transform = sh; }
+      }
     }
+    if (open !== window.kerjaFoot.open) { window.kerjaFoot.open = open; window.dispatchEvent(new Event('kerja-foot')); }
     if (menu) {
       /* de vaste plek van de menuknop (bottom uit de CSS), niet waar hij nu is: tijdens het scrollen schuift hij
          uit beeld en mag hij niet van kleur wisselen */
@@ -2881,6 +2999,7 @@
   }
   function queue() { if (!queued) { queued = true; requestAnimationFrame(update); } }
   function setup() {
+    lastHide = -1; lastShift = '';
     footer.classList.remove('is-fixed');
     footer.style.clipPath = ''; footer.style.visibility = ''; footer.style.paddingTop = '';
     if (inner) inner.style.transform = '';
@@ -4028,10 +4147,18 @@
   function loop(now) { raf = 0; draw(now); if (busy || performance.now() < until) raf = requestAnimationFrame(loop); else lastT = 0; }
   function redraw(ms) { until = Math.max(until, performance.now() + (ms || 0)); if (!raf) raf = requestAnimationFrame(loop); }
   if (elastic) {
+    /* per beeld bundelen en alleen als het raster in beeld is (geen layout-meting per muisbeweging) */
+    var chk = 0, boxIn = true;
+    if (window.IntersectionObserver) new IntersectionObserver(function (es) { boxIn = es[0].isIntersecting; }).observe(box);
     document.addEventListener('mousemove', function (e) {
       mx = e.clientX; my = e.clientY;
-      var q = box.getBoundingClientRect();
-      if (mx > q.left - 20 && mx < q.right + 20 && my > q.top - 20 && my < q.bottom + 20) redraw(0); else M1 = null;
+      if (!boxIn) { M1 = null; return; }
+      if (chk) return;
+      chk = requestAnimationFrame(function () {
+        chk = 0;
+        var q = box.getBoundingClientRect();
+        if (mx > q.left - 20 && mx < q.right + 20 && my > q.top - 20 && my < q.bottom + 20) redraw(0); else M1 = null;
+      });
     }, { passive: true });
   }
   window.addEventListener('scroll', function () { M1 = null; }, { passive: true });
@@ -4243,10 +4370,20 @@
   }
   var mx = null, my = null, M0 = null, M1 = null, lastT = 0, raf = 0;
   function kick() { if (!raf) raf = requestAnimationFrame(frame); }
-  document.addEventListener('mousemove', function (e) { mx = e.clientX; my = e.clientY; kick(); }, { passive: true });
+  /* alleen rekenen als er een case in (of vlak bij) beeld is: anders kost elke muisbeweging op de pagina
+     een meting van alle cases */
+  var inView = 0;
+  if (window.IntersectionObserver) {
+    var seenWC = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting !== !!e.target._wcIn) { e.target._wcIn = e.isIntersecting; inView += e.isIntersecting ? 1 : -1; } });
+      kick();
+    }, { rootMargin: '50px' });
+    frames.forEach(function (f) { seenWC.observe(f.v); });
+  } else inView = 1;
+  document.addEventListener('mousemove', function (e) { mx = e.clientX; my = e.clientY; if (inView > 0) kick(); else M1 = null; }, { passive: true });
   window.addEventListener('resize', kick);
   /* buiten beeld wordt niet getekend: bij scrollen opnieuw tekenen */
-  window.addEventListener('scroll', kick, { passive: true });
+  window.addEventListener('scroll', function () { if (inView > 0) kick(); }, { passive: true });
   /* punten van een kant (schermcoördinaten) van begin naar eind, met de uitwijking op elk punt */
   function samples(k, n) {
     var out = [];
@@ -4638,10 +4775,20 @@
   window.addEventListener('kerja-services-dealt', function () { frames.forEach(function (f) { f.deck = false; }); kick(); });
   var mx = null, my = null, M0 = null, M1 = null, lastT = 0, raf = 0;
   function kick() { if (!raf) raf = requestAnimationFrame(frame); }
-  document.addEventListener('mousemove', function (e) { mx = e.clientX; my = e.clientY; kick(); }, { passive: true });
+  /* alleen rekenen als er een vlak in (of vlak bij) beeld is: anders kost elke muisbeweging op de pagina
+     een meting van alle vlakken */
+  var inView = 0;
+  if (window.IntersectionObserver) {
+    var seenSV = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting !== !!e.target._svIn) { e.target._svIn = e.isIntersecting; inView += e.isIntersecting ? 1 : -1; } });
+      kick();
+    }, { rootMargin: '50px' });
+    items.forEach(function (it) { seenSV.observe(it); });
+  } else inView = 1;
+  document.addEventListener('mousemove', function (e) { mx = e.clientX; my = e.clientY; if (inView > 0) kick(); else M1 = null; }, { passive: true });
   window.addEventListener('resize', kick);
   /* buiten beeld wordt niet getekend: bij scrollen opnieuw tekenen */
-  window.addEventListener('scroll', kick, { passive: true });
+  window.addEventListener('scroll', function () { if (inView > 0) kick(); }, { passive: true });
   function frame(now) {
     raf = 0;
     /* na rust: één frame (1/60 s); M0 is de muisplek van de vorige frame */
