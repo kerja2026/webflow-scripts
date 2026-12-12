@@ -597,3 +597,13 @@ html.kerja-shell body > :not(.kerja-shell_frame) { display: none !important; }
 
 /* Dots-lines (titels): 1px ruimte tussen bolletje en lijn (in Webflow 0.125rem) */
 .dots-line_line { margin-left: 1px; margin-right: 1px; }
+
+/* Hero past in beeld (script, vanaf 992px): op een laag scherm worden de grote tekst en het laatste werk op Home
+   kleiner via --hero-k (1 = ontwerpmaat). Zonder script of op een hoog genoeg scherm verandert er niets. */
+@media (min-width: 992px) {
+  .statement_heading.is-hero {
+    font-size: calc(3.375rem * var(--hero-k, 1)); line-height: calc(4.75rem * var(--hero-k, 1));
+    margin-top: calc(-2.95rem * var(--hero-k, 1));
+  }
+  .hero_latest { width: calc(14.1875rem * var(--hero-k, 1)); }
+}

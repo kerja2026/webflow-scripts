@@ -2010,6 +2010,52 @@
   queue();
 })();
 
+/* Hero past in beeld (alle pagina's met .section_hero .hero_component, vanaf 992px): de hele inhoud van de hero
+   (tekst, menu, laatste werk) moet op het scherm passen. De maten schalen met de breedte (Osmo), dus op een breed
+   maar laag scherm (zoals een laptop) werd de hero te hoog. Past hij niet, dan:
+   1. eerst de ruimte boven de tekst (hero_intro, margin-top) kleiner, tot hooguit MIN_TOP rem;
+   2. past het dan nog niet, dan op Home de grote tekst en het laatste werk kleiner (--hero-k, kerja.css), tot
+      hooguit MIN_K van de ontwerpmaat.
+   Opnieuw bij resize en als de lettertypes geladen zijn. Tablet en telefoon: zoals het was. */
+(function () {
+  var comp = document.querySelector('.section_hero .hero_component');
+  if (!comp) return;
+  var intro = comp.querySelector('.hero_intro');
+  var MIN_TOP = 2, MIN_K = 0.72;
+  var MQ = window.matchMedia('(min-width: 992px)');
+  function rem() { return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; }
+  function reset() { if (intro) intro.style.marginTop = ''; comp.style.removeProperty('--hero-k'); }
+  /* de hero mag hoog zijn als de min-height (100svh min menu en marge); alles daarboven is te veel */
+  function over() {
+    var min = parseFloat(getComputedStyle(comp).minHeight) || 0;
+    return min ? comp.offsetHeight - min : 0;
+  }
+  function fit() {
+    reset();
+    if (!MQ.matches) return;
+    var o = over();
+    if (o <= 0.5) return;
+    if (intro) {
+      var top = parseFloat(getComputedStyle(intro).marginTop) || 0, low = MIN_TOP * rem();
+      var next = Math.max(low, top - o);
+      if (next < top) { intro.style.marginTop = next + 'px'; o = over(); }
+    }
+    /* nog te hoog: tekst en laatste werk stap voor stap kleiner */
+    var k = 1;
+    for (var i = 0; i < 12 && o > 0.5 && k > MIN_K; i++) {
+      k = Math.max(MIN_K, k - 0.03);
+      comp.style.setProperty('--hero-k', k.toFixed(3));
+      o = over();
+    }
+  }
+  var t = 0;
+  function later() { clearTimeout(t); t = setTimeout(fit, 80); }
+  fit();
+  window.addEventListener('resize', later);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+  window.addEventListener('load', fit);
+})();
+
 /* Menu elastisch: met een muis zijn de lijnen van het hoofdmenu (.menu_cell-frame en de muziekknop .volume_frame)
    geen achtergrondlagen meer maar SVG-lijnen (is-elastic, kerja.css) die reageren op de cursor, net als het
    procesraster en het Dienstenraster: beweegt de cursor over een lijn, dan neemt die hem een klein stukje mee
