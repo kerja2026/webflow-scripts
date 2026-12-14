@@ -3396,7 +3396,7 @@
       /* rust: de foto vult de case (cover) rond data-work-focus. Breder: zelfde schaal en zelfde midden,
          alleen een bredere uitsnede */
       var bw = cv.height * WORK_RATIO, bh = cv.height;
-      var s = Math.max(bw / iw, bh / ih);
+      var s = Math.max(bw / iw, bh / ih, cv.width / iw); // nooit uitrekken: is de case breder dan de foto toelaat, dan vult de foto de breedte
       var sxB = bw / (iw * s), sy = bh / (ih * s);
       var mid = focus[0] * (1 - sxB) + sxB / 2;
       var sx = Math.min(1, cv.width / (iw * s));

@@ -616,3 +616,17 @@ html.kerja-shell body > :not(.kerja-shell_frame) { display: none !important; }
 .hero-latest_lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .hero-latest_lines path { fill: none; stroke: var(--light); stroke-width: 1; }
 
+/* Recent work op Home: twee cases naast elkaar over de volle breedte in plaats van drie. Zelfde hoogte als
+   een case op de pagina Work (een derde van de breedte x 470/463), dus breder: de foto toont meer aan de
+   zijkanten (script). Met een muis groeit de case onder de cursor 3.125rem en krimpt de andere evenveel. */
+@media (min-width: 768px) {
+  .section_work-cases.is-home .work-cases_list { grid-template-columns: 1fr 1fr; }
+  .section_work-cases.is-home .work-cases_visual { aspect-ratio: 1389 / 940; }
+}
+@media (hover: hover) and (pointer: fine) and (min-width: 768px) {
+  .section_work-cases.is-home .work-cases_list > .work-cases_item { flex-basis: 50%; }
+  .section_work-cases.is-home .work-cases_list > .work-cases_item.is-shrink { flex-basis: calc(50% - 3.125rem); }
+  .section_work-cases.is-home .work-cases_list > .work-cases_item.is-active { flex-basis: calc(50% + 3.125rem); }
+  .section_work-cases.is-home .work-cases_visual { aspect-ratio: auto; }
+}
+
