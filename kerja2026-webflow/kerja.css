@@ -611,3 +611,8 @@ html.kerja-shell body > :not(.kerja-shell_frame) { display: none !important; }
 /* Laatste werk volgt de cursor op Home (script): het vlakje ligt altijd onder het (uitgeklapte) menu (z-index 100) */
 .section_hero .hero_latest { position: relative; z-index: 1; }
 .menu_component { z-index: 100; }
+/* labels rond het laatste werk (script): laag over het scherm, onder het menu (z-index 100) */
+.hero-latest_labels { position: fixed; inset: 0; z-index: 50; pointer-events: none; }
+.hero-latest_lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.hero-latest_lines path { fill: none; stroke: var(--light); stroke-width: 1; }
+

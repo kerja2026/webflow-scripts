@@ -4986,7 +4986,22 @@
    - terug naar de hero scrollen: het volgt weer
    - gaat de cursor van de pagina af, dan gaat het vlakje terug naar zijn plek
    - het vlakje ligt altijd onder het (uitgeklapte) menu (kerja.css)
-   Zonder muis, op tablet en telefoon, en bij 'reduced motion': het staat gewoon op zijn plek. */
+   Labels (data-latest-labels op .hero_latest, komma's ertussen, dus aanpassen in Webflow), zoals bij de Work-cases:
+   - zodra het vlakje de cursor volgt, schieten de labels uit de hoeken van het vlakje naar een plek rondom
+     (LBL_R_MIN tot LBL_R_MAX rem van het midden, verspreid, minstens LBL_GAP rem tussen de labels en EDGE rem
+     binnen het scherm); ze springen eruit met een veer en groeien met een ease-in-out (LBL_IN ms, LBL_STAGGER na
+     elkaar). Daarna plakken ze een poosje op hun plek: beweegt het vlakje weg, dan blijven ze staan en rekken de
+     lijnen uit. Pas na STICK_MS (per label iets anders) of als de lijn STICK_MAX rem te ver is uitgerekt, laten ze
+     los en veren ze naar hun nieuwe plek bij het vlakje (SPRING_HZ, SPRING_DAMP); daar plakken ze weer. Ze zweven
+     licht (LBL_FLOAT rem)
+   - een lijn van 1px loopt van een hoek van het vlakje naar een hoek van het label (steeds de buitenkant van de
+     hoekbolletjes). Een label rechts van het vlakje hangt altijd aan zijn linker bolletjes (en aan de rechterkant
+     van het vlakje), een label links altijd aan zijn rechter bolletjes (en aan de linkerkant van het vlakje);
+     boven of onder: het dichtstbijzijnde bolletje. Elastisch zoals de andere lijnen op de site: gaat de cursor
+     door een lijn, dan buigt die door en zwaait uit (PLUCK)
+   - volgt het vlakje niet meer (terug naar zijn plek), dan zijn de labels meteen weg en schieten de lijnen in
+     LBL_BACK ms terug naar het vlakje. Opmaak: .work-cases_label in kerja.css, laag .hero-latest_labels
+   Zonder muis, op tablet en telefoon, en bij 'reduced motion': het staat gewoon op zijn plek, zonder labels. */
 (function () {
   var el = document.querySelector('.section_hero .hero_latest');
   if (!el) return;
@@ -4996,11 +5011,17 @@
   var FOLLOW_SCROLL = 0.3;                  // deel van de schermhoogte waarover het volgen afneemt
   var EASE = 0.12, EASE_STOP = 0.06;        // hoe snel het vlakje bijbeweegt per frame: volgen, afremmen bij de grens
   var AVOID = '.hero_logo-link, .hero_logo-wrap, .menu_component, .menu_component.is-open .menu_list';
-  var mx = 0, my = 0, has = false;          // cursor
+  var LBL_R_MIN = 28, LBL_R_MAX = 40, LBL_GAP = 1.25, LBL_FLOAT = 0.3; // rem
+  var LBL_IN = 420, LBL_STAGGER = 60, LBL_BACK = 160;                 // ms
+  var SPRING_HZ = 2.2, SPRING_DAMP = 0.45;  // veer waarmee de labels het vlakje volgen (uitzwaaien)
+  var STICK_MS = [500, 1100], STICK_MIN = 1.5, STICK_MAX = 40; // plakken: ms (min, max per label), rem vanaf wanneer het telt, rem uitrekken
+  var PLUCK = 0.18, PLUCK_MAX = 0.625, PLUCK_PART = 0.06, PLUCK_HZ = 3.5, PLUCK_DAMP = 0.18;
+  var DOT_R = 0.21875;                      // rem, de lijn stopt aan de buitenkant van het hoekbolletje
+  var NS = 'http://www.w3.org/2000/svg';
+  var mx = 0, my = 0, has = false, pmx = null, pmy = null; // cursor (en die van het vorige frame)
   var gx = 0, gy = 0, aim = false;          // laatste plek buiten de grens (linksboven van het vlakje)
-  var stopped = false;
   var cx = 0, cy = 0;                       // huidige verschuiving
-  var raf = 0;
+  var raf = 0, lastT = 0;
 
   function rem() { return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; }
   /* 1 bovenaan, 0 na FOLLOW_SCROLL van de schermhoogte (zacht verloop) */
@@ -5018,28 +5039,188 @@
     }
     return false;
   }
-  function frame() {
+
+  /* labels: laag over het scherm, kaders met de classes van de menuknop (zoals de Work-cases) */
+  var words = (el.getAttribute('data-latest-labels') || '').split(',').map(function (t) { return t.trim(); }).filter(Boolean);
+  var layer = null, svg = null, L = [], shown = false, t0 = 0, back = 0;
+  if (words.length) {
+    layer = document.createElement('div');
+    layer.className = 'hero-latest_labels';
+    layer.setAttribute('aria-hidden', 'true');
+    svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'hero-latest_lines');
+    svg.style.overflow = 'visible'; // Webflow: svg:not(:root) { overflow: hidden }
+    layer.appendChild(svg);
+    document.body.appendChild(layer);
+    L = words.map(function (t, i) {
+      var lb = document.createElement('div');
+      lb.className = 'work-cases_label';
+      lb.innerHTML = '<div class="menu_cell-frame"></div><div class="menu_cell-dot is-tl"></div><div class="menu_cell-dot is-tr"></div>' +
+        '<div class="menu_cell-dot is-bl"></div><div class="menu_cell-dot is-br"></div><span class="work-cases_label-text"></span>';
+      lb.querySelector('span').textContent = t;
+      layer.appendChild(lb);
+      var path = document.createElementNS(NS, 'path');
+      svg.appendChild(path);
+      return { el: lb, path: path, i: i, x: 0, y: 0, vx: 0, vy: 0, w: 0, h: 0, ox: 0, oy: 0, s: 0,
+        stuck: false, sx: 0, sy: 0, since: 0, hold: STICK_MS[0] + Math.random() * (STICK_MS[1] - STICK_MS[0]),
+        ph: Math.random() * 6.283, sp: .7 + Math.random() * .5, k: { x: 0, v: 0, t: .5 }, a: null, b: null };
+    });
+  }
+  /* plekken rondom het vlakje (verschuiving vanaf het midden), verspreid: elk label in een eigen richting */
+  function place(pcx, pcy, pw, ph) {
+    var u = rem(), e = EDGE * u, gap = LBL_GAP * u, rects = [[pcx - pw / 2, pcy - ph / 2, pw, ph]];
+    var base = Math.random() * 6.283, n = L.length;
+    L.forEach(function (l, i) {
+      l.w = l.el.offsetWidth; l.h = l.el.offsetHeight;
+      var best = null, bestD = -1;
+      for (var k = 0; k < 40; k++) {
+        var ang = base + i / n * 6.283 + (Math.random() - .5) * (6.283 / n) * .6;
+        var rad = (LBL_R_MIN + Math.random() * (LBL_R_MAX - LBL_R_MIN)) * u;
+        var x = pcx + Math.cos(ang) * rad, y = pcy + Math.sin(ang) * rad * .7;
+        x = Math.min(window.innerWidth - e - l.w / 2, Math.max(e + l.w / 2, x));
+        y = Math.min(window.innerHeight - e - l.h / 2, Math.max(e + l.h / 2, y));
+        var bx = x - l.w / 2, by = y - l.h / 2, ok = true, d = 1e9;
+        rects.forEach(function (r) {
+          if (bx < r[0] + r[2] + gap && bx + l.w + gap > r[0] && by < r[1] + r[3] + gap && by + l.h + gap > r[1]) ok = false;
+          var dx = x - (r[0] + r[2] / 2), dy = y - (r[1] + r[3] / 2);
+          d = Math.min(d, dx * dx + dy * dy);
+        });
+        if (ok && d > bestD) { bestD = d; best = [x, y]; }
+        if (!best && k === 39) best = [x, y];
+      }
+      rects.push([best[0] - l.w / 2, best[1] - l.h / 2, l.w, l.h]);
+      l.ox = best[0] - pcx; l.oy = best[1] - pcy;
+    });
+  }
+  /* hoek (midden van het hoekbolletje) van een rechthoek richting punt (px, py) */
+  function corner(x, y, w, h, s, px, py, u) {
+    var hw = (w / 2 - DOT_R * u) * s, hh = (h / 2 - DOT_R * u) * s;
+    return [x + (px < x ? -hw : hw), y + (py < y ? -hh : hh)];
+  }
+  /* lijn als boog (sx,sy) -> (ex,ey), aan beide kanten tot de buitenkant van het bolletje; k = elastiek */
+  function draw(l, sx, sy, ex, ey, r0, r1, dt, M0, M1, u) {
+    var dx = ex - sx, dy = ey - sy, len = Math.sqrt(dx * dx + dy * dy) || 1;
+    if (len <= r0 + r1 + 1) { l.path.setAttribute('visibility', 'hidden'); return false; }
+    sx += dx / len * r0; sy += dy / len * r0; ex -= dx / len * r1; ey -= dy / len * r1;
+    dx = ex - sx; dy = ey - sy; len = Math.sqrt(dx * dx + dy * dy) || 1;
+    var nx = -dy / len, ny = dx / len, k = l.k, busy = false;
+    if (M0 && M1 && dt) {
+      var rx = M1[0] - M0[0], ry = M1[1] - M0[1], qx = sx - M0[0], qy = sy - M0[1], den = rx * dy - ry * dx;
+      if (den) {
+        var tm = (qx * dy - qy * dx) / den, tl = (qx * ry - qy * rx) / den;
+        if (tm >= 0 && tm <= 1 && tl > 0.04 && tl < 0.96) { k.t = tl; k.v += (rx * nx + ry * ny) / dt * PLUCK; }
+      }
+    }
+    if ((k.x || k.v) && dt) {
+      var wv = 2 * Math.PI * PLUCK_HZ;
+      k.v += (-wv * wv * k.x - 2 * PLUCK_DAMP * wv * k.v) * dt; k.x += k.v * dt;
+      var cap = Math.min(PLUCK_MAX * u, PLUCK_PART * len);
+      if (Math.abs(k.x) > cap) { k.x = cap * (k.x > 0 ? 1 : -1); k.v *= 0.5; }
+      if (Math.abs(k.x) < 0.05 && Math.abs(k.v) < 2) { k.x = 0; k.v = 0; } else busy = true;
+    }
+    var tt = Math.min(0.75, Math.max(0.25, k.t)), ff = k.x / (2 * tt * (1 - tt));
+    var qx2 = sx + dx * tt + nx * ff, qy2 = sy + dy * tt + ny * ff;
+    l.path.setAttribute('visibility', 'visible');
+    l.path.setAttribute('d', 'M' + sx.toFixed(1) + ',' + sy.toFixed(1) + ' Q' + qx2.toFixed(1) + ',' + qy2.toFixed(1) + ' ' + ex.toFixed(1) + ',' + ey.toFixed(1));
+    return busy;
+  }
+
+  function frame(now) {
     raf = 0;
-    if (!MQ.matches) { cx = cy = 0; el.style.transform = ''; return; }
+    var dt = lastT ? Math.min((now - lastT) / 1000, 1 / 30) : 1 / 60; lastT = now;
+    var M0 = pmx === null ? null : [pmx, pmy], M1 = has ? [mx, my] : null;
+    pmx = has ? mx : null; pmy = has ? my : null;
+    if (!MQ.matches) {
+      cx = cy = 0; el.style.transform = '';
+      if (shown) hide(now);
+      L.forEach(function (l) { l.path.setAttribute('visibility', 'hidden'); });
+      return;
+    }
+    var u = rem();
     var r = el.getBoundingClientRect();
     var hx = r.left - cx, hy = r.top - cy; // eigen plek, zonder verschuiving
-    var tx = 0, ty = 0;
-    stopped = false;
+    var tx = 0, ty = 0, stopped = false, w = 0;
     if (has) {
       if (inside()) stopped = true;
       else {
-        var e = EDGE * rem();
+        var e = EDGE * u;
         gx = Math.min(window.innerWidth - e - r.width, Math.max(e, mx - r.width / 2));
         gy = Math.min(window.innerHeight - e - r.height, Math.max(e, my - r.height / 2));
         aim = true;
       }
-      if (aim) { var w = weight(); tx = (gx - hx) * w; ty = (gy - hy) * w; }
+      if (aim) { w = weight(); tx = (gx - hx) * w; ty = (gy - hy) * w; }
     }
     var k = stopped ? EASE_STOP : EASE;
     cx += (tx - cx) * k; cy += (ty - cy) * k;
     if (Math.abs(tx - cx) < 0.3 && Math.abs(ty - cy) < 0.3) { cx = tx; cy = ty; }
     el.style.transform = (cx || cy) ? 'translate3d(' + cx.toFixed(1) + 'px,' + cy.toFixed(1) + 'px,0)' : '';
-    if (cx !== tx || cy !== ty) raf = requestAnimationFrame(frame);
+    var busy = cx !== tx || cy !== ty;
+
+    /* labels: tonen zolang het vlakje de cursor volgt (of daar stilstaat bij logo/menu) */
+    if (L.length) {
+      var pw = r.width, ph = r.height, pcx = hx + cx + pw / 2, pcy = hy + cy + ph / 2;
+      var follow = has && aim && w > 0.05;
+      if (follow && !shown) show(now, hx + tx + pw / 2, hy + ty + ph / 2, pw, ph, pcx, pcy);
+      else if (!follow && shown) hide(now);
+      var dr = DOT_R * u, t = now / 1000, wv = 2 * Math.PI * SPRING_HZ;
+      L.forEach(function (l) {
+        if (shown) {
+          var q = Math.min(1, Math.max(0, (now - t0 - l.i * LBL_STAGGER) / LBL_IN));
+          var ez = q < .5 ? 4 * q * q * q : 1 - Math.pow(-2 * q + 2, 3) / 2;   // ease-in-out
+          var ax = pcx + l.ox + Math.sin(t * l.sp + l.ph) * LBL_FLOAT * u, ay = pcy + l.oy + Math.cos(t * l.sp * .8 + l.ph * 1.3) * LBL_FLOAT * u;
+          ax = Math.min(window.innerWidth - EDGE * u - l.w / 2, Math.max(EDGE * u + l.w / 2, ax));
+          ay = Math.min(window.innerHeight - EDGE * u - l.h / 2, Math.max(EDGE * u + l.h / 2, ay));
+          if (q > 0) {
+            /* plakken: na het uitspringen blijft het label op zijn plek (sx, sy) tot het lang genoeg is uitgerekt */
+            var fx = Math.sin(t * l.sp + l.ph) * LBL_FLOAT * u, fy = Math.cos(t * l.sp * .8 + l.ph * 1.3) * LBL_FLOAT * u;
+            if (l.stuck) {
+              var off = Math.sqrt((ax - fx - l.sx) * (ax - fx - l.sx) + (ay - fy - l.sy) * (ay - fy - l.sy));
+              if (off < STICK_MIN * u) l.since = now;
+              else if (now - l.since > l.hold || off > STICK_MAX * u) {
+                l.stuck = false; l.hold = STICK_MS[0] + Math.random() * (STICK_MS[1] - STICK_MS[0]);
+              }
+              if (l.stuck) { ax = l.sx + fx; ay = l.sy + fy; }
+            }
+            l.vx += (-wv * wv * (l.x - ax) - 2 * SPRING_DAMP * wv * l.vx) * dt; l.x += l.vx * dt;
+            l.vy += (-wv * wv * (l.y - ay) - 2 * SPRING_DAMP * wv * l.vy) * dt; l.y += l.vy * dt;
+            /* losgelaten en weer bijna stil op de nieuwe plek: daar plakken */
+            if (!l.stuck && q >= 1 && Math.abs(l.x - ax) < .5 * u && Math.abs(l.y - ay) < .5 * u && Math.abs(l.vx) + Math.abs(l.vy) < 40) {
+              l.stuck = true; l.sx = ax - fx; l.sy = ay - fy; l.since = now;
+            }
+          } else {
+            var c0 = corner(pcx, pcy, pw, ph, 1, pcx + (ax >= pcx ? 1 : -1), ay, u); l.x = c0[0]; l.y = c0[1];  // nog in de hoek
+          }
+          l.s = ez;
+          l.el.style.transform = 'translate3d(' + (l.x - l.w / 2).toFixed(1) + 'px,' + (l.y - l.h / 2).toFixed(1) + 'px,0) scale(' + Math.max(0, l.s).toFixed(3) + ')';
+          var side = l.x >= pcx ? 1 : -1;
+          var a = corner(pcx, pcy, pw, ph, 1, pcx + side, l.y, u), b = corner(l.x, l.y, l.w, l.h, l.s, l.x - side, a[1], u);
+          l.a = a; l.b = b;
+          if (draw(l, a[0], a[1], b[0], b[1], dr, l.s > .5 ? dr : 0, dt, M0, M1, u)) busy = true;
+          busy = true;
+        } else if (back) {
+          /* terugschieten: de lijn loopt in LBL_BACK ms terug naar de hoek van het vlakje */
+          var kk = Math.min(1, (now - back) / LBL_BACK), ee = kk * kk;
+          if (kk < 1 && l.a && l.b) {
+            var a2 = corner(pcx, pcy, pw, ph, 1, pcx + (l.b[0] >= pcx ? 1 : -1), l.b[1], u);
+            draw(l, a2[0], a2[1], l.b[0] + (a2[0] - l.b[0]) * ee, l.b[1] + (a2[1] - l.b[1]) * ee, dr, 0, 0, null, null, u);
+            busy = true;
+          } else l.path.setAttribute('visibility', 'hidden');
+        }
+      });
+      if (!shown && back && now - back >= LBL_BACK) back = 0;
+    }
+    if (busy) raf = requestAnimationFrame(frame); else lastT = 0;
+  }
+  function show(now, fcx, fcy, pw, ph, pcx, pcy) {
+    shown = true; back = 0; t0 = now;
+    L.forEach(function (l) { l.el.classList.add('is-on'); l.s = 0; l.vx = l.vy = 0; l.k.x = l.k.v = 0; l.stuck = false; });
+    place(fcx, fcy, pw, ph);
+    var u = rem();
+    L.forEach(function (l) { var c = corner(pcx, pcy, pw, ph, 1, pcx + (l.ox >= 0 ? 1 : -1), pcy + l.oy, u); l.x = c[0]; l.y = c[1]; });
+  }
+  function hide(now) {
+    shown = false; back = now;
+    L.forEach(function (l) { l.el.classList.remove('is-on'); });
   }
   function kick() { if (!raf) raf = requestAnimationFrame(frame); }
 
