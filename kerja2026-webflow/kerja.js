@@ -4888,3 +4888,89 @@
   kick();
   if (window.ResizeObserver) { var ro = new ResizeObserver(kick); items.forEach(function (it) { ro.observe(it); }); }
 })();
+
+/* Koppen verschijnen bij scrollen (alle pagina's): de grote koppen (statements) buiten de hero verschijnen
+   per woordgroep zodra hun eerste regel in beeld komt. Zelfde beweging als de pagina-overgang: de woorden
+   gehusseld, in groepjes van 3 of 4, elk groepje abrupt op een eigen willekeurig moment binnen DUR ms.
+   Eenmalig per bezoek aan de pagina; terug naar boven scrollen verbergt ze niet opnieuw.
+   Niet in de hero (die bouwt de pagina-overgang op), niet in de footer (die heeft zijn eigen binnenkomst) en
+   niet de quote van de reviews (die wisselt zelf per woordgroep). Een kop die bij het laden al in beeld staat,
+   laat dit script met rust. Bij 'reduced motion' staan de koppen er gewoon. */
+(function () {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var SEL = '[data-word-hover], .statement_heading, .about_heading';
+  var SKIP = '.section_hero, .section_footer, footer, [data-reviews-quote]';
+  var DUR = 1000; // ms waarin alle groepjes van één kop verschijnen
+  var pending = [];
+
+  /* woorden als losse spans; bestaan ze al (woord-hover of pagina-overgang), dan die */
+  function words(block) {
+    var ws = block.querySelectorAll('.word-hover_word, .pt-word');
+    if (ws.length) return Array.prototype.slice.call(ws);
+    var out = [];
+    (function split(node) {
+      Array.prototype.slice.call(node.childNodes).forEach(function (child) {
+        if (child.nodeType === 3) {
+          var frag = document.createDocumentFragment();
+          child.textContent.split(/(\s+)/).forEach(function (part) {
+            if (!part) return;
+            if (/^\s+$/.test(part)) { frag.appendChild(document.createTextNode(part)); return; }
+            var s = document.createElement('span');
+            s.className = 'pt-word';
+            s.textContent = part;
+            frag.appendChild(s);
+            out.push(s);
+          });
+          node.replaceChild(frag, child);
+        } else if (child.nodeType === 1 && child.tagName !== 'BR') split(child);
+      });
+    })(block);
+    return out;
+  }
+  /* de eerste regel staat in beeld: de bovenkant plus één regelhoogte valt binnen het scherm */
+  function firstLineIn(el) {
+    var r = el.getBoundingClientRect();
+    if (!r.width && !r.height) return false;
+    var lh = parseFloat(getComputedStyle(el).lineHeight) || r.height;
+    return r.top + Math.min(lh, r.height) <= window.innerHeight && r.bottom > 0;
+  }
+  function show(el) {
+    var ws = words(el).slice();
+    for (var i = ws.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = ws[i]; ws[i] = ws[j]; ws[j] = t; }
+    for (var k = 0; k < ws.length;) {
+      var n = Math.random() < 0.5 ? 3 : 4;
+      (function (group) {
+        setTimeout(function () { group.forEach(function (w) { w.classList.remove('pt-hide'); }); }, Math.random() * DUR);
+      })(ws.slice(k, k + n));
+      k += n;
+    }
+  }
+  var ticking = false;
+  function check() {
+    ticking = false;
+    pending = pending.filter(function (el) {
+      if (!el.isConnected) return false;
+      if (!firstLineIn(el)) return true;
+      show(el);
+      return false;
+    });
+    if (!pending.length) { window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onScroll); }
+  }
+  function onScroll() { if (!ticking) { ticking = true; requestAnimationFrame(check); } }
+
+  function init() {
+    Array.prototype.forEach.call(document.querySelectorAll(SEL), function (el) {
+      if (el.closest(SKIP)) return;
+      if (el.parentElement && el.parentElement.closest(SEL)) return; // alleen de buitenste
+      if (firstLineIn(el)) return; // al in beeld bij het laden: zoals het was
+      words(el).forEach(function (w) { w.classList.add('pt-hide'); });
+      pending.push(el);
+    });
+    if (!pending.length) return;
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+  }
+  /* pas na de opbouw van de pagina (pagina-overgang), zodat die de woorden niet weer zichtbaar maakt */
+  if (window.kerjaBuilt) init();
+  else window.addEventListener('kerja-built', init, { once: true });
+})();
