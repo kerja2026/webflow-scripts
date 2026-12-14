@@ -4238,7 +4238,7 @@
 /* Recent work als kaartendek (Home, .section_work-cases.is-home): dezelfde binnenkomst als de Services.
    Alleen met een muis vanaf 768px (rij van drie), niet bij 'reduced motion'; eenmalig per paginabezoek.
    - de cases (.work-cases_item) liggen leeg (zonder halftone of foto) op elkaar op de plek van de eerste case,
-     de laatste bovenop. Zodra de lijst voor WD_AT (90%) in beeld is, schuiven ze naar rechts naar hun eindplek:
+     de laatste bovenop. Zodra de lijst voor WD_AT (35%) in beeld is, schuiven ze naar rechts naar hun eindplek:
      het voorste (rechtse) eerst, elk WD_DEAL ms, de volgende WD_STAGGER ms later (per frame in het script,
      easing cubic-bezier(.22,1,.36,1)).
    - tijdens het schuiven geen lijnen tussen de cases en geen bolletjes op de naden (kerja.css, is-dealing). De
@@ -4259,7 +4259,7 @@
   if (!('IntersectionObserver' in window)) return;
   var items = Array.prototype.filter.call(list.children, function (c) { return c.classList.contains('work-cases_item'); });
   if (items.length < 2 || items.length > 3) return; // één rij
-  var WD_DEAL = 1800, WD_STAGGER = 180, WD_AT = 0.9, WD_REVEAL = 1000; // ms: schuiven per case, na elkaar, halftone opbouwen
+  var WD_DEAL = 1800, WD_STAGGER = 180, WD_AT = 0.35, WD_REVEAL = 1000; // ms: schuiven per case, na elkaar, halftone opbouwen
   var NS = 'http://www.w3.org/2000/svg';
   var vis = items.map(function (it) { return it.querySelector('.work-cases_visual'); });
   if (vis.some(function (v) { return !v; })) return;
@@ -4528,7 +4528,7 @@
      (--svc-w, gemeten per vlak); in de andere vlakken weer 14rem (Webflow, max-width van .services_title)
    - alleen op desktop met een muis (MQ); tablet en mobiel: vlakken onder elkaar, tekst altijd zichtbaar
    - binnenkomst (vanaf 992px, niet bij 'reduced motion'), eenmalig per paginabezoek: de vlakken liggen leeg (zonder
-     titel, lijn en tekst) op elkaar als een kaartendek op de plek van het eerste vlak. Zodra de lijst voor DEAL_AT (90%)
+     titel, lijn en tekst) op elkaar als een kaartendek op de plek van het eerste vlak. Zodra de lijst voor DEAL_AT (35%)
      in beeld is, schuiven ze in DEAL ms naar rechts naar hun eindpositie (per frame in het script; het bovenste, rechtse vlak eerst,
      DEAL_STAGGER ms na elkaar). Tijdens het schuiven geen lijnen tussen de vlakken; de rechterlijn van het voorste vlak
      laat op elke plek waar straks twee vlakken elkaar raken een stilstaande kopie achter (lijn en de twee bolletjes;
@@ -4547,7 +4547,7 @@
   var DUR = 800;   // ms voor verschuiven, titel en tekst (was 600)
   var GROW = 5.25; // breedte van het actieve vlak t.o.v. de andere
   var TITLE = 5.625, TITLE_LH = 5.90625; // titel van het actieve vlak: 90px / 94.5px op 1512 (Figma 100px, op verzoek kleiner)
-  var DEAL = 1800, DEAL_STAGGER = 180, DEAL_AT = 0.9; // binnenkomst als kaartendek
+  var DEAL = 1800, DEAL_STAGGER = 180, DEAL_AT = 0.35; // binnenkomst als kaartendek
   var TITLE_DUR = 800; // titel en lijn per vlak (start: meteen zodra het vlak er is)
   var LAST_TITLE_AT = 410; // titel van het laatste vlak (Brand experience) niet eerder dan dit (ms na de start)
   var MQ = window.matchMedia('(min-width: 992px) and (hover: hover) and (pointer: fine)');
