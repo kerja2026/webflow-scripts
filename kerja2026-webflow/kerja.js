@@ -4893,13 +4893,13 @@
    per woordgroep zodra hun eerste regel in beeld komt. Zelfde beweging als de pagina-overgang: de woorden
    gehusseld, in groepjes van 3 of 4, elk groepje abrupt op een eigen willekeurig moment binnen DUR ms.
    Eenmalig per bezoek aan de pagina; terug naar boven scrollen verbergt ze niet opnieuw.
-   Niet in de hero (die bouwt de pagina-overgang op), niet in de footer (die heeft zijn eigen binnenkomst) en
-   niet de quote van de reviews (die wisselt zelf per woordgroep). Een kop die bij het laden al in beeld staat,
+   Ook de review (quote en naam, Home en Expertise) bij binnenkomst; daarna wisselt die zelf per woordgroep.
+   Niet in de hero (die bouwt de pagina-overgang op) en niet in de footer (die heeft zijn eigen binnenkomst). Een kop die bij het laden al in beeld staat,
    laat dit script met rust. Bij 'reduced motion' staan de koppen er gewoon. */
 (function () {
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  var SEL = '[data-word-hover], .statement_heading, .about_heading';
-  var SKIP = '.section_hero, .section_footer, footer, [data-reviews-quote]';
+  var SEL = '[data-word-hover], .statement_heading, .about_heading, [data-reviews-quote], [data-reviews-author]';
+  var SKIP = '.section_hero, .section_footer, footer';
   var DUR = 1000; // ms waarin alle groepjes van één kop verschijnen
   var pending = [];
 
