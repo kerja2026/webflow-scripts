@@ -4974,3 +4974,82 @@
   if (window.kerjaBuilt) init();
   else window.addEventListener('kerja-built', init, { once: true });
 })();
+
+/* Laatste werk volgt de cursor (Home, .hero_latest, desktop met muis vanaf 992px):
+   - in de hero volgt het vlakje de cursor met wat vertraging; het ligt met zijn midden op de cursor, zodat er
+     altijd op geklikt kan worden, en blijft altijd EDGE rem binnen het scherm
+   - rond het logo en het menu ligt een grens van GAP rem (200px bij 1512 breed). Bereikt de cursor die grens,
+     dan stopt het volgen: het vlakje remt met een ease af (EASE_STOP) en blijft staan op de laatste plek buiten
+     de grens, ook als de cursor daarna het logo of menu bereikt. Gaat de cursor weer buiten de grens, dan volgt het weer
+   - verder scrollen: het volgt nog even mee en zakt dan terug naar zijn eigen plek. Over de eerste FOLLOW_SCROLL
+     van de schermhoogte neemt het volgen geleidelijk af; daarna staat het op zijn plek
+   - terug naar de hero scrollen: het volgt weer
+   - gaat de cursor van de pagina af, dan gaat het vlakje terug naar zijn plek
+   - het vlakje ligt altijd onder het (uitgeklapte) menu (kerja.css)
+   Zonder muis, op tablet en telefoon, en bij 'reduced motion': het staat gewoon op zijn plek. */
+(function () {
+  var el = document.querySelector('.section_hero .hero_latest');
+  if (!el) return;
+  var MQ = window.matchMedia('(min-width: 992px) and (hover: hover) and (pointer: fine)');
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var EDGE = 1, GAP = 12.5;                 // rem (GAP: 200px bij 1512 breed)
+  var FOLLOW_SCROLL = 0.3;                  // deel van de schermhoogte waarover het volgen afneemt
+  var EASE = 0.12, EASE_STOP = 0.06;        // hoe snel het vlakje bijbeweegt per frame: volgen, afremmen bij de grens
+  var AVOID = '.hero_logo-link, .hero_logo-wrap, .menu_component, .menu_component.is-open .menu_list';
+  var mx = 0, my = 0, has = false;          // cursor
+  var gx = 0, gy = 0, aim = false;          // laatste plek buiten de grens (linksboven van het vlakje)
+  var stopped = false;
+  var cx = 0, cy = 0;                       // huidige verschuiving
+  var raf = 0;
+
+  function rem() { return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; }
+  /* 1 bovenaan, 0 na FOLLOW_SCROLL van de schermhoogte (zacht verloop) */
+  function weight() {
+    var p = Math.min(1, Math.max(0, window.scrollY / (FOLLOW_SCROLL * window.innerHeight)));
+    return 1 - p * p * (3 - 2 * p);
+  }
+  /* staat de cursor binnen de grens rond het logo of het menu? */
+  function inside() {
+    var g = GAP * rem(), list = document.querySelectorAll(AVOID);
+    for (var i = 0; i < list.length; i++) {
+      var r = list[i].getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      if (mx > r.left - g && mx < r.right + g && my > r.top - g && my < r.bottom + g) return true;
+    }
+    return false;
+  }
+  function frame() {
+    raf = 0;
+    if (!MQ.matches) { cx = cy = 0; el.style.transform = ''; return; }
+    var r = el.getBoundingClientRect();
+    var hx = r.left - cx, hy = r.top - cy; // eigen plek, zonder verschuiving
+    var tx = 0, ty = 0;
+    stopped = false;
+    if (has) {
+      if (inside()) stopped = true;
+      else {
+        var e = EDGE * rem();
+        gx = Math.min(window.innerWidth - e - r.width, Math.max(e, mx - r.width / 2));
+        gy = Math.min(window.innerHeight - e - r.height, Math.max(e, my - r.height / 2));
+        aim = true;
+      }
+      if (aim) { var w = weight(); tx = (gx - hx) * w; ty = (gy - hy) * w; }
+    }
+    var k = stopped ? EASE_STOP : EASE;
+    cx += (tx - cx) * k; cy += (ty - cy) * k;
+    if (Math.abs(tx - cx) < 0.3 && Math.abs(ty - cy) < 0.3) { cx = tx; cy = ty; }
+    el.style.transform = (cx || cy) ? 'translate3d(' + cx.toFixed(1) + 'px,' + cy.toFixed(1) + 'px,0)' : '';
+    if (cx !== tx || cy !== ty) raf = requestAnimationFrame(frame);
+  }
+  function kick() { if (!raf) raf = requestAnimationFrame(frame); }
+
+  document.addEventListener('pointermove', function (e) {
+    if (e.pointerType !== 'mouse') return;
+    has = true;
+    mx = e.clientX; my = e.clientY;
+    kick();
+  }, { passive: true });
+  document.documentElement.addEventListener('mouseleave', function () { has = false; aim = false; kick(); });
+  window.addEventListener('scroll', kick, { passive: true });
+  window.addEventListener('resize', kick);
+})();

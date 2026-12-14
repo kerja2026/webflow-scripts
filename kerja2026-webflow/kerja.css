@@ -607,3 +607,7 @@ html.kerja-shell body > :not(.kerja-shell_frame) { display: none !important; }
   }
   .hero_latest { width: calc(14.1875rem * var(--hero-k, 1)); }
 }
+
+/* Laatste werk volgt de cursor op Home (script): het vlakje ligt altijd onder het (uitgeklapte) menu (z-index 100) */
+.section_hero .hero_latest { position: relative; z-index: 1; }
+.menu_component { z-index: 100; }
