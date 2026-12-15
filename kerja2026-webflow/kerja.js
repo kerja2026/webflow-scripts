@@ -5663,3 +5663,38 @@
   measure(); render(); go();
   raf = requestAnimationFrame(frame);
 })();
+
+/* Connect past boven het menu: het menu staat vast onderin beeld. Ligt de onderkant van de tekst in de hero
+   ([data-connect-hands] + .hero_intro) minder dan GAP rem boven de menuknop, dan schuiven handen en tekst samen
+   omhoog (--connect-shift op .section_hero, kerja.css), tot er GAP rem tussen zit. Alleen vanaf 992px. */
+(function () {
+  var hands = document.querySelector('[data-connect-hands]');
+  if (!hands) return;
+  var hero = hands.closest('.section_hero') || hands.parentElement, intro = hero.querySelector('.hero_intro');
+  if (!intro) return;
+  var GAP = 5.625; // rem (90px op 1512)
+  function rem() { return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; }
+  function menuTop() {
+    var menu = document.querySelector('.menu_component');
+    if (!menu) return window.innerHeight;
+    var best = null;
+    Array.prototype.forEach.call(menu.querySelectorAll('.menu_cell-frame'), function (f) {
+      var r = (f.parentElement || f).getBoundingClientRect();
+      if (r.height && (!best || r.bottom > best.bottom)) best = r;
+    });
+    return best ? best.top : menu.getBoundingClientRect().top;
+  }
+  function fit() {
+    if (!window.matchMedia('(min-width: 992px)').matches) { hero.style.removeProperty('--connect-shift'); return; }
+    hero.style.setProperty('--connect-shift', '0px');
+    var y = window.scrollY || window.pageYOffset || 0;
+    var bottom = intro.getBoundingClientRect().bottom + y, limit = menuTop() + y - GAP * rem();
+    var shift = Math.max(0, bottom - limit);
+    hero.style.setProperty('--connect-shift', shift.toFixed(1) + 'px');
+  }
+  fit();
+  window.addEventListener('load', fit);
+  window.addEventListener('kerja-built', fit);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+  var rt = 0; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(fit, 80); });
+})();

@@ -657,3 +657,5 @@ html.kerja-shell body > :not(.kerja-shell_frame) { display: none !important; }
 .connect-mail_label .menu_cell-frame { background-color: var(--bright-blue); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .connect-mail_text { position: relative; z-index: 1; }
 @media (max-width: 991px) { .connect-mail_label { font-size: 1.125rem; height: 2.75rem; padding: 0 1.25rem; } }
+/* Connect: handen en tekst samen omhoog als de tekst anders achter de vaste menuknop valt (script: Connect past boven het menu) */
+.section_hero [data-connect-hands], .section_hero .hero_intro.is-connect { translate: 0 calc(-1 * var(--connect-shift, 0px)); }
