@@ -5320,19 +5320,30 @@
 })();
 
 /* Handen op Connect ([data-connect-hands] in de hero, met data-hands-left en data-hands-right: de linker- en de
-   rechterhand van De schepping van Adam, elk los op een witte achtergrond, als Webflow-asset): de twee handen staan
-   als halftone (zelfde ringen als de cases) over de volle breedte en bewegen naar elkaar toe. Het raster van bolletjes
-   staat stil; de handen schuiven erdoorheen.
-   - start: elke hand START van de breedte naar buiten; in DUR ms (ease-in-out) naar de eindplek, tot de vingertoppen
-     bijna raken. Eenmalig per paginabezoek, zodra de pagina is opgebouwd (kerja-built) en de handen in beeld zijn.
-   - PITCH bolletjes over de breedte; de kleur van de bolletjes is de tekstkleur van [data-connect-hands] (var(--light)).
-   - bij 'reduced motion' of als WebGL ontbreekt: meteen de eindstand (zonder WebGL blijven de handen weg). */
+   rechterhand van De schepping van Adam, elk los op een witte achtergrond): de twee handen staan als halftone (zelfde
+   ringen als de cases, PITCH bolletjes over de breedte) over de volle breedte. Elk bolletje is een los deeltje.
+   - binnenkomen: elk bolletje begint recht boven zijn plek, op een willekeurige hoogte boven het beeld, en valt, met een eigen willekeurige
+     vertraging (IN_SPREAD s), in IN_LEN s naar zijn plek; hard vertrek, zacht remmen zonder doorschieten, en het
+     groeit daarbij op met een plop (POP). FAR: hoe ver boven het beeld de startplekken kunnen
+     liggen (in hoogtes van de handen).
+     Start eenmalig per paginabezoek, zodra de pagina is opgebouwd (kerja-built) en de handen in beeld zijn.
+   - rafels: een deel van de bolletjes (FRAY_MIN tot FRAY_MAX, meer aan de lichte randen) haalt zijn plek niet en
+     blijft FRAY_H (in hoogtes van de handen) boven de hand hangen, licht zwevend (FLOAT van de breedte).
+   - cursor: staat een bolletje op zijn plek, dan duwt de cursor het weg (binnen PUSH_R van de breedte, kracht
+     PUSH); is de cursor weg, dan veert het terug naar zijn plek (veer SPRING_K, demping SPRING_D). Niet bij touch.
+   - scrollen naar beneden: de bolletjes vliegen terug naar hun plek boven het beeld (tegengestelde richting), gekoppeld
+     aan de scroll (OUT_LEN van de hoogte van de handen); terugscrollen zet ze weer in elkaar.
+   - de kleur van de bolletjes is de tekstkleur van [data-connect-hands] (var(--light)).
+   - buiten beeld of in een verborgen tab staat de lus stil. Bij 'reduced motion': meteen de eindstand, geen scroll-
+     effect. Zonder WebGL blijven de handen weg. */
 (function () {
   var box = document.querySelector('[data-connect-hands]');
   if (!box) return;
   var SRC_L = box.getAttribute('data-hands-left'), SRC_R = box.getAttribute('data-hands-right');
   if (!SRC_L || !SRC_R) return;
-  var DUR = 2600, START = 0.17, PITCH = 140, EDGE = 0.03;
+  var PITCH = 200, EDGE = 0.03;
+  var IN_SPREAD = .45, IN_LEN = .85, OUT_SPREAD = .25, OUT_LEN = .5, SCROLL_EASE = .22, FAR = 1.4, POP = .8,
+    PUSH_R = .07, PUSH = 3.2, SPRING_K = 34, SPRING_D = 7, FRAY_MIN = .015, FRAY_MAX = .09, FRAY_H = .14, FLOAT = .003;
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var cv = document.createElement('canvas');
   cv.setAttribute('aria-hidden', 'true');
@@ -5340,84 +5351,181 @@
   box.appendChild(cv);
   var gl = cv.getContext('webgl', { premultipliedAlpha: true, alpha: true });
   if (!gl) return;
-  var FS = [
-    'precision highp float;uniform sampler2D tl;uniform sampler2D tr;uniform vec3 paper;uniform vec2 res;uniform float cellpx;uniform float ol;uniform float orr;varying vec2 v;',
-    'float h(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}',
-    'float n(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}',
-    'float fbm(vec2 q){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*n(q);q=q*2.03+17.;a*=.5;}return s;}',
-    'float lum(sampler2D t,vec2 u){if(u.x<0.||u.x>1.)return 1.;return dot(texture2D(t,vec2(u.x,1.-u.y)).rgb,vec3(.299,.587,.114));}',
-    'void main(){vec2 px=(v-.5)*res;float cell=max(cellpx,1.);float ca=.7071;mat2 R=mat2(ca,-ca,ca,ca);mat2 Ri=mat2(ca,ca,-ca,ca);',
-    ' vec2 ci=floor(R*px/cell)+.5;vec2 cpx=Ri*ci*cell;vec2 f=R*(px-cpx)/cell;float aa=1.2/cell;vec2 cc=cpx/res+.5;',
-    ' float l=min(lum(tl,vec2(cc.x-ol,cc.y)),lum(tr,vec2(cc.x-orr,cc.y)));float dk=clamp((1.-l-.32)*1.6,0.,1.);',
-    ' vec2 cq=vec2(cc.x*res.x/res.y,cc.y);float ed=min(min(cc.x,1.-cc.x),min(cc.y,1.-cc.y));float en=ed+(fbm(cq*5.+9.)-.5)*.1;',
-    ' float fall=smoothstep(0.,' + EDGE.toFixed(3) + ',en);dk*=mix(.3,1.,fall);float keep=step(h(ci+4.),fall*1.25);',
-    ' float rad=.14+.34*dk;float wid=.06+.14*dk;float dd=length(f);',
-    ' float ring=smoothstep(rad-wid*.5-aa,rad-wid*.5,dd)*(1.-smoothstep(rad+wid*.5,rad+wid*.5+aa,dd));',
-    ' float fill=(1.-smoothstep(rad-aa,rad,dd))*smoothstep(.82,1.,dk);',
-    ' float cov=max(ring,fill)*step(.03,dk)*keep;gl_FragColor=vec4(paper*cov,cov);}'
+
+  var VS = [
+    'attribute vec2 tg;attribute vec2 st;attribute vec4 mt;attribute vec2 of;',
+    'uniform float tin;uniform float so;uniform float cellpx;uniform float asp;',
+    'varying float vr;varying float vw;varying float vs;varying float vdk;',
+    'void main(){',
+    ' float a=clamp((tin-mt.z)/' + IN_LEN.toFixed(3) + ',0.,1.);a=1.-pow(1.-a,4.);',
+    ' float o=clamp((so-mt.w)/' + (1 - OUT_SPREAD).toFixed(3) + ',0.,1.);o=1.-pow(1.-o,3.);',
+    ' float k=a*(1.-o);',
+    ' vec2 p=tg+st*(1.-k)+of*k+vec2(0.,mt.y*' + FLOAT.toFixed(4) + '*sin(tin*.9+mt.z*40.)*k);',
+    ' gl_Position=vec4(p.x*2.-1.,1.-p.y/asp*2.,0.,1.);',
+    ' float g=smoothstep(0.,1.,k);g*=1.+' + POP.toFixed(2) + '*sin(3.1416*g);',
+    ' vdk=mt.x;vr=cellpx*(.10+.24*mt.x)*g;vw=cellpx*(.05+.10*mt.x)*g;',
+    ' vs=2.*(vr+vw*.5)+3.;gl_PointSize=vs;}'
   ].join('\n');
-  var VS = 'attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0,1);}';
+  var FS = [
+    'precision mediump float;uniform vec3 paper;varying float vr;varying float vw;varying float vs;varying float vdk;',
+    'void main(){float dd=length(gl_PointCoord-.5)*vs;',
+    ' float ring=smoothstep(vr-vw*.5-1.,vr-vw*.5,dd)*(1.-smoothstep(vr+vw*.5,vr+vw*.5+1.,dd));',
+    ' float fill=(1.-smoothstep(vr-1.,vr,dd))*smoothstep(.82,1.,vdk);',
+    ' float cov=max(ring,fill)*step(.25,vr);gl_FragColor=vec4(paper*cov,cov);}'
+  ].join('\n');
   function sh(t, s) { var o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; }
   var pr = gl.createProgram();
   gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr);
   if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return;
   gl.useProgram(pr);
-  var buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-  var ap = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(ap); gl.vertexAttribPointer(ap, 2, gl.FLOAT, false, 0, 0);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   var U = {};
-  ['tl', 'tr', 'paper', 'res', 'cellpx', 'ol', 'orr'].forEach(function (k) { U[k] = gl.getUniformLocation(pr, k); });
-  gl.uniform1i(U.tl, 0); gl.uniform1i(U.tr, 1);
+  ['tin', 'so', 'cellpx', 'asp', 'paper'].forEach(function (k) { U[k] = gl.getUniformLocation(pr, k); });
+
+  /* de bolletjes: een 45°-raster over het vlak; per bolletje de donkerte van de handen op die plek */
+  function rnd(a, b) { var s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); }
+  function noise(x, y) {
+    var i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j;
+    fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+    var a = rnd(i, j), b = rnd(i + 1, j), c = rnd(i, j + 1), d = rnd(i + 1, j + 1);
+    return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+  }
+  function fbm(x, y) { var s = 0, a = .5; for (var i = 0; i < 4; i++) { s += a * noise(x, y); x = x * 2.03 + 17; y = y * 2.03 + 17; a *= .5; } return s; }
+  function pixels(im) {
+    var c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
+    var x = c.getContext('2d'); x.drawImage(im, 0, 0);
+    return { w: c.width, h: c.height, d: x.getImageData(0, 0, c.width, c.height).data };
+  }
+  function lum(p, u, v) {
+    if (u < 0 || u >= 1 || v < 0 || v >= 1) return 1;
+    var i = ((v * p.h | 0) * p.w + (u * p.w | 0)) * 4;
+    return (p.d[i] * .299 + p.d[i + 1] * .587 + p.d[i + 2] * .114) / 255;
+  }
+  var asp = 1, count = 0, TG = null, OF = null, VE = null, ofBuf = null;
+  function build(pl, pr2) {
+    asp = pl.h / pl.w;
+    var cell = 1 / PITCH, ca = Math.SQRT1_2, n = Math.ceil((1 + asp) * PITCH * .75) + 2;
+    var tg = [], st = [], mt = [];
+    for (var qx = -n; qx < n; qx++) for (var qy = -n; qy < n; qy++) {
+      var cx = qx + .5, cy = qy + .5;
+      var X = .5 + ca * (cx - cy) * cell, Y = asp / 2 + ca * (cx + cy) * cell, v = Y / asp;
+      if (X < 0 || X > 1 || v < 0 || v > 1) continue;
+      var ll = lum(pl, X, v), lr = lum(pr2, X, v), l = Math.min(ll, lr);
+      var dk = Math.min(1, Math.max(0, (1 - l - .32) * 1.6));
+      if (dk < .03) continue;
+      var ed = Math.min(X, 1 - X, v, 1 - v) + (fbm(X / asp * 5 + 9, v * 5 + 9) - .5) * .1;
+      var fall = Math.min(1, Math.max(0, ed / EDGE)); fall = fall * fall * (3 - 2 * fall);
+      dk *= .3 + .7 * fall;
+      if (dk < .03 || rnd(qx + 4, qy + 4) >= fall * 1.25) continue;
+      var r2 = rnd(qx * 3.1 + 7, qy * .7 + 1), r3 = rnd(qx + 11, qy + 13), r4 = rnd(qx * .3 + 2, qy * 5.1 + 9);
+      var fr = rnd(qx * 2.9 + 6, qy * 1.3 + 8) < FRAY_MIN + (FRAY_MAX - FRAY_MIN) * (1 - dk) ? 1 : 0;
+      var Yt = Y - fr * (.02 + rnd(qx + 21, qy + 3) * FRAY_H) * asp;
+      tg.push(X, Yt);
+      st.push(0, -(.12 + r2 * FAR) * asp - Yt);
+      mt.push(dk, fr, r3 * IN_SPREAD, r4 * OUT_SPREAD);
+    }
+    count = tg.length / 2;
+    TG = new Float32Array(tg); OF = new Float32Array(tg.length); VE = new Float32Array(tg.length);
+    [['tg', tg, 2], ['st', st, 2], ['mt', mt, 4]].forEach(function (a) {
+      var b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(a[1]), gl.STATIC_DRAW);
+      var loc = gl.getAttribLocation(pr, a[0]); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, a[2], gl.FLOAT, false, 0, 0);
+    });
+    ofBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, ofBuf); gl.bufferData(gl.ARRAY_BUFFER, OF, gl.DYNAMIC_DRAW);
+    var lo = gl.getAttribLocation(pr, 'of'); gl.enableVertexAttribArray(lo); gl.vertexAttribPointer(lo, 2, gl.FLOAT, false, 0, 0);
+    gl.uniform1f(U.asp, asp);
+  }
+
+  /* cursor: wegduwen en terugveren (per bolletje een verschuiving met snelheid) */
+  var mx = -9, my = -9, moving = false;
+  window.addEventListener('pointermove', function (e) {
+    if (e.pointerType === 'touch') return;
+    var r = box.getBoundingClientRect();
+    mx = (e.clientX - r.left) / r.width; my = (e.clientY - r.top) / r.width;
+  }, { passive: true });
+  document.addEventListener('pointerleave', function () { mx = my = -9; });
+  window.addEventListener('blur', function () { mx = my = -9; });
+  function physics(dt, on) {
+    if (!OF) return;
+    var cx = on ? mx : -9, cy = on ? my : -9, R = PUSH_R, R2 = R * R, damp = Math.exp(-SPRING_D * dt), act = false;
+    for (var i = 0, n = OF.length; i < n; i += 2) {
+      var ox = OF[i], oy = OF[i + 1], vx = VE[i], vy = VE[i + 1];
+      var dx = TG[i] + ox - cx, dy = TG[i + 1] + oy - cy, d2 = dx * dx + dy * dy;
+      if (d2 < R2 && d2 > 1e-10) {
+        var d = Math.sqrt(d2), f = (1 - d / R); f = PUSH * f * f / d;
+        vx += dx * f * dt; vy += dy * f * dt;
+      } else if (ox === 0 && oy === 0 && vx === 0 && vy === 0) continue;
+      vx = (vx - ox * SPRING_K * dt) * damp; vy = (vy - oy * SPRING_K * dt) * damp;
+      ox += vx * dt; oy += vy * dt;
+      if (Math.abs(ox) + Math.abs(oy) + Math.abs(vx) + Math.abs(vy) < 1e-5) ox = oy = vx = vy = 0; else act = true;
+      OF[i] = ox; OF[i + 1] = oy; VE[i] = vx; VE[i + 1] = vy;
+    }
+    if (act || moving) { gl.bindBuffer(gl.ARRAY_BUFFER, ofBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, OF); }
+    moving = act;
+  }
+
   function paper() {
     var m = (getComputedStyle(box).color || '').match(/[\d.]+/g) || [234, 227, 218];
     gl.uniform3f(U.paper, m[0] / 255, m[1] / 255, m[2] / 255);
   }
-  var k = reduce ? 1 : 0, loaded = 0, played = false, raf = 0;
-  function tex(unit, src) {
-    var im = new Image();
-    im.crossOrigin = 'anonymous';
-    im.onload = function () {
-      var t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
-      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, im);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      if (++loaded === 2) { size(); draw(); go(); }
-    };
-    im.src = src;
-  }
   function size() {
     var r = box.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2);
     cv.width = Math.max(1, Math.round(r.width * d)); cv.height = Math.max(1, Math.round(r.height * d));
-    gl.viewport(0, 0, cv.width, cv.height);
-    gl.uniform2f(U.res, cv.width, cv.height); gl.uniform1f(U.cellpx, cv.width / PITCH);
+    gl.viewport(0, 0, cv.width, cv.height); gl.uniform1f(U.cellpx, cv.width / PITCH);
   }
+  /* scroll: 0 bovenaan, 1 als de pagina OUT_LEN van de hoogte van de handen is gescrold */
+  function scrollTarget() {
+    if (reduce) return 0;
+    var y = window.scrollY || window.pageYOffset || 0, h = box.getBoundingClientRect().height || 1;
+    return Math.min(1, Math.max(0, y / (h * OUT_LEN)));
+  }
+  var ready = false, played = false, vis = false, raf = 0, t = reduce ? 99 : 0, t0 = 0, so = 0;
   function draw() {
-    if (loaded < 2) return;
+    if (!ready) return;
     paper();
-    gl.uniform1f(U.ol, -START * (1 - k)); gl.uniform1f(U.orr, START * (1 - k));
-    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.uniform1f(U.tin, played ? t : -1); gl.uniform1f(U.so, so);
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.drawArrays(gl.POINTS, 0, count);
   }
-  function ease(x) { return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; }
+  function loop(now) {
+    raf = 0;
+    if (!vis || document.hidden) return;
+    if (!t0) t0 = now - t * 1000;
+    var prev = t; t = (now - t0) / 1000;
+    so += (scrollTarget() - so) * SCROLL_EASE;
+    physics(Math.min(.033, Math.max(0, t - prev)), t > IN_SPREAD + IN_LEN && so < .02);
+    draw();
+    raf = requestAnimationFrame(loop);
+  }
+  function run() { if (played && !reduce && vis && !document.hidden && !raf) { t0 = 0; raf = requestAnimationFrame(loop); } }
   function play() {
     if (played) return; played = true;
-    if (reduce) { k = 1; draw(); return; }
-    var t0 = 0;
-    (function frame(now) {
-      if (!t0) t0 = now;
-      var q = Math.min(1, (now - t0) / DUR);
-      k = ease(q); draw();
-      if (q < 1) raf = requestAnimationFrame(frame);
-    })(performance.now());
+    if (reduce) { draw(); return; }
+    t = 0; so = scrollTarget(); run();
   }
+  /* opnieuw binnenkomen (voor de preview / testen) */
+  box.kerjaHandsReplay = function () { if (reduce || !ready) return; played = true; t = 0; t0 = 0; run(); };
+
   /* pas na de opbouw van de pagina en als de handen in beeld zijn */
   var built = !!window.kerjaBuilt, seen = false;
-  function go() { if (built && seen && loaded === 2) play(); }
+  function go() { if (built && seen && ready) play(); }
   if (!built) window.addEventListener('kerja-built', function () { built = true; go(); }, { once: true });
   if ('IntersectionObserver' in window) {
-    new IntersectionObserver(function (es) { if (es[0].isIntersecting) { seen = true; go(); } }).observe(box);
-  } else seen = true;
-  window.addEventListener('resize', function () { if (loaded === 2) { size(); draw(); } });
+    new IntersectionObserver(function (es) { vis = es[0].isIntersecting; if (vis) { seen = true; go(); run(); } }).observe(box);
+  } else seen = vis = true;
+  document.addEventListener('visibilitychange', run);
+  window.addEventListener('resize', function () { if (ready) { size(); draw(); } });
   window.addEventListener('pageshow', function (e) { if (e.persisted) draw(); });
-  tex(0, SRC_L); tex(1, SRC_R);
+
+  var ims = [], n = 0;
+  [SRC_L, SRC_R].forEach(function (src, i) {
+    var im = new Image(); im.crossOrigin = 'anonymous';
+    im.onload = function () {
+      ims[i] = im;
+      if (++n < 2) return;
+      try { build(pixels(ims[0]), pixels(ims[1])); } catch (err) { return; }
+      ready = true; size(); draw(); go();
+    };
+    im.src = src;
+  });
 })();
