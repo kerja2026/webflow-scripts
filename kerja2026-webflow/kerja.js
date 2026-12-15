@@ -5425,6 +5425,18 @@
       mt.push(dk, fr, r3 * IN_SPREAD, r4 * OUT_SPREAD);
     }
     count = tg.length / 2;
+    /* bovenrand van de handen per kolom (voor het e-maillabel): kleinste Y (breedte-eenheden) van niet-rafelende bolletjes */
+    var top = new Float32Array(100).fill(asp);
+    for (var j = 0; j < count; j++) if (mt[j * 4 + 1] === 0 && mt[j * 4] > .15) {
+      var col = Math.min(99, Math.max(0, tg[j * 2] * 100 | 0));
+      if (tg[j * 2 + 1] < top[col]) top[col] = tg[j * 2 + 1];
+    }
+    /* box.kerjaHandsTop(u0, u1): bovenrand van de handen tussen u0 en u1 (deel van de breedte), als deel van de hoogte */
+    box.kerjaHandsTop = function (u0, u1) {
+      var m = asp, a0 = Math.max(0, u0 * 100 | 0), a1 = Math.min(99, u1 * 100 | 0);
+      for (var c = a0; c <= a1; c++) if (top[c] < m) m = top[c];
+      return m / asp;
+    };
     TG = new Float32Array(tg); OF = new Float32Array(tg.length); VE = new Float32Array(tg.length);
     [['tg', tg, 2], ['st', st, 2], ['mt', mt, 4]].forEach(function (a) {
       var b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
@@ -5528,4 +5540,126 @@
     };
     im.src = src;
   });
+})();
+
+/* E-maillabel op Connect ([data-connect-mail] in de hero, over de hele hero, met de link a.connect-mail_label; de lijn,
+   het bolletje en het kader maakt het script). Het kleine bolletje (dot) staat bij de vingertop van de linkerhand, op
+   data-mail-dot-x / data-mail-dot-y procent van de handen ([data-connect-hands]).
+   - schieten: als de pagina geladen is en de handen staan (WAIT s na kerja-built + load), schiet het label uit het
+     bolletje naar een willekeurige plek boven de handen (nooit eronder), op een veer die iets doorschiet.
+   - zweven: daarna zweeft het label rustig rond die plek (FLOAT_X / FLOAT_Y rem).
+   - cursor: komt de cursor binnen REACH rem van de vaste plek van het label, dan volgt het label de cursor; gaat de
+     cursor verder dan REACH van die plek weg, dan laat het label meteen los en veert het terug.
+   - scrollen naar beneden (meer dan BACK_AT van de hoogte van de handen): het label veert terug in het bolletje en
+     verdwijnt; het bolletje vliegt mee omhoog met de halftone (zelfde scrollkoppeling als de handen: OUT_LEN,
+     SCROLL_EASE, OUT_DELAY).
+   - terugscrollen: eerst komt het bolletje terug op zijn plek; pas als het daar staat schiet het label er weer uit.
+   - de lijn loopt van het bolletje naar de dichtstbijzijnde hoek van het label. */
+(function () {
+  var layer = document.querySelector('[data-connect-mail]'), hands = document.querySelector('[data-connect-hands]');
+  if (!layer || !hands) return;
+  var label = layer.querySelector('.connect-mail_label');
+  if (!label) return;
+  /* opbouw: lijn + bolletje (svg) en het kader van het label (zelfde classes als de menuknop) */
+  var NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('class', 'connect-mail_lines'); svg.setAttribute('aria-hidden', 'true');
+  var line = document.createElementNS(NS, 'line'), dotEl = document.createElementNS(NS, 'circle');
+  dotEl.setAttribute('class', 'connect-mail_dot'); dotEl.setAttribute('r', '3.5');
+  svg.appendChild(line); svg.appendChild(dotEl); layer.insertBefore(svg, layer.firstChild);
+  var txt = label.textContent;
+  label.innerHTML = '<div class="menu_cell-frame"></div><div class="menu_cell-dot is-tl"></div><div class="menu_cell-dot is-tr"></div>' +
+    '<div class="menu_cell-dot is-bl"></div><div class="menu_cell-dot is-br"></div><span class="connect-mail_text"></span>';
+  label.querySelector('.connect-mail_text').textContent = txt;
+  var WAIT = 1.3, REACH = 25, FLOAT_X = .7, FLOAT_Y = .45, HZ = 2.2, DAMP = .42, FOLLOW_HZ = 3.2, FOLLOW_DAMP = .9;
+  var BACK_AT = .02, BACK_HZ = 3, BACK_DAMP = .85, OUT_LEN = .5, OUT_DELAY = .06, OUT_SPREAD = .25, SCROLL_EASE = .22, TOP_MIN = 9, GAP_ABOVE = 2.5, SIDE = 2.5;
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function rem() { return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; }
+  var lw = 0, lh = 0, dot = { x: 0, y: 0 }, home = { x: 0, y: 0 }, p = { x: 0, y: 0 }, v = { x: 0, y: 0 };
+  var fx = Math.random(), fy = Math.random(), seedX = Math.random() * 6, seedY = Math.random() * 6;
+  function measure() {
+    var L = layer.getBoundingClientRect(), H = hands.getBoundingClientRect();
+    dot.x = H.left - L.left + H.width * parseFloat(layer.getAttribute('data-mail-dot-x') || 46.7) / 100;
+    dot.y = H.top - L.top + H.height * parseFloat(layer.getAttribute('data-mail-dot-y') || 44.7) / 100;
+    lw = label.offsetWidth; lh = label.offsetHeight;
+    var r = rem(), minY = TOP_MIN * r + lh / 2, minX = SIDE * r + lw / 2, maxX = L.width - SIDE * r - lw / 2;
+    /* willekeurige plek boven de handen: het hele label ligt boven de bovenrand van de handen (GAP_ABOVE rem ertussen) */
+    var best = null;
+    for (var k = 0; k < 40; k++) {
+      var x = minX + (maxX - minX) * (k ? Math.random() : fx), maxY = dot.y - GAP_ABOVE * r - lh / 2;
+      if (hands.kerjaHandsTop) {
+        var u0 = (x - lw / 2 - (H.left - L.left)) / H.width, u1 = (x + lw / 2 - (H.left - L.left)) / H.width;
+        maxY = Math.min(maxY, H.top - L.top + H.height * hands.kerjaHandsTop(u0, u1) - GAP_ABOVE * r - lh / 2);
+      }
+      if (maxY >= minY) { best = { x: x, y: minY + (maxY - minY) * fy }; break; }
+    }
+    if (!best) best = { x: Math.min(maxX, Math.max(minX, dot.x + 12 * r)), y: minY };
+    home.x = best.x; home.y = best.y;
+    dotEl.setAttribute('cx', dot.x); dotEl.setAttribute('cy', dot.y);
+  }
+  var mx = -1e4, my = -1e4;
+  window.addEventListener('pointermove', function (e) {
+    if (e.pointerType === 'touch') return;
+    var L = layer.getBoundingClientRect(); mx = e.clientX - L.left; my = e.clientY - L.top;
+  }, { passive: true });
+  document.addEventListener('pointerleave', function () { mx = my = -1e4; });
+  var state = 'wait', t = 0, last = 0, raf = 0, scale = 0, so = 0, lift = 0, tucked = false;
+  function near() {
+    var dx = Math.max(Math.abs(mx - home.x) - lw / 2, 0), dy = Math.max(Math.abs(my - home.y) - lh / 2, 0);
+    return Math.sqrt(dx * dx + dy * dy) <= REACH * rem();
+  }
+  function step(dt, tx, ty, hz, damp) {
+    var w = 2 * Math.PI * hz;
+    v.x += (w * w * (tx - p.x) - 2 * damp * w * v.x) * dt; v.y += (w * w * (ty - p.y) - 2 * damp * w * v.y) * dt;
+    p.x += v.x * dt; p.y += v.y * dt;
+  }
+  function render() {
+    label.style.opacity = scale > 0 ? 1 : 0;
+    label.style.transform = 'translate(' + (p.x - lw / 2) + 'px,' + (p.y - lh / 2 + lift) + 'px) scale(' + scale + ')';
+    /* hoek van het label het dichtst bij het bolletje */
+    var cx = p.x + (dot.x < p.x ? -1 : 1) * lw / 2 * scale, cy = p.y + (dot.y < p.y ? -1 : 1) * lh / 2 * scale;
+    dotEl.setAttribute('cy', dot.y + lift);
+    line.setAttribute('x1', dot.x); line.setAttribute('y1', dot.y + lift); line.setAttribute('x2', cx); line.setAttribute('y2', cy + lift);
+    line.style.opacity = scale > 0 ? 1 : 0;
+  }
+  function frame(now) {
+    raf = requestAnimationFrame(frame);
+    var dt = last ? Math.min(.033, (now - last) / 1000) : 0; last = now; t += dt;
+    if (state !== 'fly') return;
+    var hh = hands.getBoundingClientRect().height || 1, y = window.scrollY || window.pageYOffset || 0;
+    so += ((reduce ? 0 : Math.min(1, y / (hh * OUT_LEN))) - so) * SCROLL_EASE;
+    var o = Math.min(1, Math.max(0, (so - OUT_DELAY) / (1 - OUT_SPREAD))); o = 1 - Math.pow(1 - o, 3);
+    lift = -o * (dot.y + 1.6 * hh);
+    if (!reduce && y > BACK_AT * hh) {
+      tucked = true;
+      step(dt, dot.x, dot.y, BACK_HZ, BACK_DAMP);
+      var d = Math.sqrt((p.x - dot.x) * (p.x - dot.x) + (p.y - dot.y) * (p.y - dot.y));
+      scale = Math.min(scale, d / (4 * rem())); if (scale < .02) scale = 0;
+      render(); return;
+    }
+    if (tucked) {
+      if (o > .002 || so > .004) { scale = 0; render(); return; }   /* wacht tot bolletje en handen terug op hun plek staan */
+      tucked = false; p.x = dot.x; p.y = dot.y; v.x = v.y = 0; scale = 0;
+    }
+    scale = Math.min(1, scale + dt * 5);
+    if (!reduce && near()) step(dt, mx, my, FOLLOW_HZ, FOLLOW_DAMP);
+    else {
+      var fxo = reduce ? 0 : Math.sin(t * .55 + seedX) * FLOAT_X * rem(), fyo = reduce ? 0 : Math.sin(t * .8 + seedY) * FLOAT_Y * rem();
+      step(dt, home.x + fxo, home.y + fyo, HZ, DAMP);
+    }
+    render();
+  }
+  function launch() {
+    measure(); p.x = dot.x; p.y = dot.y; v.x = v.y = 0; scale = 0; t = 0;
+    if (reduce) { p.x = home.x; p.y = home.y; scale = 1; }
+    state = 'fly'; render();
+  }
+  layer.kerjaMailReplay = function () { state = 'wait'; scale = 0; render(); fx = Math.random(); fy = Math.random(); setTimeout(launch, WAIT * 1000); };
+  window.addEventListener('resize', function () { var ox = home.x, oy = home.y; measure(); p.x += home.x - ox; p.y += home.y - oy; render(); });
+  /* pas na volledig laden en de opbouw van de pagina, en als de handen staan */
+  var loaded = document.readyState === 'complete', built = !!window.kerjaBuilt, timer = 0;
+  function go() { if (loaded && built && !timer) timer = setTimeout(launch, (reduce ? 0 : WAIT) * 1000); }
+  if (!loaded) window.addEventListener('load', function () { loaded = true; go(); }, { once: true });
+  if (!built) window.addEventListener('kerja-built', function () { built = true; go(); }, { once: true });
+  measure(); render(); go();
+  raf = requestAnimationFrame(frame);
 })();

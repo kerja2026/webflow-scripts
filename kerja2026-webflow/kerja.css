@@ -644,3 +644,16 @@ html.kerja-shell body > :not(.kerja-shell_frame) { display: none !important; }
   [data-services-grid] .services_text { left: 2.375rem; bottom: 2.5rem; width: 38rem; }
 }
 
+/* Connect, e-maillabel (script: e-maillabel op Connect): het label schiet uit het bolletje bij de vingertop,
+   aan een lijn van 1px. Kader met de classes van de menuknop (.menu_cell-frame, .menu_cell-dot), effen
+   achtergrond in de paginakleur binnen de lijnen. */
+.connect-mail_layer { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
+.connect-mail_lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.connect-mail_lines line { stroke: var(--light); stroke-width: 1; }
+.connect-mail_dot { fill: var(--bright-blue); stroke: var(--light); stroke-width: 1; }
+.connect-mail_label { position: absolute; left: 0; top: 0; display: flex; align-items: center; height: 3.125rem;
+  padding: 0 1.875rem; color: var(--light); font-size: 1.375rem; line-height: 1; white-space: nowrap; text-decoration: none;
+  pointer-events: auto; opacity: 0; transform-origin: 50% 50%; will-change: transform; }
+.connect-mail_label .menu_cell-frame { background-color: var(--bright-blue); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.connect-mail_text { position: relative; z-index: 1; }
+@media (max-width: 991px) { .connect-mail_label { font-size: 1.125rem; height: 2.75rem; padding: 0 1.25rem; } }
