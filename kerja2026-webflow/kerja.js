@@ -4900,7 +4900,7 @@
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   var SEL = '[data-word-hover], .statement_heading, .about_heading, [data-reviews-quote], [data-reviews-author]';
   var SKIP = '.section_hero, .section_footer, footer';
-  var DUR = 1000; // ms waarin alle groepjes van één kop verschijnen
+  var DUR = 750; // ms waarin alle groepjes van één kop verschijnen
   var pending = [];
 
   /* woorden als losse spans; bestaan ze al (woord-hover of pagina-overgang), dan die */
