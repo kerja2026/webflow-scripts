@@ -2020,6 +2020,7 @@
 (function () {
   var comp = document.querySelector('.section_hero .hero_component');
   if (!comp) return;
+  if (document.querySelector('[data-connect-hands]')) return; // Connect: de tekst staat vast onder de handen (ontwerp)
   var intro = comp.querySelector('.hero_intro');
   var MIN_TOP = 2, MIN_K = 0.72;
   var MQ = window.matchMedia('(min-width: 992px)');
