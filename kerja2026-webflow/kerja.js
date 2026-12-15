@@ -1051,7 +1051,7 @@
     var here = location.pathname.replace(/\/$/, ''), there = url.pathname.replace(/\/$/, '');
     if (here === there) return; // anker of dezelfde pagina: niets doen
     e.preventDefault();
-    leave(url.href);
+    (window.kerjaPageTransition || leave)(url.href); // via de publieke ingang, zodat andere scripts eerst iets kunnen doen
   });
 
   /* terug-knop met browsercache: alles weer zichtbaar, met een nieuwe begroeting en het actuele thema */
@@ -5001,6 +5001,9 @@
      door een lijn, dan buigt die door en zwaait uit (PLUCK)
    - volgt het vlakje niet meer (terug naar zijn plek), dan zijn de labels meteen weg en schieten de lijnen in
      LBL_BACK ms terug naar het vlakje. Opmaak: .work-cases_label in kerja.css, laag .hero-latest_labels
+   Vertrek naar een andere pagina terwijl het vlakje uit zijn plek is of de labels er zijn: eerst schieten de labels
+   terug in het vlakje (RETRACT ms, RETRACT_STAGGER na elkaar, ease-in-out), dan gaat het vlakje terug naar zijn plek
+   (EASE_HOME), en pas dan start de pagina-overgang (window.kerjaPageTransition wordt daarvoor omwikkeld).
    Zonder muis, op tablet en telefoon, en bij 'reduced motion': het staat gewoon op zijn plek, zonder labels. */
 (function () {
   var el = document.querySelector('.section_hero .hero_latest');
@@ -5013,6 +5016,7 @@
   var AVOID = '.hero_logo-link, .hero_logo-wrap, .menu_component, .menu_component.is-open .menu_list';
   var LBL_R_MIN = 28, LBL_R_MAX = 40, LBL_GAP = 1.25, LBL_FLOAT = 0.3; // rem
   var LBL_IN = 420, LBL_STAGGER = 60, LBL_BACK = 160;                 // ms
+  var RETRACT = 220, RETRACT_STAGGER = 25, EASE_HOME = 0.3; // vertrek: labels terug in het vlakje (ms, ms na elkaar), vlakje terug naar zijn plek (per frame)
   var SPRING_HZ = 2.2, SPRING_DAMP = 0.45;  // veer waarmee de labels het vlakje volgen (uitzwaaien)
   var STICK_MS = [500, 1100], STICK_MIN = 1.5, STICK_MAX = 40; // plakken: ms (min, max per label), rem vanaf wanneer het telt, rem uitrekken
   var PLUCK = 0.18, PLUCK_MAX = 0.625, PLUCK_PART = 0.06, PLUCK_HZ = 3.5, PLUCK_DAMP = 0.18;
@@ -5022,6 +5026,7 @@
   var gx = 0, gy = 0, aim = false;          // laatste plek buiten de grens (linksboven van het vlakje)
   var cx = 0, cy = 0;                       // huidige verschuiving
   var raf = 0, lastT = 0;
+  var leaving = false, onDone = null, rt0 = 0, retracted = true; // vertrek naar een andere pagina
 
   function rem() { return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; }
   /* 1 bovenaan, 0 na FOLLOW_SCROLL van de schermhoogte (zacht verloop) */
@@ -5140,7 +5145,7 @@
     var r = el.getBoundingClientRect();
     var hx = r.left - cx, hy = r.top - cy; // eigen plek, zonder verschuiving
     var tx = 0, ty = 0, stopped = false, w = 0;
-    if (has) {
+    if (has && !leaving) {
       if (inside()) stopped = true;
       else {
         var e = EDGE * u;
@@ -5151,19 +5156,40 @@
       if (aim) { w = weight(); tx = (gx - hx) * w; ty = (gy - hy) * w; }
     }
     var k = stopped ? EASE_STOP : EASE;
+    if (leaving) { if (!retracted) { tx = cx; ty = cy; } else k = EASE_HOME; } // eerst de labels, dan het vlakje
     cx += (tx - cx) * k; cy += (ty - cy) * k;
-    if (Math.abs(tx - cx) < 0.3 && Math.abs(ty - cy) < 0.3) { cx = tx; cy = ty; }
+    var snap = leaving && retracted ? 3 : 0.3; // bij vertrek niet wachten op de laatste pixel
+    if (Math.abs(tx - cx) < snap && Math.abs(ty - cy) < snap) { cx = tx; cy = ty; }
     el.style.transform = (cx || cy) ? 'translate3d(' + cx.toFixed(1) + 'px,' + cy.toFixed(1) + 'px,0)' : '';
     var busy = cx !== tx || cy !== ty;
 
     /* labels: tonen zolang het vlakje de cursor volgt (of daar stilstaat bij logo/menu) */
     if (L.length) {
       var pw = r.width, ph = r.height, pcx = hx + cx + pw / 2, pcy = hy + cy + ph / 2;
-      var follow = has && aim && w > 0.05;
+      var follow = has && aim && w > 0.05 && !leaving;
       if (follow && !shown) show(now, hx + tx + pw / 2, hy + ty + ph / 2, pw, ph, pcx, pcy);
       else if (!follow && shown) hide(now);
       var dr = DOT_R * u, t = now / 1000, wv = 2 * Math.PI * SPRING_HZ;
-      L.forEach(function (l) {
+      if (leaving && !retracted) {
+        /* vertrek: de labels schieten terug in hun hoek van het vlakje en krimpen weg, de lijnen gaan mee */
+        var allDone = true, n = L.length;
+        L.forEach(function (l) {
+          var q = Math.min(1, Math.max(0, (now - rt0 - (n - 1 - l.i) * RETRACT_STAGGER) / RETRACT));
+          var ez = q < .5 ? 4 * q * q * q : 1 - Math.pow(-2 * q + 2, 3) / 2;
+          if (q < 1) allDone = false;
+          var side = l.rx >= pcx ? 1 : -1;
+          var c = corner(pcx, pcy, pw, ph, 1, pcx + side, l.ry, u);
+          l.x = l.rx + (c[0] - l.rx) * ez; l.y = l.ry + (c[1] - l.ry) * ez; l.s = l.rs * (1 - ez);
+          l.el.style.transform = 'translate3d(' + (l.x - l.w / 2).toFixed(1) + 'px,' + (l.y - l.h / 2).toFixed(1) + 'px,0) scale(' + Math.max(0, l.s).toFixed(3) + ')';
+          var b = corner(l.x, l.y, l.w, l.h, l.s, l.x - side, c[1], u);
+          draw(l, c[0], c[1], b[0], b[1], dr, l.s > .5 ? dr : 0, 0, null, null, u);
+        });
+        if (allDone) {
+          retracted = true;
+          L.forEach(function (l) { l.el.classList.remove('is-on'); l.path.setAttribute('visibility', 'hidden'); });
+        }
+        busy = true;
+      } else L.forEach(function (l) {
         if (shown) {
           var q = Math.min(1, Math.max(0, (now - t0 - l.i * LBL_STAGGER) / LBL_IN));
           var ez = q < .5 ? 4 * q * q * q : 1 - Math.pow(-2 * q + 2, 3) / 2;   // ease-in-out
@@ -5209,8 +5235,27 @@
       });
       if (!shown && back && now - back >= LBL_BACK) back = 0;
     }
+    if (leaving && retracted && !cx && !cy && onDone) { var cb = onDone; onDone = null; cb(); }
+    else if (leaving && onDone) busy = true;
     if (busy) raf = requestAnimationFrame(frame); else lastT = 0;
   }
+  /* vertrek: eerst labels en vlakje terug, dan pas de pagina-overgang */
+  function settle(cb) {
+    if (leaving) return;
+    leaving = true; onDone = cb; back = 0;
+    if (shown && L.length) {
+      shown = false; retracted = false; rt0 = performance.now();
+      L.forEach(function (l) { l.rx = l.x; l.ry = l.y; l.rs = l.s; });
+    } else retracted = true;
+    kick();
+  }
+  var orig = window.kerjaPageTransition;
+  window.kerjaPageTransition = function (url) {
+    var go = function () { if (orig) orig(url); else window.location.href = url; };
+    if (!MQ.matches || (!shown && !cx && !cy)) { go(); return; }
+    settle(go);
+  };
+  window.addEventListener('pageshow', function (e) { if (e.persisted) { leaving = false; onDone = null; retracted = true; } });
   function show(now, fcx, fcy, pw, ph, pcx, pcy) {
     shown = true; back = 0; t0 = now;
     L.forEach(function (l) { l.el.classList.add('is-on'); l.s = 0; l.vx = l.vy = 0; l.k.x = l.k.v = 0; l.stuck = false; });
