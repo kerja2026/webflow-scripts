@@ -5001,6 +5001,10 @@
      door een lijn, dan buigt die door en zwaait uit (PLUCK)
    - volgt het vlakje niet meer (terug naar zijn plek), dan zijn de labels meteen weg en schieten de lijnen in
      LBL_BACK ms terug naar het vlakje. Opmaak: .work-cases_label in kerja.css, laag .hero-latest_labels
+   Binnenkomst (eerste bezoek en terug naar Home via de pagina-overgang): het vlakje staat op zijn eigen plek en
+   volgt pas als de pagina helemaal geladen en opgebouwd is (load + kerja-built). Het beweegt dan met een ease naar
+   de cursor; de labels schieten pas uit als het vlakje de cursor heeft bereikt (binnen ARRIVE rem), en zo opnieuw
+   telkens als het volgen weer begint.
    Vertrek naar een andere pagina terwijl het vlakje uit zijn plek is of de labels er zijn: eerst schieten de labels
    terug in het vlakje (RETRACT ms, RETRACT_STAGGER na elkaar, ease-in-out), dan gaat het vlakje terug naar zijn plek
    (EASE_HOME), en pas dan start de pagina-overgang (window.kerjaPageTransition wordt daarvoor omwikkeld).
@@ -5015,7 +5019,8 @@
   var EASE = 0.12, EASE_STOP = 0.06;        // hoe snel het vlakje bijbeweegt per frame: volgen, afremmen bij de grens
   var AVOID = '.hero_logo-link, .hero_logo-wrap, .menu_component, .menu_component.is-open .menu_list';
   var LBL_R_MIN = 28, LBL_R_MAX = 40, LBL_GAP = 1.25, LBL_FLOAT = 0.3; // rem
-  var LBL_IN = 420, LBL_STAGGER = 60, LBL_BACK = 160;                 // ms
+  var LBL_IN = 560, LBL_STAGGER = 80, LBL_BACK = 160;                 // ms
+  var ARRIVE = 1.5;                         // rem: zo dicht moet het vlakje bij zijn doel zijn voor de labels uitschieten
   var RETRACT = 220, RETRACT_STAGGER = 25, EASE_HOME = 0.3; // vertrek: labels terug in het vlakje (ms, ms na elkaar), vlakje terug naar zijn plek (per frame)
   var SPRING_HZ = 2.2, SPRING_DAMP = 0.45;  // veer waarmee de labels het vlakje volgen (uitzwaaien)
   var STICK_MS = [500, 1100], STICK_MIN = 1.5, STICK_MAX = 40; // plakken: ms (min, max per label), rem vanaf wanneer het telt, rem uitrekken
@@ -5027,6 +5032,11 @@
   var cx = 0, cy = 0;                       // huidige verschuiving
   var raf = 0, lastT = 0;
   var leaving = false, onDone = null, rt0 = 0, retracted = true; // vertrek naar een andere pagina
+  /* pas volgen als de pagina geladen en opgebouwd is (pagina-overgang: kerja-built) */
+  var loaded = document.readyState === 'complete', built = !!window.kerjaBuilt;
+  function ready() { return loaded && built; }
+  if (!loaded) window.addEventListener('load', function () { loaded = true; kick(); });
+  if (!built) window.addEventListener('kerja-built', function () { built = true; kick(); }, { once: true });
 
   function rem() { return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; }
   /* 1 bovenaan, 0 na FOLLOW_SCROLL van de schermhoogte (zacht verloop) */
@@ -5145,7 +5155,7 @@
     var r = el.getBoundingClientRect();
     var hx = r.left - cx, hy = r.top - cy; // eigen plek, zonder verschuiving
     var tx = 0, ty = 0, stopped = false, w = 0;
-    if (has && !leaving) {
+    if (has && !leaving && ready()) {
       if (inside()) stopped = true;
       else {
         var e = EDGE * u;
@@ -5166,8 +5176,9 @@
     /* labels: tonen zolang het vlakje de cursor volgt (of daar stilstaat bij logo/menu) */
     if (L.length) {
       var pw = r.width, ph = r.height, pcx = hx + cx + pw / 2, pcy = hy + cy + ph / 2;
-      var follow = has && aim && w > 0.05 && !leaving;
-      if (follow && !shown) show(now, hx + tx + pw / 2, hy + ty + ph / 2, pw, ph, pcx, pcy);
+      var follow = has && aim && w > 0.05 && !leaving && ready();
+      var arrived = Math.abs(tx - cx) < ARRIVE * u && Math.abs(ty - cy) < ARRIVE * u;
+      if (follow && !shown && arrived) show(now, hx + tx + pw / 2, hy + ty + ph / 2, pw, ph, pcx, pcy);
       else if (!follow && shown) hide(now);
       var dr = DOT_R * u, t = now / 1000, wv = 2 * Math.PI * SPRING_HZ;
       if (leaving && !retracted) {
