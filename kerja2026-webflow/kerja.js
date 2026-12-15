@@ -5317,3 +5317,106 @@
   window.addEventListener('scroll', kick, { passive: true });
   window.addEventListener('resize', kick);
 })();
+
+/* Handen op Connect ([data-connect-hands] in de hero, met data-hands-left en data-hands-right: de linker- en de
+   rechterhand van De schepping van Adam, elk los op een witte achtergrond, als Webflow-asset): de twee handen staan
+   als halftone (zelfde ringen als de cases) over de volle breedte en bewegen naar elkaar toe. Het raster van bolletjes
+   staat stil; de handen schuiven erdoorheen.
+   - start: elke hand START van de breedte naar buiten; in DUR ms (ease-in-out) naar de eindplek, tot de vingertoppen
+     bijna raken. Eenmalig per paginabezoek, zodra de pagina is opgebouwd (kerja-built) en de handen in beeld zijn.
+   - PITCH bolletjes over de breedte; de kleur van de bolletjes is de tekstkleur van [data-connect-hands] (var(--light)).
+   - bij 'reduced motion' of als WebGL ontbreekt: meteen de eindstand (zonder WebGL blijven de handen weg). */
+(function () {
+  var box = document.querySelector('[data-connect-hands]');
+  if (!box) return;
+  var SRC_L = box.getAttribute('data-hands-left'), SRC_R = box.getAttribute('data-hands-right');
+  if (!SRC_L || !SRC_R) return;
+  var DUR = 2600, START = 0.17, PITCH = 140, EDGE = 0.03;
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var cv = document.createElement('canvas');
+  cv.setAttribute('aria-hidden', 'true');
+  cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block';
+  box.appendChild(cv);
+  var gl = cv.getContext('webgl', { premultipliedAlpha: true, alpha: true });
+  if (!gl) return;
+  var FS = [
+    'precision highp float;uniform sampler2D tl;uniform sampler2D tr;uniform vec3 paper;uniform vec2 res;uniform float cellpx;uniform float ol;uniform float orr;varying vec2 v;',
+    'float h(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}',
+    'float n(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}',
+    'float fbm(vec2 q){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*n(q);q=q*2.03+17.;a*=.5;}return s;}',
+    'float lum(sampler2D t,vec2 u){if(u.x<0.||u.x>1.)return 1.;return dot(texture2D(t,vec2(u.x,1.-u.y)).rgb,vec3(.299,.587,.114));}',
+    'void main(){vec2 px=(v-.5)*res;float cell=max(cellpx,1.);float ca=.7071;mat2 R=mat2(ca,-ca,ca,ca);mat2 Ri=mat2(ca,ca,-ca,ca);',
+    ' vec2 ci=floor(R*px/cell)+.5;vec2 cpx=Ri*ci*cell;vec2 f=R*(px-cpx)/cell;float aa=1.2/cell;vec2 cc=cpx/res+.5;',
+    ' float l=min(lum(tl,vec2(cc.x-ol,cc.y)),lum(tr,vec2(cc.x-orr,cc.y)));float dk=clamp((1.-l-.32)*1.6,0.,1.);',
+    ' vec2 cq=vec2(cc.x*res.x/res.y,cc.y);float ed=min(min(cc.x,1.-cc.x),min(cc.y,1.-cc.y));float en=ed+(fbm(cq*5.+9.)-.5)*.1;',
+    ' float fall=smoothstep(0.,' + EDGE.toFixed(3) + ',en);dk*=mix(.3,1.,fall);float keep=step(h(ci+4.),fall*1.25);',
+    ' float rad=.14+.34*dk;float wid=.06+.14*dk;float dd=length(f);',
+    ' float ring=smoothstep(rad-wid*.5-aa,rad-wid*.5,dd)*(1.-smoothstep(rad+wid*.5,rad+wid*.5+aa,dd));',
+    ' float fill=(1.-smoothstep(rad-aa,rad,dd))*smoothstep(.82,1.,dk);',
+    ' float cov=max(ring,fill)*step(.03,dk)*keep;gl_FragColor=vec4(paper*cov,cov);}'
+  ].join('\n');
+  var VS = 'attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0,1);}';
+  function sh(t, s) { var o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; }
+  var pr = gl.createProgram();
+  gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr);
+  if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return;
+  gl.useProgram(pr);
+  var buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  var ap = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(ap); gl.vertexAttribPointer(ap, 2, gl.FLOAT, false, 0, 0);
+  var U = {};
+  ['tl', 'tr', 'paper', 'res', 'cellpx', 'ol', 'orr'].forEach(function (k) { U[k] = gl.getUniformLocation(pr, k); });
+  gl.uniform1i(U.tl, 0); gl.uniform1i(U.tr, 1);
+  function paper() {
+    var m = (getComputedStyle(box).color || '').match(/[\d.]+/g) || [234, 227, 218];
+    gl.uniform3f(U.paper, m[0] / 255, m[1] / 255, m[2] / 255);
+  }
+  var k = reduce ? 1 : 0, loaded = 0, played = false, raf = 0;
+  function tex(unit, src) {
+    var im = new Image();
+    im.crossOrigin = 'anonymous';
+    im.onload = function () {
+      var t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, im);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      if (++loaded === 2) { size(); draw(); go(); }
+    };
+    im.src = src;
+  }
+  function size() {
+    var r = box.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2);
+    cv.width = Math.max(1, Math.round(r.width * d)); cv.height = Math.max(1, Math.round(r.height * d));
+    gl.viewport(0, 0, cv.width, cv.height);
+    gl.uniform2f(U.res, cv.width, cv.height); gl.uniform1f(U.cellpx, cv.width / PITCH);
+  }
+  function draw() {
+    if (loaded < 2) return;
+    paper();
+    gl.uniform1f(U.ol, -START * (1 - k)); gl.uniform1f(U.orr, START * (1 - k));
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+  function ease(x) { return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; }
+  function play() {
+    if (played) return; played = true;
+    if (reduce) { k = 1; draw(); return; }
+    var t0 = 0;
+    (function frame(now) {
+      if (!t0) t0 = now;
+      var q = Math.min(1, (now - t0) / DUR);
+      k = ease(q); draw();
+      if (q < 1) raf = requestAnimationFrame(frame);
+    })(performance.now());
+  }
+  /* pas na de opbouw van de pagina en als de handen in beeld zijn */
+  var built = !!window.kerjaBuilt, seen = false;
+  function go() { if (built && seen && loaded === 2) play(); }
+  if (!built) window.addEventListener('kerja-built', function () { built = true; go(); }, { once: true });
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(function (es) { if (es[0].isIntersecting) { seen = true; go(); } }).observe(box);
+  } else seen = true;
+  window.addEventListener('resize', function () { if (loaded === 2) { size(); draw(); } });
+  window.addEventListener('pageshow', function (e) { if (e.persisted) draw(); });
+  tex(0, SRC_L); tex(1, SRC_R);
+})();
