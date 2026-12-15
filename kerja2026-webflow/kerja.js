@@ -4011,7 +4011,12 @@
   }
 })();
 
-/* Proces (pagina Process, [data-process]): zes vlakken, 3 kolommen x 2 rijen ([data-process-item], op volgorde 01..06).
+/* Proces-raster (pagina Process en What we do op Home): vlakken in een raster dat bij hover verschuift.
+   - Process ([data-process]): zes vlakken, 3 kolommen x 2 rijen ([data-process-item], op volgorde 01..06)
+   - Home, What we do ([data-services][data-services-grid]): vier vlakken, 2 kolommen x 2 rijen ([data-services-item],
+     titel .services_title, tekst [data-services-text]); de kaartendek-binnenkomst en hover van de Services en het
+     losse elastische Dienstenraster doen daar dan niet mee (zie die scripts). Opmaak: kerja.css.
+   Hieronder staat het voor Process beschreven; voor 2 x 2 geldt hetzelfde met twee kolommen (de andere kolom krimpt).
    - mouse-out: zes gelijke vlakken (elk 1/3 breed, 1/2 hoog)
    - hover over een vlak: dat vlak wordt GROW keer zo breed en hoog (Figma: 350 -> 525 op 1050 x 700). De ruimte komt
      van de aangrenzende kolom(men): die krimpen; aangrenzende vlakken in dezelfde rij krijgen de hoogte van het actieve
@@ -4027,41 +4032,52 @@
      verschuiven tekent hij elke frame mee. De CSS-randen van de vlakken vallen dan weg (is-drawn).
    De vlakken staan absoluut in [data-process] (left/top/width/height in %, door dit script gezet). */
 (function () {
-  var box = document.querySelector('[data-process]');
-  if (!box) return;
-  var items = Array.prototype.slice.call(box.querySelectorAll('[data-process-item]'));
-  if (items.length !== 6) return;
   var DUR = 800, GROW = 1.5, TITLE = 5.625, TITLE_LH = 5.90625, GAP = 0.21875; // GAP: straal bolletje (rem)
   var MQ = window.matchMedia('(min-width: 992px) and (hover: hover) and (pointer: fine)');
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var ease = 'cubic-bezier(.22,1,.36,1)', d = reduce ? 0 : DUR;
   var css = document.createElement('style');
   css.textContent = '@media (min-width: 992px) and (hover: hover) and (pointer: fine){' +
-    '[data-process].is-live{position:relative}' +
-    '[data-process].is-live [data-process-item]{position:absolute;transition:left ' + d + 'ms ' + ease + ',top ' + d + 'ms ' + ease + ',width ' + d + 'ms ' + ease + ',height ' + d + 'ms ' + ease + '}' +
-    '[data-process-item] .process_title{transition:max-width ' + d + 'ms ' + ease + '}' +
-    '[data-process-item] .process_title>.heading-style-h6{transition:font-size ' + d + 'ms ' + ease + ',line-height ' + d + 'ms ' + ease + '}' +
-    '[data-process-item].is-active .process_title{max-width:var(--prc-w,14rem)}' +
-    '[data-process-item].is-active .process_title>.heading-style-h6{font-size:var(--prc-fs,' + TITLE + 'rem);line-height:calc(var(--prc-fs,' + TITLE + 'rem) * ' + (TITLE_LH / TITLE) + ')}' +
+    '.prc-grid.is-live{position:relative}' +
+    '.prc-grid.is-live .prc-item{position:absolute;transition:left ' + d + 'ms ' + ease + ',top ' + d + 'ms ' + ease + ',width ' + d + 'ms ' + ease + ',height ' + d + 'ms ' + ease + '}' +
+    '.prc-item .prc-title{transition:max-width ' + d + 'ms ' + ease + '}' +
+    '.prc-item .prc-title>.heading-style-h6{transition:font-size ' + d + 'ms ' + ease + ',line-height ' + d + 'ms ' + ease + '}' +
+    '.prc-item.is-active .prc-title{max-width:var(--prc-w,14rem)}' +
+    '.prc-item.is-active .prc-title>.heading-style-h6{font-size:var(--prc-fs,' + TITLE + 'rem);line-height:calc(var(--prc-fs,' + TITLE + 'rem) * ' + (TITLE_LH / TITLE) + ')}' +
     '}.prc-hide{visibility:hidden}' +
-    '[data-process].is-drawn,[data-process].is-drawn [data-process-item]{border-color:transparent!important}' +
+    '.prc-grid.is-drawn,.prc-grid.is-drawn .prc-item{border-color:transparent!important}' +
     '.process_frame{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible!important;pointer-events:none;z-index:2}' +
     '.process_frame path,.process_frame circle{fill:none;stroke:var(--light);stroke-width:1}';
   document.head.appendChild(css);
 
-  /* indeling: kolombreedtes en per kolom de hoogte van de bovenste rij (fracties van het geheel) */
+  var grids = [];
+  var pb = document.querySelector('[data-process]');
+  if (pb) grids.push({ box: pb, item: '[data-process-item]', title: '.process_title', text: '[data-process-text]', cols: 3, n: 6 });
+  var sb = document.querySelector('[data-services][data-services-grid]');
+  if (sb) grids.push({ box: sb, item: '[data-services-item]', title: '.services_title', text: '[data-services-text]', cols: 2, n: 4 });
+  grids.forEach(function (g) {
+    var items = Array.prototype.slice.call(g.box.querySelectorAll(g.item));
+    if (items.length !== g.n) return;
+    g.box.classList.add('prc-grid');
+    items.forEach(function (it) { it.classList.add('prc-item'); var t = it.querySelector(g.title); if (t) t.classList.add('prc-title'); });
+    grid(g.box, items, g.cols, g.text);
+  });
+
+  function grid(box, items, C, textSel) {
+
+  /* indeling: kolombreedtes en per kolom de hoogte van de bovenste rij (fracties van het geheel); C kolommen, 2 rijen */
   function layout(a) {
-    var w = [1 / 3, 1 / 3, 1 / 3], top = [0.5, 0.5, 0.5];
+    var w = [], top = [];
+    for (var q = 0; q < C; q++) { w.push(1 / C); top.push(0.5); }
     if (a >= 0) {
-      var c = a % 3, r = Math.floor(a / 3), big = GROW / 3, hBig = GROW / 2, extra = big - 1 / 3;
-      var nb = c === 1 ? [0, 2] : [1];          // aangrenzende kolom(men)
+      var c = a % C, r = Math.floor(a / C), big = GROW / C, hBig = GROW / 2, extra = big - 1 / C;
+      var nb = [c - 1, c + 1].filter(function (k) { return k >= 0 && k < C; }); // aangrenzende kolom(men)
       w[c] = big;
-      nb.forEach(function (k) { w[k] = 1 / 3 - extra / nb.length; });
+      nb.forEach(function (k) { w[k] = 1 / C - extra / nb.length; });
       [c].concat(nb).forEach(function (k) { top[k] = r === 0 ? hBig : 1 - hBig; });
     }
-    var x = 0;
     items.forEach(function (it, i) {
-      var c = i % 3, r = Math.floor(i / 3), left = 0;
+      var c = i % C, r = Math.floor(i / C), left = 0;
       for (var k = 0; k < c; k++) left += w[k];
       it.style.left = (left * 100) + '%';
       it.style.width = (w[c] * 100) + '%';
@@ -4073,7 +4089,7 @@
 
   /* tekst in losse woorden, getoond in gehusselde groepjes van 3 of 4 */
   items.forEach(function (it) {
-    var p = it.querySelector('[data-process-text]');
+    var p = it.querySelector(textSel);
     it._words = []; it._timers = [];
     if (!p) return;
     var frag = document.createDocumentFragment();
@@ -4104,12 +4120,12 @@
   function measure() {
     var px = TITLE * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
     items.forEach(function (it) {
-      var h = it.querySelector('.process_title > .heading-style-h6'); if (!h) return;
+      var h = it.querySelector('.prc-title > .heading-style-h6'); if (!h) return;
       var cs = getComputedStyle(h), txt = h.textContent.trim(), ics = getComputedStyle(it);
       ctx.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + px + 'px ' + cs.fontFamily;
       var ls = parseFloat(cs.letterSpacing) || 0;
       var w = ctx.measureText(txt).width + ls * px / parseFloat(cs.fontSize) * txt.length;
-      var avail = box.clientWidth * GROW / 3 - (parseFloat(ics.paddingLeft) || 0) - (parseFloat(ics.paddingRight) || 0) - 2;
+      var avail = box.clientWidth * GROW / C - (parseFloat(ics.paddingLeft) || 0) - (parseFloat(ics.paddingRight) || 0) - 2;
       var k = w > avail && avail > 0 ? avail / w : 1;
       it.style.setProperty('--prc-fs', (px * k).toFixed(2) + 'px');
       it.style.setProperty('--prc-w', Math.ceil(w * k) + 'px');
@@ -4233,6 +4249,7 @@
     it.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse' && MQ.matches) activate(it); });
   });
   box.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse' && MQ.matches) activate(null); });
+  }
 })();
 
 /* Recent work als kaartendek (Home, .section_work-cases.is-home): dezelfde binnenkomst als de Services.
@@ -4544,6 +4561,7 @@
 (function () {
   var list = document.querySelector('[data-services]');
   if (!list) return;
+  if (list.hasAttribute('data-services-grid')) return; // Home 2 x 2: dat doet het Proces-raster
   var DUR = 800;   // ms voor verschuiven, titel en tekst (was 600)
   var GROW = 5.25; // breedte van het actieve vlak t.o.v. de andere
   var TITLE = 5.625, TITLE_LH = 5.90625; // titel van het actieve vlak: 90px / 94.5px op 1512 (Figma 100px, op verzoek kleiner)
@@ -4797,7 +4815,8 @@
    de lijnen die de rechterlijn onderweg achterlaat, tekent het script services (.services_deck, stilstaand op de lijst). De rechter- en onderlijn liggen net binnen het vlak; erbuiten vielen ze op Home
    (deels) weg, afgesneden langs de rand. Lijnen beginnen GAP0 rem + 1px na een hoek en stoppen GAP1 rem + 1px ervoor (straal van het bolletje plus 1px), zoals in kerja.css. Zonder muis of bij 'reduced motion' blijven de CSS-lijnen staan. */
 (function () {
-  var items = Array.prototype.slice.call(document.querySelectorAll('.services_item'));
+  var items = Array.prototype.slice.call(document.querySelectorAll('.services_item'))
+    .filter(function (it) { return !it.closest('[data-services-grid]'); }); // Home 2 x 2: lijnen van het Proces-raster
   if (!items.length) return;
   if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;

@@ -630,3 +630,17 @@ html.kerja-shell body > :not(.kerja-shell_frame) { display: none !important; }
   .section_work-cases.is-home .work-cases_visual { aspect-ratio: auto; }
 }
 
+/* What we do op Home als raster van 2 x 2 ([data-services-grid] op .services_list, script: Proces-raster), net als
+   het raster op de pagina Process: even hoog, lijnen en bolletjes als SVG (.process_frame), de CSS-lijnen en de
+   bolletjes van de Services vallen weg. Met een muis zet het script de vlakken absoluut (is-live). Tablet en mobiel:
+   zoals de Services (onder elkaar, tekst zichtbaar). */
+@media (min-width: 992px) {
+  .services_list[data-services-grid] { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr;
+    height: min(59.5rem, calc(100svh - 8rem)); }
+  [data-services-grid] .services_item { height: auto; background-image: none; }
+  [data-services-grid] .services_item::before, [data-services-grid] .services_item::after { display: none; }
+  [data-services-grid] .services_dot { display: none; }
+  [data-services-grid] .services_inner { height: 100%; padding: 2.5rem 2.375rem; }
+  [data-services-grid] .services_text { left: 2.375rem; bottom: 2.5rem; width: 38rem; }
+}
+
