@@ -6056,3 +6056,35 @@
     kick();
   };
 })();
+
+/* Hero-parallax: de halftone in de hero schuift bij scrollen langzamer omhoog dan de rest van de pagina.
+   Geldt voor elke halftone in een hero: [data-connect-hands] (Connect), [data-halftone-video] (Process) en
+   [data-hero-parallax] (toekomstige pagina's: zet dat attribuut op het vlak). RATE is het deel van de scroll dat
+   het vlak terugzakt: .4 = het beweegt met 60% van de scrollsnelheid. Per vlak aan te passen met
+   data-parallax="0.3". Werkt via transform, los van translate (de verschuiving boven het menu), zodat beide samen
+   gaan. Alleen zolang de hero in beeld is; reduced motion: geen parallax. */
+(function () {
+  var RATE = .4;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var els = [].slice.call(document.querySelectorAll('.section_hero [data-connect-hands], .section_hero [data-halftone-video], .section_hero [data-hero-parallax]'));
+  if (!els.length) return;
+  var items = els.map(function (el) {
+    var r = parseFloat(el.getAttribute('data-parallax'));
+    el.style.willChange = 'transform';
+    return { el: el, rate: isNaN(r) ? RATE : r, hero: el.closest('.section_hero') };
+  });
+  var raf = 0;
+  function apply() {
+    raf = 0;
+    var y = window.scrollY || window.pageYOffset || 0;
+    items.forEach(function (it) {
+      var h = it.hero ? it.hero.offsetTop + it.hero.offsetHeight : Infinity;
+      var s = Math.max(0, Math.min(y, h));
+      it.el.style.transform = s ? 'translate3d(0,' + (s * it.rate).toFixed(1) + 'px,0)' : '';
+    });
+  }
+  function kick() { if (!raf) raf = requestAnimationFrame(apply); }
+  window.addEventListener('scroll', kick, { passive: true });
+  window.addEventListener('resize', kick);
+  apply();
+})();

@@ -47,6 +47,9 @@ Zet nooit bestanden van een andere site in die map, en niets in de hoofdmap.
   Bij het omzetten naar een nieuwe tag vervang je alleen de jsDelivr-links.
   Laat de leadtracker-regel staan en zet hem terug als hij ontbreekt.
 - Maten in rem (Osmo-schaling, designbreedte 1512), niet in px.
+- Hero-halftones krijgen vanzelf parallax (kerja.js, "Hero-parallax"): `[data-connect-hands]`,
+  `[data-halftone-video]` en elk vlak met `data-hero-parallax` in een `.section_hero`. Geef een nieuwe
+  hero-halftone op een toekomstige pagina dus dat attribuut (snelheid eventueel met `data-parallax="0.3"`).
 
 ## Proces bij elke wijziging
 
