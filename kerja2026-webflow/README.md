@@ -45,7 +45,7 @@ zetten voordat de pagina zichtbaar wordt, anders flitsen lijnen en teksten.
 ### Footer code
 
 ```html
-<script defer src="https://cdn.jsdelivr.net/npm/lenis@1.1.14/dist/lenis.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/lenis@1.1.14/dist/lenis.js"></script>
 <script defer src="https://cdn.jsdelivr.net/gh/kerja2026/webflow-scripts@TAG/kerja2026-webflow/kerja.js"></script>
 <script src="https://kerja-leadtracker.pwvanleijen.workers.dev/tracker.js" defer></script> <!--dit script heeft geen tag en blijft staan bij een release-->
 ```
