@@ -2020,7 +2020,7 @@
 (function () {
   var comp = document.querySelector('.section_hero .hero_component');
   if (!comp) return;
-  if (document.querySelector('[data-connect-hands]')) return; // Connect: de tekst staat vast onder de handen (ontwerp)
+  if (document.querySelector('[data-connect-hands], [data-halftone-video]')) return; // Connect en Process: de tekst staat vast onder de halftone (ontwerp)
   var intro = comp.querySelector('.hero_intro');
   var MIN_TOP = 2, MIN_K = 0.72;
   var MQ = window.matchMedia('(min-width: 992px)');
@@ -5697,11 +5697,12 @@
   requestAnimationFrame(frame);
 })();
 
-/* Connect past boven het menu: het menu staat vast onderin beeld. Ligt de onderkant van de tekst in de hero
-   ([data-connect-hands] + .hero_intro) minder dan GAP rem boven de menuknop, dan schuiven handen en tekst samen
-   omhoog (--connect-shift op .section_hero, kerja.css), tot er GAP rem tussen zit. Alleen vanaf 992px. */
+/* Connect en Process passen boven het menu: het menu staat vast onderin beeld. Ligt de onderkant van de tekst in
+   de hero ([data-connect-hands] of [data-halftone-video] + .hero_intro) minder dan GAP rem boven de menuknop, dan
+   schuiven halftone en tekst samen omhoog (--connect-shift op .section_hero, kerja.css), tot er GAP rem tussen zit.
+   De halftone op Process schuift hooguit 3rem mee (kerja.css), anders loopt de tak over het logo. Alleen vanaf 992px. */
 (function () {
-  var hands = document.querySelector('[data-connect-hands]');
+  var hands = document.querySelector('[data-connect-hands], [data-halftone-video]');
   if (!hands) return;
   var hero = hands.closest('.section_hero') || hands.parentElement, intro = hero.querySelector('.hero_intro');
   if (!intro) return;
@@ -5730,4 +5731,289 @@
   window.addEventListener('kerja-built', fit);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
   var rt = 0; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(fit, 80); });
+})();
+
+/* Halftone-video in de hero ([data-halftone-video] met data-src, data-zoom en data-focus; pagina Process). data-src is een
+   grijze video waarin licht = bolletje, relatief vanaf dit script (standaard media/process-monarch.mp4).
+   Zelfde halftone als de handen op Connect: een 45°-raster van PITCH bolletjes over de breedte, ringen die bij een
+   donkere plek groter worden en vanaf .82 gevuld zijn, in de tekstkleur van het vlak (var(--light)).
+   De bron is vooraf bewerkt (media/process-monarch.mp4): oranje, lichte en donkere details (de tak) van de
+   vlindervideo zijn licht, de groene achtergrond is donker. Zo rekent de browser alleen de bolletjes.
+   Gedrag gelijk aan Connect:
+   - verschijnen: per grillig groepje van ongeveer GROUP bij GROUP bolletjes, schokkerig in stappen van STEP s
+     binnen IN_SPREAD s; elk groepje springt in GROUP_IN s op. Dan start de video; die speelt één keer en blijft
+     op het laatste beeld staan (de vlinder zit op de tak).
+   - cursor: bolletjes binnen HIDE_R rem (10px op 1512) van het spoor van de cursor verdwijnen en springen HIDE_MIN
+     tot HIDE_MIN + HIDE_JIT s later elk op een eigen moment terug.
+   - scrollen: schuift de hero naar boven, dan verdwijnt groepje voor groepje een deel (OUT_FRAC) van de bolletjes,
+     over OUT_LEN van de hoogte van het vlak; terugscrollen laat ze terugkomen.
+   - rafels: een deel van de bolletjes (FRAY_MIN tot FRAY_MAX, meer aan de lichte randen van het onderwerp) haalt zijn
+     plek niet en zweeft tot FRAY_H van de hoogte erboven, licht deinend (FLOAT van de breedte). Ze volgen de video.
+     Tweede tekenronde met losse punten; werkt alleen als de browser textures in de vertex shader kan lezen.
+   Reduced motion: meteen het laatste beeld, geen opbouw, geen cursorspoor en geen scrolleffect.
+   Lukt WebGL of de video niet, dan blijft het vlak leeg. */
+(function () {
+  var box = document.querySelector('[data-halftone-video]');
+  if (!box) return;
+  /* data-src mag relatief zijn: dan vanaf de map van dit script (dezelfde jsDelivr-tag) */
+  var here = (document.currentScript && document.currentScript.src) || location.href;
+  var PITCH = 200, EDGE = 0.03, LO = 0.63, GAIN = 2.0;
+  /* inzoomen: data-zoom (1 = hele beeld) rond data-focus "x y" (0-1, vanaf linksboven); de bolletjes houden hun maat */
+  var ZOOM = [parseFloat(box.getAttribute('data-zoom')) || 1].concat((box.getAttribute('data-focus') || '.5 .5').split(/\s+/).map(parseFloat));
+  var GROUP = 5, IN_SPREAD = .4, STEP = .06, GROUP_IN = .05, POP = .8;
+  var HIDE_R = 0.625, HIDE_MIN = .25, HIDE_JIT = .45, TRAIL = 32;
+  var OUT_LEN = .5, OUT_FRAC = .55, OUT_SOFT = .08, SCROLL_EASE = .22;
+  var FRAY_MIN = .015, FRAY_MAX = .09, FRAY_H = .14, FLOAT = .003;   // rafels, gelijk aan Connect
+  var hover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var root = document.documentElement;
+  var f = function (x) { return x.toFixed(4); };
+  var FS = [
+    'precision highp float;',
+    'uniform sampler2D tc;uniform vec3 paper;uniform vec2 res;uniform float cellpx;uniform vec3 zm;',
+    'uniform float tin;uniform float so;uniform vec3 tr[' + TRAIL + '];uniform int trn;uniform float hr;varying vec2 v;',
+    'float h(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}',
+    'float n(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}',
+    'float fbm(vec2 q){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*n(q);q=q*2.03+17.;a*=.5;}return s;}',
+    'void main(){vec2 px=(v-.5)*res;float cell=max(cellpx,1.);float ca=.7071;mat2 R=mat2(ca,-ca,ca,ca);mat2 Ri=mat2(ca,ca,-ca,ca);',
+    '  vec2 ci=floor(R*px/cell)+.5;vec2 cpx=Ri*ci*cell;float aa=1.2/cell;vec2 fr=R*(px-cpx)/cell;vec2 cc=cpx/res+.5;',
+    '  float t=texture2D(tc,clamp(zm.xy+(cc-zm.xy)/zm.z,0.,1.)).r;float dk=clamp((t-' + f(LO) + ')*' + f(GAIN) + ',0.,1.);',
+    /* rafel: dit bolletje zweeft elders (tweede tekenronde) */
+    '  if(h(ci*vec2(2.9,1.3)+vec2(6.,8.))<' + f(FRAY_MIN) + '+' + f(FRAY_MAX - FRAY_MIN) + '*(1.-dk))dk=0.;',
+    /* rand: over de buitenste EDGE lopen de bolletjes grillig uit, zoals bij de handen */
+    '  vec2 cq=vec2(cc.x*res.x/res.y,cc.y);float ed=min(min(cc.x,1.-cc.x),min(cc.y,1.-cc.y))+(fbm(cq*5.+9.)-.5)*.1;',
+    '  float fall=smoothstep(0.,' + f(EDGE) + ',ed);dk*=mix(.3,1.,fall);float keep=step(h(ci+4.),fall*1.25);',
+    /* groepje en zijn moment van verschijnen (stappen van STEP s) */
+    '  vec2 g=floor((ci+(vec2(fbm(ci*.13+3.),fbm(ci*.13+7.))-.5)*' + (GROUP * 1.6).toFixed(2) + ')/' + GROUP.toFixed(1) + ');',
+    '  float at=floor(h(g+31.)*' + f(IN_SPREAD / STEP) + ')*' + f(STEP) + ';',
+    '  float k=clamp((tin-at)/' + f(GROUP_IN) + ',0.,1.);float gk=smoothstep(0.,1.,k);gk*=1.+' + f(POP) + '*sin(3.1416*gk);',
+    '  gk*=1.-clamp((so*' + f(OUT_FRAC) + '-(.02+h(g*1.3+5.)*.98))/' + f(OUT_SOFT) + ',0.,1.);',
+    '  float dl=' + f(HIDE_MIN) + '+h(ci+3.7)*' + f(HIDE_JIT) + ';',
+    '  for(int i=0;i<' + (TRAIL - 1) + ';i++){if(i>=trn-1)break;vec3 a=tr[i];vec3 b=tr[i+1];vec2 ab=b.xy-a.xy;',
+    '    float s=clamp(dot(cpx-a.xy,ab)/max(dot(ab,ab),.0001),0.,1.);',
+    '    if(length(cpx-a.xy-ab*s)<hr&&mix(a.z,b.z,s)<dl){gk=0.;break;}}',
+    '  float rad=(.10+.24*dk)*gk;float wid=(.05+.10*dk)*gk;float dd=length(fr);',
+    '  float ring=smoothstep(rad-wid*.5-aa,rad-wid*.5,dd)*(1.-smoothstep(rad+wid*.5,rad+wid*.5+aa,dd));',
+    '  float fill=(1.-smoothstep(rad-aa,rad,dd))*smoothstep(.82,1.,dk);',
+    '  float cov=max(ring,fill)*step(.03,dk)*keep*step(.001,gk);',
+    '  gl_FragColor=vec4(paper*cov,cov);}'
+  ].join('\n');
+  /* rafels: elk rastervakje is een punt; alleen de rafels krijgen een maat, de rest valt weg (grootte 0) */
+  var VSF = [
+    'precision highp float;attribute vec2 ci;uniform sampler2D tc;uniform vec2 res;uniform float cellpx;uniform vec3 zm;',
+    'uniform float tin;uniform float so;uniform vec3 tr[' + TRAIL + '];uniform int trn;uniform float hr;',
+    'varying float vr;varying float vw;varying float vs;varying float vdk;',
+    'float h(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}',
+    'float n(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}',
+    'float fbm(vec2 q){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*n(q);q=q*2.03+17.;a*=.5;}return s;}',
+    'void main(){float cell=max(cellpx,1.);float ca=.7071;mat2 Ri=mat2(ca,ca,-ca,ca);vec2 cpx=Ri*ci*cell;vec2 cc=cpx/res+.5;',
+    '  float dk=clamp((texture2D(tc,clamp(zm.xy+(cc-zm.xy)/zm.z,0.,1.)).r-' + f(LO) + ')*' + f(GAIN) + ',0.,1.);',
+    '  vec2 cq=vec2(cc.x*res.x/res.y,cc.y);float ed=min(min(cc.x,1.-cc.x),min(cc.y,1.-cc.y))+(fbm(cq*5.+9.)-.5)*.1;',
+    '  float fall=smoothstep(0.,' + f(EDGE) + ',ed);dk*=mix(.3,1.,fall);float keep=step(h(ci+4.),fall*1.25);',
+    '  float fr=step(h(ci*vec2(2.9,1.3)+vec2(6.,8.)),' + f(FRAY_MIN) + '+' + f(FRAY_MAX - FRAY_MIN) + '*(1.-dk))*step(.03,dk)*keep;',
+    '  vec2 g=floor((ci+(vec2(fbm(ci*.13+3.),fbm(ci*.13+7.))-.5)*' + (GROUP * 1.6).toFixed(2) + ')/' + GROUP.toFixed(1) + ');',
+    '  float at=floor(h(g+31.)*' + f(IN_SPREAD / STEP) + ')*' + f(STEP) + ';',
+    '  float k=clamp((tin-at)/' + f(GROUP_IN) + ',0.,1.);float gk=smoothstep(0.,1.,k);gk*=1.+' + f(POP) + '*sin(3.1416*gk);',
+    '  gk*=1.-clamp((so*' + f(OUT_FRAC) + '-(.02+h(g*1.3+5.)*.98))/' + f(OUT_SOFT) + ',0.,1.);',
+    /* omhoog (y omhoog) en licht deinend */
+    '  vec2 p=cpx+vec2(0.,(.02+h(ci+vec2(21.,3.))*' + f(FRAY_H) + ')*res.y+' + f(FLOAT) + '*res.x*sin(tin*.9+h(g+31.)*40.));',
+    '  float dl=' + f(HIDE_MIN) + '+h(ci+3.7)*' + f(HIDE_JIT) + ';',
+    '  for(int i=0;i<' + (TRAIL - 1) + ';i++){if(i>=trn-1)break;vec3 a=tr[i];vec3 b=tr[i+1];vec2 ab=b.xy-a.xy;',
+    '    float s=clamp(dot(p-a.xy,ab)/max(dot(ab,ab),.0001),0.,1.);',
+    '    if(length(p-a.xy-ab*s)<hr&&mix(a.z,b.z,s)<dl){gk=0.;break;}}',
+    '  gk*=fr;vdk=dk;vr=cell*(.10+.24*dk)*gk;vw=cell*(.05+.10*dk)*gk;vs=gk>.001?2.*(vr+vw*.5)+3.:0.;',
+    '  gl_Position=vec4(p/(res*.5),0.,1.);gl_PointSize=vs;}'
+  ].join('\n');
+  var FSF = [
+    'precision mediump float;uniform vec3 paper;varying float vr;varying float vw;varying float vs;varying float vdk;',
+    'void main(){float dd=length(gl_PointCoord-.5)*vs;',
+    '  float ring=smoothstep(vr-vw*.5-1.,vr-vw*.5,dd)*(1.-smoothstep(vr+vw*.5,vr+vw*.5+1.,dd));',
+    '  float fill=(1.-smoothstep(vr-1.,vr,dd))*smoothstep(.82,1.,vdk);',
+    '  float cov=max(ring,fill)*step(.25,vr);gl_FragColor=vec4(paper*cov,cov);}'
+  ].join('\n');
+  function rgb(str, fb) {
+    var m = (str || '').match(/[\d.]+/g);
+    if (m && m.length >= 3 && str.indexOf('rgb') > -1) return [m[0] / 255, m[1] / 255, m[2] / 255];
+    var hx = (str || '').trim().replace('#', '');
+    if (/^[0-9a-f]{6}$/i.test(hx)) return [parseInt(hx.slice(0, 2), 16) / 255, parseInt(hx.slice(2, 4), 16) / 255, parseInt(hx.slice(4, 6), 16) / 255];
+    return fb;
+  }
+  function remPx() { return parseFloat(getComputedStyle(root).fontSize) || 16; }
+
+  var cv = document.createElement('canvas');
+  cv.className = 'halftone-video_canvas';
+  cv.setAttribute('aria-hidden', 'true');
+  cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block';
+  var gl = cv.getContext('webgl', { antialias: false, premultipliedAlpha: true });
+  if (!gl) return;
+  function sh(type, src) { var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; }
+  var pr = gl.createProgram();
+  gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec2 a;varying vec2 v;void main(){v=a*.5+.5;gl_Position=vec4(a,0.,1.);}'));
+  gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS));
+  gl.linkProgram(pr);
+  if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return;
+  gl.useProgram(pr);
+  var al = gl.getAttribLocation(pr, 'a');
+  var quad = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  var NAMES = ['tc', 'paper', 'res', 'cellpx', 'tin', 'so', 'tr', 'trn', 'hr', 'zm'];
+  var U = {};
+  NAMES.forEach(function (k) { U[k] = gl.getUniformLocation(pr, k); });
+  gl.uniform1i(U.tc, 0);
+  /* rafels: eigen programma met punten (alleen als de vertex shader textures mag lezen) */
+  var pf = null, UF = {}, cells = gl.createBuffer(), ncell = 0, alf = -1;
+  if (gl.getParameter(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS) > 0) {
+    pf = gl.createProgram();
+    gl.attachShader(pf, sh(gl.VERTEX_SHADER, VSF));
+    gl.attachShader(pf, sh(gl.FRAGMENT_SHADER, FSF));
+    gl.linkProgram(pf);
+    if (!gl.getProgramParameter(pf, gl.LINK_STATUS)) pf = null;
+    else {
+      gl.useProgram(pf);
+      NAMES.forEach(function (k) { UF[k] = gl.getUniformLocation(pf, k); });
+      gl.uniform1i(UF.tc, 0);
+      alf = gl.getAttribLocation(pf, 'ci');
+      gl.useProgram(pr);
+    }
+  }
+  /* alle rastervakjes (45°) over het vlak, als middelpunten in rastermaat */
+  function buildCells() {
+    if (!pf) return;
+    var cell = cv.width / PITCH, ca = Math.SQRT1_2, w2 = cv.width / 2, h2 = cv.height / 2 + FRAY_H * cv.height;
+    var m = Math.ceil((w2 + h2) * ca / cell) + 2, out = [];
+    for (var a = -m; a <= m; a++) for (var b = -m; b <= m; b++) {
+      var x = ca * ((a + .5) - (b + .5)) * cell, y = ca * ((a + .5) + (b + .5)) * cell;   // gelijk aan Ri in de shader
+      if (Math.abs(x) <= cv.width / 2 + cell && y >= -cv.height / 2 - FRAY_H * cv.height - cell && y <= cv.height / 2 + cell) out.push(a + .5, b + .5);
+    }
+    ncell = out.length / 2;
+    gl.bindBuffer(gl.ARRAY_BUFFER, cells);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(out), gl.STATIC_DRAW);
+  }
+  var tx = gl.createTexture();
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, tx);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+  var vid = document.createElement('video');
+  vid.muted = true; vid.defaultMuted = true; vid.playsInline = true;
+  vid.setAttribute('muted', ''); vid.setAttribute('playsinline', '');
+  vid.crossOrigin = 'anonymous'; vid.preload = 'auto';
+  vid.src = new URL(box.getAttribute('data-src') || 'media/process-monarch.mp4', here).href;
+
+  var dpr = Math.min(2, window.devicePixelRatio || 1);
+  var hasFrame = false, t0 = 0, tin = reduce ? 9 : 0, started = false, playing = false;
+  var trail = [], TR = new Float32Array(TRAIL * 3), so = 0, soGoal = 0, raf = 0;
+  function size() {
+    var r = box.getBoundingClientRect();
+    cv.width = Math.max(1, Math.round(r.width * dpr));
+    cv.height = Math.max(1, Math.round(r.height * dpr));
+    gl.viewport(0, 0, cv.width, cv.height);
+    buildCells();
+  }
+  function upload() {
+    try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, gl.LUMINANCE, gl.UNSIGNED_BYTE, vid); hasFrame = true; } catch (e) { }
+  }
+  function draw() {
+    if (!hasFrame) return;
+    var paper = rgb(getComputedStyle(box).color, [.918, .89, .855]);
+    var now = performance.now(), w2 = cv.width / dpr / 2, h2 = cv.height / dpr / 2, n = Math.min(TRAIL, trail.length);
+    for (var i = 0; i < n; i++) {
+      var q = trail[trail.length - n + i];
+      TR[i * 3] = (q.x - w2) * dpr; TR[i * 3 + 1] = (h2 - q.y) * dpr; TR[i * 3 + 2] = (now - q.t) / 1000;
+    }
+    function set(P, u) {
+      gl.useProgram(P);
+      gl.uniform3fv(u.paper, paper); gl.uniform2f(u.res, cv.width, cv.height); gl.uniform1f(u.cellpx, cv.width / PITCH);
+      gl.uniform1f(u.tin, tin); gl.uniform1f(u.so, so); gl.uniform3f(u.zm, ZOOM[1], 1 - ZOOM[2], ZOOM[0]);
+      gl.uniform3fv(u.tr, TR); gl.uniform1i(u.trn, n); gl.uniform1f(u.hr, HIDE_R * remPx() * dpr);
+    }
+    /* 1: het raster op zijn plek */
+    set(pr, U);
+    gl.disable(gl.BLEND);
+    gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+    gl.enableVertexAttribArray(al);
+    gl.vertexAttribPointer(al, 2, gl.FLOAT, false, 0, 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.disableVertexAttribArray(al);
+    /* 2: de rafels erboven */
+    if (pf && ncell) {
+      set(pf, UF);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.bindBuffer(gl.ARRAY_BUFFER, cells);
+      gl.enableVertexAttribArray(alf);
+      gl.vertexAttribPointer(alf, 2, gl.FLOAT, false, 0, 0);
+      gl.drawArrays(gl.POINTS, 0, ncell);
+      gl.disableVertexAttribArray(alf);
+    }
+  }
+  function scrollGoal() {
+    if (reduce) return 0;
+    var r = box.getBoundingClientRect(), y = window.scrollY || window.pageYOffset || 0;
+    return Math.min(1, Math.max(0, y / ((r.height || 1) * OUT_LEN)));
+  }
+  /* zichtbaar: alleen tekenen als het vlak in beeld is */
+  var vis = true;
+  if (window.IntersectionObserver) new IntersectionObserver(function (e) { vis = e[0].isIntersecting; if (vis) kick(); }).observe(box);
+  function loop(now) {
+    raf = 0;
+    if (started && !reduce) tin = (now - t0) / 1000;
+    var maxAge = (HIDE_MIN + HIDE_JIT) * 1000 + 50;
+    while (trail.length && now - trail[0].t > maxAge) trail.shift();
+    so += (soGoal - so) * SCROLL_EASE; if (Math.abs(soGoal - so) < .001) so = soGoal;
+    if (playing) upload();
+    if (vis) draw();
+    var building = started && tin < IN_SPREAD + GROUP_IN + .3;
+    if (vis && (playing || building || trail.length || so !== soGoal || (pf && !reduce && started))) raf = requestAnimationFrame(loop);
+  }
+  function kick() { if (!raf) raf = requestAnimationFrame(loop); }
+
+  function start() {
+    if (started) return;
+    started = true;
+    box.appendChild(cv);
+    size();
+    so = soGoal = scrollGoal();
+    if (reduce) {
+      /* meteen het laatste beeld */
+      var last = function () { upload(); draw(); };
+      vid.addEventListener('seeked', last, { once: true });
+      vid.currentTime = Math.max(0, (vid.duration || 6) - .05);
+      return;
+    }
+    upload();
+    t0 = performance.now(); tin = 0;
+    var p = vid.play();
+    playing = true;
+    if (p && p.catch) p.catch(function () { playing = false; });
+    kick();
+  }
+  vid.addEventListener('ended', function () { upload(); playing = false; kick(); });
+  vid.addEventListener('loadeddata', function () {
+    if (document.readyState === 'complete') start();
+    else window.addEventListener('load', start, { once: true });
+  }, { once: true });
+  vid.load();
+
+  window.addEventListener('scroll', function () { var g = scrollGoal(); if (g !== soGoal || so !== g) { soGoal = g; kick(); } }, { passive: true });
+  if (window.ResizeObserver) new ResizeObserver(function () { if (started) { size(); draw(); } }).observe(box);
+  if (hover && !reduce) {
+    var hero = box.closest('.section_hero') || box.parentElement;
+    hero.addEventListener('mousemove', function (e) {
+      var r = box.getBoundingClientRect();
+      trail.push({ x: e.clientX - r.left, y: e.clientY - r.top, t: performance.now() });
+      if (trail.length > TRAIL) trail.shift();
+      kick();
+    });
+  }
+  box.kerjaHalftoneReplay = function () {
+    if (reduce) return;
+    vid.currentTime = 0; t0 = performance.now(); tin = 0;
+    var p = vid.play(); playing = true; if (p && p.catch) p.catch(function () { playing = false; });
+    kick();
+  };
 })();

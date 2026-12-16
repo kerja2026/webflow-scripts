@@ -659,3 +659,6 @@ html.kerja-shell body > :not(.kerja-shell_frame) { display: none !important; }
 @media (max-width: 991px) { .connect-mail_label { height: 2.5rem; padding: 0 1.125rem; } }
 /* Connect: handen en tekst samen omhoog als de tekst anders achter de vaste menuknop valt (script: Connect past boven het menu) */
 .section_hero [data-connect-hands], .section_hero .hero_intro.is-connect { translate: 0 calc(-1 * var(--connect-shift, 0px)); }
+/* Process: de halftone-video schuift hooguit 3rem mee (script: Connect en Process passen boven het menu) */
+.section_hero [data-halftone-video] { translate: 0 calc(-1 * min(var(--connect-shift, 0px), 3rem)); }
+.halftone-video_canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
