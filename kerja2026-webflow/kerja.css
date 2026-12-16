@@ -650,11 +650,12 @@ html.kerja-shell body > :not(.kerja-shell_frame) { display: none !important; }
 .connect-mail_layer { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
 .connect-mail_lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .connect-mail_lines line { stroke: var(--light); stroke-width: 1; }
-.connect-mail_label { position: absolute; left: 0; top: 0; display: flex; align-items: center; height: 2.625rem;
-  padding: 0 1.375rem; color: var(--light); font-size: 1.125rem; line-height: 1; white-space: nowrap; text-decoration: none;
+.connect-mail_label { position: absolute; left: 0; top: 0; display: flex; align-items: center; justify-content: center; height: 2.625rem;
+  padding: 0 1.375rem; color: var(--light); font-size: 1rem; line-height: 1; white-space: nowrap; text-decoration: none;
   pointer-events: auto; opacity: 0; transform-origin: 50% 50%; will-change: transform; }
 .connect-mail_label .menu_cell-frame { background-color: var(--bright-blue); -webkit-backdrop-filter: none; backdrop-filter: none; }
-.connect-mail_text { position: relative; z-index: 1; }
-@media (max-width: 991px) { .connect-mail_label { font-size: 1rem; height: 2.5rem; padding: 0 1.125rem; } }
+/* tekst precies in het midden: alleen de hoofdletterhoogte telt mee (text-box), zodat boven en onder gelijk zijn */
+.connect-mail_text { position: relative; z-index: 1; display: block; line-height: 1; text-box: trim-both cap alphabetic; }
+@media (max-width: 991px) { .connect-mail_label { height: 2.5rem; padding: 0 1.125rem; } }
 /* Connect: handen en tekst samen omhoog als de tekst anders achter de vaste menuknop valt (script: Connect past boven het menu) */
 .section_hero [data-connect-hands], .section_hero .hero_intro.is-connect { translate: 0 calc(-1 * var(--connect-shift, 0px)); }
