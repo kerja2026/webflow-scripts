@@ -3080,11 +3080,14 @@
    doorzichtig, zodat de achtergrond van de pagina erdoor te zien is. Het raster wordt uit de foto zelf
    gemaakt en is voor elke case gelijk: WORK_PITCH ringen over de breedte van een case. Lichte delen
    van de foto blijven leeg, en over de buitenste WORK_EDGE lopen de ringen grillig naar de rand uit.
-   Mouse-over: de bolletjes gedragen zich als een negatieve magneet. Ze gaan de cursor uit de weg, zodat
-   er rond de cursor een lege cirkel van PUSH_CLEAR rem ontstaat; de bolletjes die daar stonden schuiven
-   gelijkmatig naar buiten. Het effect reikt tot PUSH_RADIUS rem en loopt naar buiten
-   toe zacht af. De plek volgt de cursor met wat naloop (PUSH_FOLLOW); bij binnenkomen en weggaan
-   wijken de bolletjes in PUSH_FADE ms uit en gaan ze terug. Er is geen kleurenfoto meer.
+   Gedrag gelijk aan de handen op Connect:
+   - groepjes: de bolletjes zijn verdeeld in grillige groepjes van ongeveer GROUP bij GROUP; bij de opbouw
+     (Recent work als kaartendek, box.kerjaBuild) verschijnen ze per groepje, schokkerig in IN_STEPS stappen.
+   - cursor: bolletjes binnen HIDE_R rem (10px op 1512) van het spoor van de cursor verdwijnen; HIDE_MIN tot
+     HIDE_MIN + HIDE_JIT s later springen ze elk op een eigen moment terug (het spoor gaat als lijnstukken naar de
+     shader, TRAIL punten). Er is geen kleurenfoto meer.
+   - scrollen: schuift de case boven uit beeld, dan verdwijnt groepje voor groepje een deel van de bolletjes: na
+     OUT_LEN van de hoogte van de case is OUT_FRAC weg (zacht over OUT_SOFT); terugscrollen laat ze terugkomen.
    Labels: bij mouse-over wordt de cursor het label met de projectnaam; de werkzaamheden hangen er met
    lijnen aan (zie makeLabels). Daarom staan titel en werkzaamheden onder de cases alleen op apparaten zonder
    muis (kerja.css). data-work-focus="x y" (0-1) bepaalt welk deel van de foto in beeld blijft bij het
@@ -3093,7 +3096,7 @@
    cases op dezelfde rij elk de helft smaller (is-active en is-shrink, CSS in kerja.css). Rijen van drie. De hoogte blijft gelijk. De foto schaalt niet
    mee: de uitsnede wordt breder. Het raster hangt aan het midden van de case en de rondjes houden hun
    maat (gerekend op de breedte in rust, WORK_RATIO).
-   Telefoon en tablet (geen muis) en reduced motion: alleen de halftone, zonder golven.
+   Telefoon en tablet (geen muis): geen cursorspoor. Reduced motion: geen cursorspoor en geen scrolleffect.
    Lukt WebGL of het laden van de foto niet, dan blijft gewoon de foto staan. */
 (function () {
   var items = document.querySelectorAll('.work-cases_item[data-work-case]');
@@ -3103,59 +3106,48 @@
   var WORK_RATIO = 463 / 470;   // breedte/hoogte van een case in rust (gelijk aan aspect-ratio in Webflow)
   var WORK_SEEDS = [3.1, 7.7, 12.4];   // eigen korrel van de rand per case (op volgorde)
   var BUILD_END = 1.2;   // opbouw (bld) vanaf hier klaar; zie Recent work als kaartendek
-  /* Uitwijken rond de cursor (maten in rem, zodat ze meeschalen): */
-  var PUSH_CLEAR = 0.75;    // straal van de lege cirkel rond de cursor (12px op 1512)
-  var PUSH_RADIUS = 7;      // tot hoe ver rond de cursor de bolletjes uitwijken (minstens 1,5 x PUSH_CLEAR)
-  var PUSH_FOLLOW = 0.22;   // naloop per beeld (lager = zachter en trager volgen)
-  var PUSH_FADE = 300;      // ms om bij binnenkomen en weggaan uit te wijken en terug te gaan
+  /* gelijk aan de handen op Connect */
+  var GROUP = 5, IN_STEPS = 7;                 // groepjes, opbouw in stappen
+  var HIDE_R = 0.625, HIDE_MIN = .25, HIDE_JIT = .45, TRAIL = 32;   // cursor: rem, s, s, punten
+  var OUT_LEN = .5, OUT_FRAC = .55, OUT_SOFT = .08, SCROLL_EASE = .22;
   var hover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var root = document.documentElement;
   var FS = [
     'precision highp float;',
     'uniform sampler2D tc;uniform vec3 paper;uniform vec2 res;',
-    'uniform vec2 sc;uniform vec2 off;uniform float cellpx;uniform float seed;',
-    /* cursor: xy = plek (px, vanuit het midden van het vlak, y omhoog), z = bereik (px), w = lege cirkel
-       (px, al maal de sterkte) */
-    'uniform vec4 cur;varying vec2 v;',
-    /* opbouw (Recent work als kaartendek): bld van 0 tot BUILD_END; elk bolletje groeit vanuit het midden van het
-       vlak naar buiten op, met wat korrel in de volgorde. Daarbuiten (bld >= BUILD_END) staat alles er gewoon. */
-    'uniform float bld;',
+    'uniform vec2 sc;uniform vec2 off;uniform float cellpx;uniform float seed;varying vec2 v;',
+    /* bld: opbouw van 0 tot BUILD_END (daarboven staat alles); so: scroll 0-1; tr: spoor van de cursor (xy in canvas-px
+       vanuit het midden, y omhoog; z = leeftijd in s), trn punten; hr: straal in canvas-px */
+    'uniform float bld;uniform float so;uniform vec3 tr[' + TRAIL + '];uniform int trn;uniform float hr;',
     'float h(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}',
     'float n(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}',
     'float fbm(vec2 q){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*n(q);q=q*2.03+17.;a*=.5;}return s;}',
     'vec3 img(vec2 u){return texture2D(tc,off+clamp(u,0.,1.)*sc).rgb;}',
-    /* negatieve magneet: een bolletje op afstand r van de cursor komt op sqrt(r*r + w*w). Zo ontstaat een lege
-       cirkel met straal w en schuiven de bolletjes gelijkmatig naar buiten (de dichtheid blijft gelijk, geen
-       ster- of klontvorm). Richting z (het bereik) loopt het effect uit tot nul.
-       src() zoekt voor een pixel terug welke plek daar terechtkomt, zodat we de goede cellen tekenen. */
-    'float push(float r){return (sqrt(r*r+cur.w*cur.w)-r)*(1.-smoothstep(cur.z*.4,cur.z,r));}',
-    'vec2 moved(vec2 c){vec2 dv=c-cur.xy;float r=length(dv);return cur.xy+dv/max(r,.001)*(r+push(r));}',
-    'vec2 src(vec2 q){vec2 dv=q-cur.xy;float rp=length(dv);float r=rp;',
-    '  for(int i=0;i<8;i++){r=max(0.,rp-push(r));}',
-    '  return cur.xy+dv/max(rp,.001)*r;}',
     'void main(){vec2 uv=v;',
-    /* raster van ringen, 45 graden gedraaid; bij uitwijken ook de buurpunten, want een verschoven bolletje
-       kan over de rand van zijn eigen cel heen komen */
     '  vec2 px=(uv-.5)*res;float cell=max(cellpx,1.);float ca=.7071;mat2 R=mat2(ca,-ca,ca,ca);mat2 Ri=mat2(ca,ca,-ca,ca);',
-    '  bool on=cur.w>.01;vec2 c0=floor(R*(on?src(px):px)/cell)+.5;float aa=1.2/cell;float cov=0.;',
-    '  for(int j=-1;j<=1;j++){for(int i=-1;i<=1;i++){',
-    '    if(!on&&(i!=0||j!=0))continue;',
-    '    vec2 ci=c0+vec2(float(i),float(j));vec2 cpx=Ri*ci*cell;',
-    '    vec2 f=R*(px-(on?moved(cpx):cpx))/cell;',
-    '    vec2 cc=cpx/res+.5;vec3 sc0=img(cc);',
+    '  vec2 ci=floor(R*px/cell)+.5;vec2 cpx=Ri*ci*cell;float aa=1.2/cell;',
+    '  vec2 f=R*(px-cpx)/cell;vec2 cc=cpx/res+.5;vec3 sc0=img(cc);',
     /* lichte delen van de foto blijven leeg (meer ruimte tussen het onderwerp) */
-    '    float lum=dot(sc0,vec3(.299,.587,.114));float dk=clamp((1.-lum-.32)*1.6,0.,1.);',
+    '  float lum=dot(sc0,vec3(.299,.587,.114));float dk=clamp((1.-lum-.32)*1.6,0.,1.);',
     /* rand: over de buitenste WORK_EDGE worden de ringen kleiner en vallen punten weg, grillig en korrelig */
-    '    vec2 cq=vec2(cc.x*res.x/res.y,cc.y);',
-    '    float ed=min(min(cc.x,1.-cc.x),min(cc.y,1.-cc.y));float en=ed+(fbm(cq*5.+seed*3.1)-.5)*.1;',
-    '    float fall=smoothstep(0.,' + WORK_EDGE.toFixed(3) + ',en);dk*=mix(.3,1.,fall);float keep=step(h(ci+seed*1.3),fall*1.25);',
-    '    float bs=1.;if(bld<' + BUILD_END.toFixed(2) + '){float bd=length((cc-.5)*vec2(res.x/res.y,1.))*1.35;bs=clamp((bld-bd*.8-h(ci+seed*7.1)*.2)/.18,0.,1.);}',
-    '    float rad=(.14+.34*dk)*bs;float wid=(.06+.14*dk)*bs;float dd=length(f);',
-    '    float ring=smoothstep(rad-wid*.5-aa,rad-wid*.5,dd)*(1.-smoothstep(rad+wid*.5,rad+wid*.5+aa,dd));',
-    '    float fill=(1.-smoothstep(rad-aa,rad,dd))*smoothstep(.82,1.,dk);',
-    '    cov=max(cov,max(ring,fill)*step(.03,dk)*keep*step(.001,bs));',
-    '  }}',
+    '  vec2 cq=vec2(cc.x*res.x/res.y,cc.y);',
+    '  float ed=min(min(cc.x,1.-cc.x),min(cc.y,1.-cc.y));float en=ed+(fbm(cq*5.+seed*3.1)-.5)*.1;',
+    '  float fall=smoothstep(0.,' + WORK_EDGE.toFixed(3) + ',en);dk*=mix(.3,1.,fall);float keep=step(h(ci+seed*1.3),fall*1.25);',
+    /* groepje: blokken van GROUP x GROUP in het raster, met grillige randen door ruis */
+    '  vec2 g=floor((ci+(vec2(fbm(ci*.13+3.+seed),fbm(ci*.13+7.+seed))-.5)*' + (GROUP * 1.6).toFixed(2) + ')/' + GROUP.toFixed(1) + ');',
+    '  float bs=1.;',
+    '  if(bld<' + BUILD_END.toFixed(2) + '){bs=step(floor(h(g+31.+seed)*' + IN_STEPS.toFixed(1) + '),floor(bld/' + BUILD_END.toFixed(2) + '*' + IN_STEPS.toFixed(1) + ')-.5);}',
+    '  bs*=1.-clamp((so*' + OUT_FRAC.toFixed(3) + '-(.02+h(g*1.3+5.+seed)*.98))/' + OUT_SOFT.toFixed(3) + ',0.,1.);',
+    /* cursorspoor: weg als het spoor dichterbij kwam dan hr en dat korter geleden is dan de eigen terugkeertijd */
+    '  float dl=' + HIDE_MIN.toFixed(3) + '+h(ci+seed*3.7)*' + HIDE_JIT.toFixed(3) + ';',
+    '  for(int i=0;i<' + (TRAIL - 1) + ';i++){if(i>=trn-1)break;vec3 a=tr[i];vec3 b=tr[i+1];vec2 ab=b.xy-a.xy;',
+    '    float t=clamp(dot(cpx-a.xy,ab)/max(dot(ab,ab),.0001),0.,1.);',
+    '    if(length(cpx-a.xy-ab*t)<hr&&mix(a.z,b.z,t)<dl){bs=0.;break;}}',
+    '  float rad=(.14+.34*dk)*bs;float wid=(.06+.14*dk)*bs;float dd=length(f);',
+    '  float ring=smoothstep(rad-wid*.5-aa,rad-wid*.5,dd)*(1.-smoothstep(rad+wid*.5,rad+wid*.5+aa,dd));',
+    '  float fill=(1.-smoothstep(rad-aa,rad,dd))*smoothstep(.82,1.,dk);',
+    '  float cov=max(ring,fill)*step(.03,dk)*keep*step(.001,bs);',
     /* alles tussen de ringen is doorzichtig: daar is de achtergrond van de pagina te zien.
        Premultiplied (kleur maal dekking): Safari op iPhone gaat niet goed om met premultipliedAlpha:false */
     '  gl_FragColor=vec4(paper*cov,cov);}'
@@ -3379,7 +3371,7 @@
     gl.enableVertexAttribArray(al);
     gl.vertexAttribPointer(al, 2, gl.FLOAT, false, 0, 0);
     var U = {};
-    ['tc', 'paper', 'res', 'sc', 'off', 'cellpx', 'seed', 'cur', 'bld'].forEach(function (k) { U[k] = gl.getUniformLocation(pr, k); });
+    ['tc', 'paper', 'res', 'sc', 'off', 'cellpx', 'seed', 'bld', 'so', 'tr', 'trn', 'hr'].forEach(function (k) { U[k] = gl.getUniformLocation(pr, k); });
     gl.uniform1i(U.tc, 0);
     gl.uniform1f(U.seed, seed);
     gl.uniform1f(U.bld, 9);
@@ -3387,7 +3379,7 @@
     box.kerjaBuild = function (p) { gl.uniform1f(U.bld, p >= 1 ? 9 : p * BUILD_END); draw(); };
 
     var iw = 1, ih = 1, ready = false, raf = 0;
-    var tx = 0, ty = 0, cx = 0, cy = 0, str = 0, goal = 0, last = 0;   // cursor (CSS-px in het vlak), sterkte
+    var trail = [], TR = new Float32Array(TRAIL * 3), so = 0, soGoal = 0;   // cursorspoor (CSS-px, ms), scroll
     var dpr = Math.min(2, window.devicePixelRatio || 1);
     function size() {
       var r = box.getBoundingClientRect();
@@ -3410,26 +3402,38 @@
       var cs = getComputedStyle(box);
       gl.uniform3fv(U.paper, rgb(cs.getPropertyValue('--light'), [.918, .89, .855]));
       gl.uniform2f(U.res, cv.width, cv.height);
-      /* cursor naar de shader: in canvas-px, vanuit het midden, y omhoog */
-      var k = dpr * remPx();
-      gl.uniform4f(U.cur, (cx - cv.width / dpr / 2) * dpr, (cv.height / dpr / 2 - cy) * dpr, PUSH_RADIUS * k, PUSH_CLEAR * k * str);
+      /* cursorspoor naar de shader: canvas-px vanuit het midden, y omhoog, leeftijd in s */
+      var now = performance.now(), w2 = cv.width / dpr / 2, h2 = cv.height / dpr / 2, n = Math.min(TRAIL, trail.length);
+      for (var i = 0; i < n; i++) {
+        var q = trail[trail.length - n + i];
+        TR[i * 3] = (q.x - w2) * dpr; TR[i * 3 + 1] = (h2 - q.y) * dpr; TR[i * 3 + 2] = (now - q.t) / 1000;
+      }
+      gl.uniform3fv(U.tr, TR); gl.uniform1i(U.trn, n); gl.uniform1f(U.hr, HIDE_R * remPx() * dpr);
+      gl.uniform1f(U.so, so);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
-    /* volgen en in/uitfaden; stopt zodra alles stilstaat */
-    function loop(now) {
-      var dt = Math.min(50, now - last); last = now;
-      cx += (tx - cx) * PUSH_FOLLOW; cy += (ty - cy) * PUSH_FOLLOW;
-      str = goal > str ? Math.min(goal, str + dt / PUSH_FADE) : Math.max(goal, str - dt / PUSH_FADE);
-      draw();
-      var busy = str !== goal || Math.abs(tx - cx) > .2 || Math.abs(ty - cy) > .2;
-      raf = busy ? requestAnimationFrame(loop) : 0;
-    }
-    function kick() { if (!raf) { last = performance.now(); raf = requestAnimationFrame(loop); } }
-    function aim(e, jump) {
+    /* scroll: 0 tot de case boven uit beeld schuift, 1 als hij OUT_LEN van zijn hoogte voorbij de bovenkant is */
+    function scrollGoal() {
+      if (reduce) return 0;
       var r = box.getBoundingClientRect();
-      tx = e.clientX - r.left; ty = e.clientY - r.top;
-      if (jump) { cx = tx; cy = ty; }
+      return Math.min(1, Math.max(0, -r.top / ((r.height || 1) * OUT_LEN)));
     }
+    /* loopt zolang er een spoor is of de scroll nog bijloopt */
+    function loop(now) {
+      raf = 0;
+      var maxAge = (HIDE_MIN + HIDE_JIT) * 1000 + 50;
+      while (trail.length && now - trail[0].t > maxAge) trail.shift();
+      so += (soGoal - so) * SCROLL_EASE; if (Math.abs(soGoal - so) < .001) so = soGoal;
+      draw();
+      if (trail.length || so !== soGoal) raf = requestAnimationFrame(loop);
+    }
+    function kick() { if (!raf) raf = requestAnimationFrame(loop); }
+    function aim(e) {
+      var r = box.getBoundingClientRect();
+      trail.push({ x: e.clientX - r.left, y: e.clientY - r.top, t: performance.now() });
+      if (trail.length > TRAIL) trail.shift();
+    }
+    window.addEventListener('scroll', function () { var g = scrollGoal(); if (g !== soGoal || so !== g) { soGoal = g; if (ready) kick(); } }, { passive: true });
     /* kleur volgen bij light/dark mode en diapositief (de variabelen hebben een overgang van 0,6 s) */
     var follow = 0;
     function recolor() {
@@ -3454,6 +3458,7 @@
       ready = true;
       box.appendChild(cv);
       img.style.opacity = '0'; // de foto zelf alleen nog als terugval zonder WebGL
+      so = soGoal = scrollGoal();
       size(); draw();
       if (window.ResizeObserver) new ResizeObserver(function () { size(); draw(); }).observe(box);
       else window.addEventListener('resize', function () { size(); draw(); });
@@ -3470,10 +3475,10 @@
       /* tijdens de binnenkomst als kaartendek (Recent work, is-dealing) nog geen mouse-over; staat de cursor er
          daarna al op, dan begint hij bij de eerste beweging */
       var dealing = function () { return !!item.closest('.is-dealing'); }, inside = false;
-      function enter(e) { inside = true; item.classList.add('is-active'); row(item, true); labels.show(e); if (push && ready) { aim(e, true); goal = 1; kick(); } }
+      function enter(e) { inside = true; item.classList.add('is-active'); row(item, true); labels.show(e); if (push && ready) { aim(e); kick(); } }
       item.addEventListener('mouseenter', function (e) { if (!dealing()) enter(e); });
       item.addEventListener('mousemove', function (e) { if (dealing()) return; if (!inside) { enter(e); return; } labels.move(e); if (push && ready) { aim(e); kick(); } });
-      item.addEventListener('mouseleave', function (e) { if (!inside) return; inside = false; item.classList.remove('is-active'); row(item, false); labels.hide(e); if (push && ready) { aim(e); goal = 0; kick(); } });
+      item.addEventListener('mouseleave', function (e) { if (!inside) return; inside = false; item.classList.remove('is-active'); row(item, false); labels.hide(e); if (push && ready) { aim(e); kick(); } });
     }
   });
   }
