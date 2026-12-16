@@ -37,9 +37,15 @@ Zet nooit bestanden van een andere site in die map, en niets in de hoofdmap.
   (de oudere map `kerja/` hoort bij een eerdere versie van de site; niet gebruiken)
 - Scriptlinks in Webflow staan op drie plekken:
   1. Site, head: `osmo.css`, `kerja-head.js` (zonder defer) en `kerja.css`
-  2. Site, footer: Lenis en `kerja.js`
+  2. Site, footer: Lenis, `kerja.js` en de leadtracker-regel (zie hieronder)
   3. Pagina Services (`6b00459b48fe968f9b994c21`), footer: `services.js`
-- Alle drie verwijzen altijd naar dezelfde tag.
+- Alle drie verwijzen altijd naar dezelfde tag. Uitzondering is de
+  leadtracker-regel: die laadt van een eigen Cloudflare Worker en heeft geen tag.
+- Leadtracker (bezoekersmeting): deze regel staat in de site-footer, direct
+  onder `kerja.js`:
+  `<script src="https://kerja-leadtracker.pwvanleijen.workers.dev/tracker.js" defer></script>`
+  Bij het omzetten naar een nieuwe tag vervang je alleen de jsDelivr-links.
+  Laat de leadtracker-regel staan en zet hem terug als hij ontbreekt.
 - Maten in rem (Osmo-schaling, designbreedte 1512), niet in px.
 
 ## Proces bij elke wijziging
@@ -70,3 +76,5 @@ Zet nooit bestanden van een andere site in die map, en niets in de hoofdmap.
 - Geen `@main` of `@latest` in de scriptlinks.
 - Geen wachtwoorden, tokens of API-sleutels in bestanden of commits.
 - Niet publiceren in Webflow zonder expliciete opdracht.
+- Bij Kerja 2026 de leadtracker-regel in de footer nooit verwijderen of
+  overschrijven bij het omzetten naar een nieuwe tag.
