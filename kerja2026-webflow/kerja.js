@@ -3080,14 +3080,11 @@
    doorzichtig, zodat de achtergrond van de pagina erdoor te zien is. Het raster wordt uit de foto zelf
    gemaakt en is voor elke case gelijk: WORK_PITCH ringen over de breedte van een case. Lichte delen
    van de foto blijven leeg, en over de buitenste WORK_EDGE lopen de ringen grillig naar de rand uit.
-   Gedrag gelijk aan de handen op Connect:
-   - groepjes: de bolletjes zijn verdeeld in grillige groepjes van ongeveer GROUP bij GROUP; bij de opbouw
-     (Recent work als kaartendek, box.kerjaBuild) verschijnen ze per groepje, schokkerig in IN_STEPS stappen.
-   - cursor: bolletjes binnen HIDE_R rem (10px op 1512) van het spoor van de cursor verdwijnen; HIDE_MIN tot
-     HIDE_MIN + HIDE_JIT s later springen ze elk op een eigen moment terug (het spoor gaat als lijnstukken naar de
-     shader, TRAIL punten). Er is geen kleurenfoto meer.
-   - scrollen: schuift de case boven uit beeld, dan verdwijnt groepje voor groepje een deel van de bolletjes: na
-     OUT_LEN van de hoogte van de case is OUT_FRAC weg (zacht over OUT_SOFT); terugscrollen laat ze terugkomen.
+   Mouse-over: de bolletjes gedragen zich als een negatieve magneet. Ze gaan de cursor uit de weg, zodat
+   er rond de cursor een lege cirkel van PUSH_CLEAR rem ontstaat; de bolletjes die daar stonden schuiven
+   gelijkmatig naar buiten. Het effect reikt tot PUSH_RADIUS rem en loopt naar buiten
+   toe zacht af. De plek volgt de cursor met wat naloop (PUSH_FOLLOW); bij binnenkomen en weggaan
+   wijken de bolletjes in PUSH_FADE ms uit en gaan ze terug. Er is geen kleurenfoto meer.
    Labels: bij mouse-over wordt de cursor het label met de projectnaam; de werkzaamheden hangen er met
    lijnen aan (zie makeLabels). Daarom staan titel en werkzaamheden onder de cases alleen op apparaten zonder
    muis (kerja.css). data-work-focus="x y" (0-1) bepaalt welk deel van de foto in beeld blijft bij het
@@ -3096,7 +3093,7 @@
    cases op dezelfde rij elk de helft smaller (is-active en is-shrink, CSS in kerja.css). Rijen van drie. De hoogte blijft gelijk. De foto schaalt niet
    mee: de uitsnede wordt breder. Het raster hangt aan het midden van de case en de rondjes houden hun
    maat (gerekend op de breedte in rust, WORK_RATIO).
-   Telefoon en tablet (geen muis): geen cursorspoor. Reduced motion: geen cursorspoor en geen scrolleffect.
+   Telefoon en tablet (geen muis) en reduced motion: alleen de halftone, zonder golven.
    Lukt WebGL of het laden van de foto niet, dan blijft gewoon de foto staan. */
 (function () {
   var items = document.querySelectorAll('.work-cases_item[data-work-case]');
@@ -3106,48 +3103,59 @@
   var WORK_RATIO = 463 / 470;   // breedte/hoogte van een case in rust (gelijk aan aspect-ratio in Webflow)
   var WORK_SEEDS = [3.1, 7.7, 12.4];   // eigen korrel van de rand per case (op volgorde)
   var BUILD_END = 1.2;   // opbouw (bld) vanaf hier klaar; zie Recent work als kaartendek
-  /* gelijk aan de handen op Connect */
-  var GROUP = 5, IN_STEPS = 7;                 // groepjes, opbouw in stappen
-  var HIDE_R = 0.625, HIDE_MIN = .25, HIDE_JIT = .45, TRAIL = 32;   // cursor: rem, s, s, punten
-  var OUT_LEN = .5, OUT_FRAC = .55, OUT_SOFT = .08, SCROLL_EASE = .22;
+  /* Uitwijken rond de cursor (maten in rem, zodat ze meeschalen): */
+  var PUSH_CLEAR = 0.75;    // straal van de lege cirkel rond de cursor (12px op 1512)
+  var PUSH_RADIUS = 7;      // tot hoe ver rond de cursor de bolletjes uitwijken (minstens 1,5 x PUSH_CLEAR)
+  var PUSH_FOLLOW = 0.22;   // naloop per beeld (lager = zachter en trager volgen)
+  var PUSH_FADE = 300;      // ms om bij binnenkomen en weggaan uit te wijken en terug te gaan
   var hover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var root = document.documentElement;
   var FS = [
     'precision highp float;',
     'uniform sampler2D tc;uniform vec3 paper;uniform vec2 res;',
-    'uniform vec2 sc;uniform vec2 off;uniform float cellpx;uniform float seed;varying vec2 v;',
-    /* bld: opbouw van 0 tot BUILD_END (daarboven staat alles); so: scroll 0-1; tr: spoor van de cursor (xy in canvas-px
-       vanuit het midden, y omhoog; z = leeftijd in s), trn punten; hr: straal in canvas-px */
-    'uniform float bld;uniform float so;uniform vec3 tr[' + TRAIL + '];uniform int trn;uniform float hr;',
+    'uniform vec2 sc;uniform vec2 off;uniform float cellpx;uniform float seed;',
+    /* cursor: xy = plek (px, vanuit het midden van het vlak, y omhoog), z = bereik (px), w = lege cirkel
+       (px, al maal de sterkte) */
+    'uniform vec4 cur;varying vec2 v;',
+    /* opbouw (Recent work als kaartendek): bld van 0 tot BUILD_END; elk bolletje groeit vanuit het midden van het
+       vlak naar buiten op, met wat korrel in de volgorde. Daarbuiten (bld >= BUILD_END) staat alles er gewoon. */
+    'uniform float bld;',
     'float h(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}',
     'float n(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}',
     'float fbm(vec2 q){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*n(q);q=q*2.03+17.;a*=.5;}return s;}',
     'vec3 img(vec2 u){return texture2D(tc,off+clamp(u,0.,1.)*sc).rgb;}',
+    /* negatieve magneet: een bolletje op afstand r van de cursor komt op sqrt(r*r + w*w). Zo ontstaat een lege
+       cirkel met straal w en schuiven de bolletjes gelijkmatig naar buiten (de dichtheid blijft gelijk, geen
+       ster- of klontvorm). Richting z (het bereik) loopt het effect uit tot nul.
+       src() zoekt voor een pixel terug welke plek daar terechtkomt, zodat we de goede cellen tekenen. */
+    'float push(float r){return (sqrt(r*r+cur.w*cur.w)-r)*(1.-smoothstep(cur.z*.4,cur.z,r));}',
+    'vec2 moved(vec2 c){vec2 dv=c-cur.xy;float r=length(dv);return cur.xy+dv/max(r,.001)*(r+push(r));}',
+    'vec2 src(vec2 q){vec2 dv=q-cur.xy;float rp=length(dv);float r=rp;',
+    '  for(int i=0;i<8;i++){r=max(0.,rp-push(r));}',
+    '  return cur.xy+dv/max(rp,.001)*r;}',
     'void main(){vec2 uv=v;',
+    /* raster van ringen, 45 graden gedraaid; bij uitwijken ook de buurpunten, want een verschoven bolletje
+       kan over de rand van zijn eigen cel heen komen */
     '  vec2 px=(uv-.5)*res;float cell=max(cellpx,1.);float ca=.7071;mat2 R=mat2(ca,-ca,ca,ca);mat2 Ri=mat2(ca,ca,-ca,ca);',
-    '  vec2 ci=floor(R*px/cell)+.5;vec2 cpx=Ri*ci*cell;float aa=1.2/cell;',
-    '  vec2 f=R*(px-cpx)/cell;vec2 cc=cpx/res+.5;vec3 sc0=img(cc);',
+    '  bool on=cur.w>.01;vec2 c0=floor(R*(on?src(px):px)/cell)+.5;float aa=1.2/cell;float cov=0.;',
+    '  for(int j=-1;j<=1;j++){for(int i=-1;i<=1;i++){',
+    '    if(!on&&(i!=0||j!=0))continue;',
+    '    vec2 ci=c0+vec2(float(i),float(j));vec2 cpx=Ri*ci*cell;',
+    '    vec2 f=R*(px-(on?moved(cpx):cpx))/cell;',
+    '    vec2 cc=cpx/res+.5;vec3 sc0=img(cc);',
     /* lichte delen van de foto blijven leeg (meer ruimte tussen het onderwerp) */
-    '  float lum=dot(sc0,vec3(.299,.587,.114));float dk=clamp((1.-lum-.32)*1.6,0.,1.);',
+    '    float lum=dot(sc0,vec3(.299,.587,.114));float dk=clamp((1.-lum-.32)*1.6,0.,1.);',
     /* rand: over de buitenste WORK_EDGE worden de ringen kleiner en vallen punten weg, grillig en korrelig */
-    '  vec2 cq=vec2(cc.x*res.x/res.y,cc.y);',
-    '  float ed=min(min(cc.x,1.-cc.x),min(cc.y,1.-cc.y));float en=ed+(fbm(cq*5.+seed*3.1)-.5)*.1;',
-    '  float fall=smoothstep(0.,' + WORK_EDGE.toFixed(3) + ',en);dk*=mix(.3,1.,fall);float keep=step(h(ci+seed*1.3),fall*1.25);',
-    /* groepje: blokken van GROUP x GROUP in het raster, met grillige randen door ruis */
-    '  vec2 g=floor((ci+(vec2(fbm(ci*.13+3.+seed),fbm(ci*.13+7.+seed))-.5)*' + (GROUP * 1.6).toFixed(2) + ')/' + GROUP.toFixed(1) + ');',
-    '  float bs=1.;',
-    '  if(bld<' + BUILD_END.toFixed(2) + '){bs=step(floor(h(g+31.+seed)*' + IN_STEPS.toFixed(1) + '),floor(bld/' + BUILD_END.toFixed(2) + '*' + IN_STEPS.toFixed(1) + ')-.5);}',
-    '  bs*=1.-clamp((so*' + OUT_FRAC.toFixed(3) + '-(.02+h(g*1.3+5.+seed)*.98))/' + OUT_SOFT.toFixed(3) + ',0.,1.);',
-    /* cursorspoor: weg als het spoor dichterbij kwam dan hr en dat korter geleden is dan de eigen terugkeertijd */
-    '  float dl=' + HIDE_MIN.toFixed(3) + '+h(ci+seed*3.7)*' + HIDE_JIT.toFixed(3) + ';',
-    '  for(int i=0;i<' + (TRAIL - 1) + ';i++){if(i>=trn-1)break;vec3 a=tr[i];vec3 b=tr[i+1];vec2 ab=b.xy-a.xy;',
-    '    float t=clamp(dot(cpx-a.xy,ab)/max(dot(ab,ab),.0001),0.,1.);',
-    '    if(length(cpx-a.xy-ab*t)<hr&&mix(a.z,b.z,t)<dl){bs=0.;break;}}',
-    '  float rad=(.14+.34*dk)*bs;float wid=(.06+.14*dk)*bs;float dd=length(f);',
-    '  float ring=smoothstep(rad-wid*.5-aa,rad-wid*.5,dd)*(1.-smoothstep(rad+wid*.5,rad+wid*.5+aa,dd));',
-    '  float fill=(1.-smoothstep(rad-aa,rad,dd))*smoothstep(.82,1.,dk);',
-    '  float cov=max(ring,fill)*step(.03,dk)*keep*step(.001,bs);',
+    '    vec2 cq=vec2(cc.x*res.x/res.y,cc.y);',
+    '    float ed=min(min(cc.x,1.-cc.x),min(cc.y,1.-cc.y));float en=ed+(fbm(cq*5.+seed*3.1)-.5)*.1;',
+    '    float fall=smoothstep(0.,' + WORK_EDGE.toFixed(3) + ',en);dk*=mix(.3,1.,fall);float keep=step(h(ci+seed*1.3),fall*1.25);',
+    '    float bs=1.;if(bld<' + BUILD_END.toFixed(2) + '){float bd=length((cc-.5)*vec2(res.x/res.y,1.))*1.35;bs=clamp((bld-bd*.8-h(ci+seed*7.1)*.2)/.18,0.,1.);}',
+    '    float rad=(.14+.34*dk)*bs;float wid=(.06+.14*dk)*bs;float dd=length(f);',
+    '    float ring=smoothstep(rad-wid*.5-aa,rad-wid*.5,dd)*(1.-smoothstep(rad+wid*.5,rad+wid*.5+aa,dd));',
+    '    float fill=(1.-smoothstep(rad-aa,rad,dd))*smoothstep(.82,1.,dk);',
+    '    cov=max(cov,max(ring,fill)*step(.03,dk)*keep*step(.001,bs));',
+    '  }}',
     /* alles tussen de ringen is doorzichtig: daar is de achtergrond van de pagina te zien.
        Premultiplied (kleur maal dekking): Safari op iPhone gaat niet goed om met premultipliedAlpha:false */
     '  gl_FragColor=vec4(paper*cov,cov);}'
@@ -3371,7 +3379,7 @@
     gl.enableVertexAttribArray(al);
     gl.vertexAttribPointer(al, 2, gl.FLOAT, false, 0, 0);
     var U = {};
-    ['tc', 'paper', 'res', 'sc', 'off', 'cellpx', 'seed', 'bld', 'so', 'tr', 'trn', 'hr'].forEach(function (k) { U[k] = gl.getUniformLocation(pr, k); });
+    ['tc', 'paper', 'res', 'sc', 'off', 'cellpx', 'seed', 'cur', 'bld'].forEach(function (k) { U[k] = gl.getUniformLocation(pr, k); });
     gl.uniform1i(U.tc, 0);
     gl.uniform1f(U.seed, seed);
     gl.uniform1f(U.bld, 9);
@@ -3379,7 +3387,7 @@
     box.kerjaBuild = function (p) { gl.uniform1f(U.bld, p >= 1 ? 9 : p * BUILD_END); draw(); };
 
     var iw = 1, ih = 1, ready = false, raf = 0;
-    var trail = [], TR = new Float32Array(TRAIL * 3), so = 0, soGoal = 0;   // cursorspoor (CSS-px, ms), scroll
+    var tx = 0, ty = 0, cx = 0, cy = 0, str = 0, goal = 0, last = 0;   // cursor (CSS-px in het vlak), sterkte
     var dpr = Math.min(2, window.devicePixelRatio || 1);
     function size() {
       var r = box.getBoundingClientRect();
@@ -3402,38 +3410,26 @@
       var cs = getComputedStyle(box);
       gl.uniform3fv(U.paper, rgb(cs.getPropertyValue('--light'), [.918, .89, .855]));
       gl.uniform2f(U.res, cv.width, cv.height);
-      /* cursorspoor naar de shader: canvas-px vanuit het midden, y omhoog, leeftijd in s */
-      var now = performance.now(), w2 = cv.width / dpr / 2, h2 = cv.height / dpr / 2, n = Math.min(TRAIL, trail.length);
-      for (var i = 0; i < n; i++) {
-        var q = trail[trail.length - n + i];
-        TR[i * 3] = (q.x - w2) * dpr; TR[i * 3 + 1] = (h2 - q.y) * dpr; TR[i * 3 + 2] = (now - q.t) / 1000;
-      }
-      gl.uniform3fv(U.tr, TR); gl.uniform1i(U.trn, n); gl.uniform1f(U.hr, HIDE_R * remPx() * dpr);
-      gl.uniform1f(U.so, so);
+      /* cursor naar de shader: in canvas-px, vanuit het midden, y omhoog */
+      var k = dpr * remPx();
+      gl.uniform4f(U.cur, (cx - cv.width / dpr / 2) * dpr, (cv.height / dpr / 2 - cy) * dpr, PUSH_RADIUS * k, PUSH_CLEAR * k * str);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
-    /* scroll: 0 tot de case boven uit beeld schuift, 1 als hij OUT_LEN van zijn hoogte voorbij de bovenkant is */
-    function scrollGoal() {
-      if (reduce) return 0;
-      var r = box.getBoundingClientRect();
-      return Math.min(1, Math.max(0, -r.top / ((r.height || 1) * OUT_LEN)));
-    }
-    /* loopt zolang er een spoor is of de scroll nog bijloopt */
+    /* volgen en in/uitfaden; stopt zodra alles stilstaat */
     function loop(now) {
-      raf = 0;
-      var maxAge = (HIDE_MIN + HIDE_JIT) * 1000 + 50;
-      while (trail.length && now - trail[0].t > maxAge) trail.shift();
-      so += (soGoal - so) * SCROLL_EASE; if (Math.abs(soGoal - so) < .001) so = soGoal;
+      var dt = Math.min(50, now - last); last = now;
+      cx += (tx - cx) * PUSH_FOLLOW; cy += (ty - cy) * PUSH_FOLLOW;
+      str = goal > str ? Math.min(goal, str + dt / PUSH_FADE) : Math.max(goal, str - dt / PUSH_FADE);
       draw();
-      if (trail.length || so !== soGoal) raf = requestAnimationFrame(loop);
+      var busy = str !== goal || Math.abs(tx - cx) > .2 || Math.abs(ty - cy) > .2;
+      raf = busy ? requestAnimationFrame(loop) : 0;
     }
-    function kick() { if (!raf) raf = requestAnimationFrame(loop); }
-    function aim(e) {
+    function kick() { if (!raf) { last = performance.now(); raf = requestAnimationFrame(loop); } }
+    function aim(e, jump) {
       var r = box.getBoundingClientRect();
-      trail.push({ x: e.clientX - r.left, y: e.clientY - r.top, t: performance.now() });
-      if (trail.length > TRAIL) trail.shift();
+      tx = e.clientX - r.left; ty = e.clientY - r.top;
+      if (jump) { cx = tx; cy = ty; }
     }
-    window.addEventListener('scroll', function () { var g = scrollGoal(); if (g !== soGoal || so !== g) { soGoal = g; if (ready) kick(); } }, { passive: true });
     /* kleur volgen bij light/dark mode en diapositief (de variabelen hebben een overgang van 0,6 s) */
     var follow = 0;
     function recolor() {
@@ -3458,7 +3454,6 @@
       ready = true;
       box.appendChild(cv);
       img.style.opacity = '0'; // de foto zelf alleen nog als terugval zonder WebGL
-      so = soGoal = scrollGoal();
       size(); draw();
       if (window.ResizeObserver) new ResizeObserver(function () { size(); draw(); }).observe(box);
       else window.addEventListener('resize', function () { size(); draw(); });
@@ -3475,10 +3470,10 @@
       /* tijdens de binnenkomst als kaartendek (Recent work, is-dealing) nog geen mouse-over; staat de cursor er
          daarna al op, dan begint hij bij de eerste beweging */
       var dealing = function () { return !!item.closest('.is-dealing'); }, inside = false;
-      function enter(e) { inside = true; item.classList.add('is-active'); row(item, true); labels.show(e); if (push && ready) { aim(e); kick(); } }
+      function enter(e) { inside = true; item.classList.add('is-active'); row(item, true); labels.show(e); if (push && ready) { aim(e, true); goal = 1; kick(); } }
       item.addEventListener('mouseenter', function (e) { if (!dealing()) enter(e); });
       item.addEventListener('mousemove', function (e) { if (dealing()) return; if (!inside) { enter(e); return; } labels.move(e); if (push && ready) { aim(e); kick(); } });
-      item.addEventListener('mouseleave', function (e) { if (!inside) return; inside = false; item.classList.remove('is-active'); row(item, false); labels.hide(e); if (push && ready) { aim(e); kick(); } });
+      item.addEventListener('mouseleave', function (e) { if (!inside) return; inside = false; item.classList.remove('is-active'); row(item, false); labels.hide(e); if (push && ready) { aim(e); goal = 0; kick(); } });
     }
   });
   }
@@ -5327,18 +5322,17 @@
 /* Handen op Connect ([data-connect-hands] in de hero, met data-hands-left en data-hands-right: de linker- en de
    rechterhand van De schepping van Adam, elk los op een witte achtergrond): de twee handen staan als halftone (zelfde
    ringen als de cases, PITCH bolletjes over de breedte) over de volle breedte. Elk bolletje is een los deeltje.
-   - groepjes: de bolletjes zijn verdeeld in grillige groepjes van ongeveer GROUP bij GROUP bolletjes.
-   - binnenkomen: elk groepje verschijnt op zijn plek, op een willekeurig moment binnen IN_SPREAD s; de bolletjes van
-     een groepje springen in GROUP_IN s op met een plop (POP). De momenten liggen op stappen van STEP s, zodat de
-     groepjes schokkerig in pakketjes verschijnen. Start eenmalig per paginabezoek, zodra de pagina is
-     opgebouwd (kerja-built) en de handen in beeld zijn.
+   - binnenkomen: elk bolletje begint recht boven zijn plek, op een willekeurige hoogte boven het beeld, en valt, met een eigen willekeurige
+     vertraging (IN_SPREAD s), in IN_LEN s naar zijn plek; hard vertrek, zacht remmen zonder doorschieten, en het
+     groeit daarbij op met een plop (POP). FAR: hoe ver boven het beeld de startplekken kunnen
+     liggen (in hoogtes van de handen).
+     Start eenmalig per paginabezoek, zodra de pagina is opgebouwd (kerja-built) en de handen in beeld zijn.
    - rafels: een deel van de bolletjes (FRAY_MIN tot FRAY_MAX, meer aan de lichte randen) haalt zijn plek niet en
      blijft FRAY_H (in hoogtes van de handen) boven de hand hangen, licht zwevend (FLOAT van de breedte).
-   - cursor: bolletjes binnen HIDE_R van de breedte (10px op 1512) rond de cursor verdwijnen; na de cursor springen ze elk op een
-     eigen moment (HIDE_MIN tot HIDE_MIN + HIDE_JIT s) weer aan. Niet bij touch.
-   - scrollen naar beneden: groepje voor groepje krimpen de bolletjes weg, maar niet allemaal: na OUT_LEN van de hoogte
-     van de handen is OUT_FRAC van de groepjes weg (zacht over OUT_SOFT); terugscrollen laat ze weer verschijnen. Het
-     groepje met het bolletje voor het e-maillabel verdwijnt altijd als eerste.
+   - cursor: staat een bolletje op zijn plek, dan duwt de cursor het weg (binnen PUSH_R van de breedte, kracht
+     PUSH); is de cursor weg, dan veert het terug naar zijn plek (veer SPRING_K, demping SPRING_D). Niet bij touch.
+   - scrollen naar beneden: de bolletjes vliegen terug naar hun plek boven het beeld (tegengestelde richting), gekoppeld
+     aan de scroll (OUT_LEN van de hoogte van de handen); terugscrollen zet ze weer in elkaar.
    - de kleur van de bolletjes is de tekstkleur van [data-connect-hands] (var(--light)).
    - buiten beeld of in een verborgen tab staat de lus stil. Bij 'reduced motion': meteen de eindstand, geen scroll-
      effect. Zonder WebGL blijven de handen weg. */
@@ -5348,8 +5342,8 @@
   var SRC_L = box.getAttribute('data-hands-left'), SRC_R = box.getAttribute('data-hands-right');
   if (!SRC_L || !SRC_R) return;
   var PITCH = 200, EDGE = 0.03;
-  var GROUP = 5, IN_SPREAD = .4, GROUP_IN = .05, STEP = .06, OUT_LEN = .5, OUT_FRAC = .55, OUT_SOFT = .08, SCROLL_EASE = .22, POP = .8,
-    HIDE_R = 10 / 1512, HIDE_MIN = .25, HIDE_JIT = .45, FRAY_MIN = .015, FRAY_MAX = .09, FRAY_H = .14, FLOAT = .003;
+  var IN_SPREAD = .45, IN_LEN = .85, OUT_SPREAD = .25, OUT_LEN = .5, SCROLL_EASE = .22, FAR = 1.4, POP = .8,
+    PUSH_R = .07, PUSH = 3.2, SPRING_K = 34, SPRING_D = 7, FRAY_MIN = .015, FRAY_MAX = .09, FRAY_H = .14, FLOAT = .003;
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var cv = document.createElement('canvas');
   cv.setAttribute('aria-hidden', 'true');
@@ -5363,11 +5357,10 @@
     'uniform float tin;uniform float so;uniform float cellpx;uniform float asp;',
     'varying float vr;varying float vw;varying float vs;varying float vdk;',
     'void main(){',
-    ' float a=clamp((tin-mt.z)/' + GROUP_IN.toFixed(3) + ',0.,1.);',
-    ' float o=clamp((so*' + OUT_FRAC.toFixed(3) + '-mt.w)/' + OUT_SOFT.toFixed(3) + ',0.,1.);',
+    ' float a=clamp((tin-mt.z)/' + IN_LEN.toFixed(3) + ',0.,1.);a=1.-pow(1.-a,4.);',
+    ' float o=clamp((so-mt.w)/' + (1 - OUT_SPREAD).toFixed(3) + ',0.,1.);o=1.-pow(1.-o,3.);',
     ' float k=a*(1.-o);',
-    ' k*=1.-of.x;',
-    ' vec2 p=tg+st*(1.-k)+vec2(0.,mt.y*' + FLOAT.toFixed(4) + '*sin(tin*.9+mt.z*40.)*k);',
+    ' vec2 p=tg+st*(1.-k)+of*k+vec2(0.,mt.y*' + FLOAT.toFixed(4) + '*sin(tin*.9+mt.z*40.)*k);',
     ' gl_Position=vec4(p.x*2.-1.,1.-p.y/asp*2.,0.,1.);',
     ' float g=smoothstep(0.,1.,k);g*=1.+' + POP.toFixed(2) + '*sin(3.1416*g);',
     ' vdk=mt.x;vr=cellpx*(.10+.24*mt.x)*g;vw=cellpx*(.05+.10*mt.x)*g;',
@@ -5408,11 +5401,11 @@
     var i = ((v * p.h | 0) * p.w + (u * p.w | 0)) * 4;
     return (p.d[i] * .299 + p.d[i + 1] * .587 + p.d[i + 2] * .114) / 255;
   }
-  var asp = 1, count = 0, TG = null, OF = null, VE = null, ofBuf = null, STA = null, MTA = null, TIPS = [];
+  var asp = 1, count = 0, TG = null, OF = null, VE = null, ofBuf = null;
   function build(pl, pr2) {
     asp = pl.h / pl.w;
     var cell = 1 / PITCH, ca = Math.SQRT1_2, n = Math.ceil((1 + asp) * PITCH * .75) + 2;
-    var tg = [], st = [], mt = [], gid = [];
+    var tg = [], st = [], mt = [];
     for (var qx = -n; qx < n; qx++) for (var qy = -n; qy < n; qy++) {
       var cx = qx + .5, cy = qy + .5;
       var X = .5 + ca * (cx - cy) * cell, Y = asp / 2 + ca * (cx + cy) * cell, v = Y / asp;
@@ -5424,46 +5417,15 @@
       var fall = Math.min(1, Math.max(0, ed / EDGE)); fall = fall * fall * (3 - 2 * fall);
       dk *= .3 + .7 * fall;
       if (dk < .03 || rnd(qx + 4, qy + 4) >= fall * 1.25) continue;
-      /* groepje: blokken van GROUP x GROUP in het raster, met grillige randen door ruis */
-      var gx = Math.floor((qx + (fbm(qx * .13 + 3, qy * .13 + 7) - .5) * GROUP * 1.6) / GROUP);
-      var gy = Math.floor((qy + (fbm(qx * .13 + 11, qy * .13 + 5) - .5) * GROUP * 1.6) / GROUP);
+      var r2 = rnd(qx * 3.1 + 7, qy * .7 + 1), r3 = rnd(qx + 11, qy + 13), r4 = rnd(qx * .3 + 2, qy * 5.1 + 9);
       var fr = rnd(qx * 2.9 + 6, qy * 1.3 + 8) < FRAY_MIN + (FRAY_MAX - FRAY_MIN) * (1 - dk) ? 1 : 0;
       var Yt = Y - fr * (.02 + rnd(qx + 21, qy + 3) * FRAY_H) * asp;
       tg.push(X, Yt);
-      st.push(0, 0);
-      mt.push(dk, fr, Math.floor(rnd(gx + 31, gy + 17) * IN_SPREAD / STEP) * STEP, .02 + rnd(gx * 1.3 + 5, gy * 2.1 + 9) * .98);
-      gid.push(gx * 4096 + gy);
+      st.push(0, -(.12 + r2 * FAR) * asp - Yt);
+      mt.push(dk, fr, r3 * IN_SPREAD, r4 * OUT_SPREAD);
     }
     count = tg.length / 2;
-    /* bovenrand van de handen per kolom (voor het e-maillabel): kleinste Y (breedte-eenheden) van niet-rafelende bolletjes */
-    var top = new Float32Array(100).fill(asp);
-    for (var j = 0; j < count; j++) if (mt[j * 4 + 1] === 0 && mt[j * 4] > .15) {
-      var col = Math.min(99, Math.max(0, tg[j * 2] * 100 | 0));
-      if (tg[j * 2 + 1] < top[col]) top[col] = tg[j * 2 + 1];
-    }
-    /* box.kerjaHandsTop(u0, u1): bovenrand van de handen tussen u0 en u1 (deel van de breedte), als deel van de hoogte */
-    box.kerjaHandsTop = function (u0, u1) {
-      var m = asp, a0 = Math.max(0, u0 * 100 | 0), a1 = Math.min(99, u1 * 100 | 0);
-      for (var c = a0; c <= a1; c++) if (top[c] < m) m = top[c];
-      return m / asp;
-    };
     TG = new Float32Array(tg); OF = new Float32Array(tg.length); VE = new Float32Array(tg.length);
-    STA = st; MTA = mt;
-    /* vingertop (pixels in de foto's van 947 x 608): het eind van de wijsvinger van de rechterhand; het
-       dichtstbijzijnde stevige bolletje */
-    TIPS = [];
-    [[452, 276]].forEach(function (q) {
-      var ux = q[0] / pl.w, uy = q[1] / pl.h * asp, bi = -1, bd = 1e9;
-      for (var j = 0; j < count; j++) {
-        if (mt[j * 4 + 1] !== 0 || mt[j * 4] < .3) continue;
-        var dx = tg[j * 2] - ux, dy = tg[j * 2 + 1] - uy, d = dx * dx + dy * dy;
-        if (d < bd) { bd = d; bi = j; }
-      }
-      if (bi >= 0) {
-        TIPS.push(bi);
-        for (var g = 0; g < count; g++) if (gid[g] === gid[bi]) mt[g * 4 + 3] = 0;   /* dit groepje gaat als eerste weg */
-      }
-    });
     [['tg', tg, 2], ['st', st, 2], ['mt', mt, 4]].forEach(function (a) {
       var b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(a[1]), gl.STATIC_DRAW);
@@ -5474,9 +5436,8 @@
     gl.uniform1f(U.asp, asp);
   }
 
-  /* cursor: bolletjes binnen HIDE_R van de cursor verdwijnen meteen; HIDE_MIN tot HIDE_MIN + HIDE_JIT s nadat de cursor
-     weg is, springen ze elk op hun eigen moment terug (OF[i] = 1: weg; VE[i]: tijd waarop het terugkomt) */
-  var mx = -9, my = -9;
+  /* cursor: wegduwen en terugveren (per bolletje een verschuiving met snelheid) */
+  var mx = -9, my = -9, moving = false;
   window.addEventListener('pointermove', function (e) {
     if (e.pointerType === 'touch') return;
     var r = box.getBoundingClientRect();
@@ -5486,15 +5447,21 @@
   window.addEventListener('blur', function () { mx = my = -9; });
   function physics(dt, on) {
     if (!OF) return;
-    var cx = on ? mx : -9, cy = on ? my : -9, R2 = HIDE_R * HIDE_R, changed = false;
+    var cx = on ? mx : -9, cy = on ? my : -9, R = PUSH_R, R2 = R * R, damp = Math.exp(-SPRING_D * dt), act = false;
     for (var i = 0, n = OF.length; i < n; i += 2) {
-      var dx = TG[i] - cx, dy = TG[i + 1] - cy;
-      if (dx * dx + dy * dy < R2) {
-        VE[i] = t + HIDE_MIN + rnd(i * .37 + t * 13, i * .11) * HIDE_JIT;
-        if (!OF[i]) { OF[i] = 1; changed = true; }
-      } else if (OF[i] && t >= VE[i]) { OF[i] = 0; changed = true; }
+      var ox = OF[i], oy = OF[i + 1], vx = VE[i], vy = VE[i + 1];
+      var dx = TG[i] + ox - cx, dy = TG[i + 1] + oy - cy, d2 = dx * dx + dy * dy;
+      if (d2 < R2 && d2 > 1e-10) {
+        var d = Math.sqrt(d2), f = (1 - d / R); f = PUSH * f * f / d;
+        vx += dx * f * dt; vy += dy * f * dt;
+      } else if (ox === 0 && oy === 0 && vx === 0 && vy === 0) continue;
+      vx = (vx - ox * SPRING_K * dt) * damp; vy = (vy - oy * SPRING_K * dt) * damp;
+      ox += vx * dt; oy += vy * dt;
+      if (Math.abs(ox) + Math.abs(oy) + Math.abs(vx) + Math.abs(vy) < 1e-5) ox = oy = vx = vy = 0; else act = true;
+      OF[i] = ox; OF[i + 1] = oy; VE[i] = vx; VE[i + 1] = vy;
     }
-    if (changed) { gl.bindBuffer(gl.ARRAY_BUFFER, ofBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, OF); }
+    if (act || moving) { gl.bindBuffer(gl.ARRAY_BUFFER, ofBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, OF); }
+    moving = act;
   }
 
   function paper() {
@@ -5526,7 +5493,7 @@
     if (!t0) t0 = now - t * 1000;
     var prev = t; t = (now - t0) / 1000;
     so += (scrollTarget() - so) * SCROLL_EASE;
-    physics(Math.min(.033, Math.max(0, t - prev)), t > IN_SPREAD + GROUP_IN && so < .02);
+    physics(Math.min(.033, Math.max(0, t - prev)), t > IN_SPREAD + IN_LEN && so < .02);
     draw();
     raf = requestAnimationFrame(loop);
   }
@@ -5536,17 +5503,6 @@
     if (reduce) { draw(); return; }
     t = 0; so = scrollTarget(); run();
   }
-  /* vingertoppen voor het e-maillabel: box.kerjaHandsTips() geeft het aantal; box.kerjaHandsTip(n) de huidige plek
-     van dat bolletje (px binnen de handen) en k: 1 = op zijn plek, 0 = weg (nog niet binnen of opgevlogen) */
-  box.kerjaHandsTips = function () { return TIPS.length; };
-  box.kerjaHandsTip = function (n) {
-    if (!ready || !TIPS.length) return null;
-    var j = TIPS[((n % TIPS.length) + TIPS.length) % TIPS.length], w = box.getBoundingClientRect().width;
-    var a = played ? Math.min(1, Math.max(0, (t - MTA[j * 4 + 2]) / GROUP_IN)) : 0;
-    var o = Math.min(1, Math.max(0, (so * OUT_FRAC - MTA[j * 4 + 3]) / OUT_SOFT));
-    var k = a * (1 - o);
-    return { x: (TG[j * 2] + STA[j * 2] * (1 - k)) * w, y: (TG[j * 2 + 1] + STA[j * 2 + 1] * (1 - k)) * w, k: k };
-  };
   /* opnieuw binnenkomen (voor de preview / testen) */
   box.kerjaHandsReplay = function () { if (reduce || !ready) return; played = true; t = 0; t0 = 0; run(); };
 
@@ -5572,162 +5528,4 @@
     };
     im.src = src;
   });
-})();
-
-/* E-maillabel op Connect ([data-connect-mail] in de hero, over de hele hero, met de link a.connect-mail_label; de lijn
-   en het kader maakt het script). Het label hangt aan het halftone-bolletje aan het eind van de wijsvinger van de
-   rechterhand (script: handen op Connect, box.kerjaHandsTip).
-   - schieten: als de pagina geladen is en de handen staan (WAIT s na kerja-built + load), schiet het label uit dat
-     bolletje naar een willekeurige plek boven de handen (nooit eronder), op een veer die iets doorschiet.
-   - zweven: daarna zweeft het label rustig rond die plek (FLOAT_X / FLOAT_Y rem).
-   - cursor: komt de cursor binnen REACH rem van de vaste plek van het label, dan volgt het label de cursor; gaat de
-     cursor verder dan REACH van die plek weg, dan laat het label meteen los en veert het terug.
-   - scrollen naar beneden (meer dan BACK_AT van de hoogte van de handen): het label veert terug in het bolletje en
-     verdwijnt; het bolletje vliegt mee omhoog met de halftone.
-   - terugscrollen: eerst komt het bolletje terug op zijn plek; pas als het daar staat schiet het label er weer uit.
-   - de lijn loopt van het bolletje naar de dichtstbijzijnde hoek van het label. */
-(function () {
-  var layer = document.querySelector('[data-connect-mail]'), hands = document.querySelector('[data-connect-hands]');
-  if (!layer || !hands) return;
-  var label = layer.querySelector('.connect-mail_label');
-  if (!label) return;
-  var NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
-  svg.setAttribute('class', 'connect-mail_lines'); svg.setAttribute('aria-hidden', 'true');
-  var line = document.createElementNS(NS, 'line');
-  svg.appendChild(line); layer.insertBefore(svg, layer.firstChild);
-  var txt = label.textContent;
-  label.innerHTML = '<div class="menu_cell-frame"></div><div class="menu_cell-dot is-tl"></div><div class="menu_cell-dot is-tr"></div>' +
-    '<div class="menu_cell-dot is-bl"></div><div class="menu_cell-dot is-br"></div><span class="connect-mail_text"></span>';
-  label.querySelector('.connect-mail_text').textContent = txt;
-  var WAIT = .7, REACH = 25, FLOAT_X = .7, FLOAT_Y = .45, HZ = 2.2, DAMP = .42, FOLLOW_HZ = 3.2, FOLLOW_DAMP = .9;
-  var BACK_AT = .02, BACK_HZ = 3, BACK_DAMP = .85, TOP_MIN = 9, GAP_ABOVE = 2.5, SIDE = 2.5;
-  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function rem() { return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; }
-  var lw = 0, lh = 0, dot = { x: 0, y: 0, k: 0 }, home = { x: 0, y: 0 }, p = { x: 0, y: 0 }, v = { x: 0, y: 0 };
-  var tip = 0, fx = Math.random(), fy = Math.random(), seedX = Math.random() * 6, seedY = Math.random() * 6;
-  /* plek van het vinger-bolletje, binnen de laag */
-  function readDot() {
-    var q = hands.kerjaHandsTip ? hands.kerjaHandsTip(tip) : null;
-    if (!q) return false;
-    var L = layer.getBoundingClientRect(), H = hands.getBoundingClientRect();
-    dot.x = H.left - L.left + q.x; dot.y = H.top - L.top + q.y; dot.k = q.k;
-    return true;
-  }
-  /* vaste plek: willekeurig boven de handen; het hele label ligt boven de bovenrand van de handen */
-  function measure() {
-    var L = layer.getBoundingClientRect(), H = hands.getBoundingClientRect();
-    lw = label.offsetWidth; lh = label.offsetHeight;
-    var r = rem(), minY = TOP_MIN * r + lh / 2, minX = SIDE * r + lw / 2, maxX = L.width - SIDE * r - lw / 2;
-    var best = null;
-    for (var n = 0; n < 40; n++) {
-      var x = minX + (maxX - minX) * (n ? Math.random() : fx), maxY = dot.y - GAP_ABOVE * r - lh / 2;
-      if (hands.kerjaHandsTop) {
-        var u0 = (x - lw / 2 - (H.left - L.left)) / H.width, u1 = (x + lw / 2 - (H.left - L.left)) / H.width;
-        maxY = Math.min(maxY, H.top - L.top + H.height * hands.kerjaHandsTop(u0, u1) - GAP_ABOVE * r - lh / 2);
-      }
-      if (maxY >= minY) { best = { x: x, y: minY + (maxY - minY) * fy }; break; }
-    }
-    if (!best) best = { x: Math.min(maxX, Math.max(minX, dot.x + 12 * r)), y: minY };
-    home.x = best.x; home.y = best.y;
-  }
-  var mx = -1e4, my = -1e4;
-  window.addEventListener('pointermove', function (e) {
-    if (e.pointerType === 'touch') return;
-    var L = layer.getBoundingClientRect(); mx = e.clientX - L.left; my = e.clientY - L.top;
-  }, { passive: true });
-  document.addEventListener('pointerleave', function () { mx = my = -1e4; });
-  var state = 'wait', t = 0, last = 0, scale = 0, tucked = false;
-  function near() {
-    var dx = Math.max(Math.abs(mx - home.x) - lw / 2, 0), dy = Math.max(Math.abs(my - home.y) - lh / 2, 0);
-    return Math.sqrt(dx * dx + dy * dy) <= REACH * rem();
-  }
-  function step(dt, tx, ty, hz, damp) {
-    var w = 2 * Math.PI * hz;
-    v.x += (w * w * (tx - p.x) - 2 * damp * w * v.x) * dt; v.y += (w * w * (ty - p.y) - 2 * damp * w * v.y) * dt;
-    p.x += v.x * dt; p.y += v.y * dt;
-  }
-  function render() {
-    label.style.opacity = scale > 0 ? 1 : 0;
-    label.style.transform = 'translate(' + (p.x - lw / 2) + 'px,' + (p.y - lh / 2) + 'px) scale(' + scale + ')';
-    var cx = p.x + (dot.x < p.x ? -1 : 1) * lw / 2 * scale, cy = p.y + (dot.y < p.y ? -1 : 1) * lh / 2 * scale;
-    line.setAttribute('x1', dot.x); line.setAttribute('y1', dot.y); line.setAttribute('x2', cx); line.setAttribute('y2', cy);
-    line.style.opacity = scale > 0 ? 1 : 0;
-  }
-  function frame(now) {
-    requestAnimationFrame(frame);
-    var dt = last ? Math.min(.033, (now - last) / 1000) : 0; last = now; t += dt;
-    if (state !== 'fly' || !readDot()) return;
-    var hh = hands.getBoundingClientRect().height || 1, y = window.scrollY || window.pageYOffset || 0;
-    if (!reduce && y > BACK_AT * hh) {
-      tucked = true;
-      step(dt, dot.x, dot.y, BACK_HZ, BACK_DAMP);
-      var d = Math.sqrt((p.x - dot.x) * (p.x - dot.x) + (p.y - dot.y) * (p.y - dot.y));
-      scale = Math.min(scale, d / (4 * rem())); if (scale < .02) scale = 0;
-      render(); return;
-    }
-    if (tucked) {
-      if (dot.k < .995) { scale = 0; render(); return; }   /* wacht tot het bolletje terug op zijn plek staat */
-      tucked = false; p.x = dot.x; p.y = dot.y; v.x = v.y = 0; scale = 0;
-    }
-    scale = Math.min(1, scale + dt * 5);
-    if (!reduce && near()) step(dt, mx, my, FOLLOW_HZ, FOLLOW_DAMP);
-    else {
-      var fxo = reduce ? 0 : Math.sin(t * .55 + seedX) * FLOAT_X * rem(), fyo = reduce ? 0 : Math.sin(t * .8 + seedY) * FLOAT_Y * rem();
-      step(dt, home.x + fxo, home.y + fyo, HZ, DAMP);
-    }
-    render();
-  }
-  function launch() {
-    if (!readDot() || dot.k < .99) { setTimeout(launch, 120); return; }   /* wacht tot het bolletje van de vinger er staat */
-    measure(); p.x = dot.x; p.y = dot.y; v.x = v.y = 0; scale = 0; t = 0; tucked = false;
-    if (reduce) { p.x = home.x; p.y = home.y; scale = 1; }
-    state = 'fly'; render();
-  }
-  layer.kerjaMailReplay = function () {
-    state = 'wait'; scale = 0; render();
-    fx = Math.random(); fy = Math.random();
-    setTimeout(launch, WAIT * 1000);
-  };
-  window.addEventListener('resize', function () { if (state !== 'fly' || !readDot()) return; var ox = home.x, oy = home.y; measure(); p.x += home.x - ox; p.y += home.y - oy; render(); });
-  var loaded = document.readyState === 'complete', built = !!window.kerjaBuilt, timer = 0;
-  function go() { if (loaded && built && !timer) timer = setTimeout(launch, (reduce ? 0 : WAIT) * 1000); }
-  if (!loaded) window.addEventListener('load', function () { loaded = true; go(); }, { once: true });
-  if (!built) window.addEventListener('kerja-built', function () { built = true; go(); }, { once: true });
-  render(); go();
-  requestAnimationFrame(frame);
-})();
-
-/* Connect past boven het menu: het menu staat vast onderin beeld. Ligt de onderkant van de tekst in de hero
-   ([data-connect-hands] + .hero_intro) minder dan GAP rem boven de menuknop, dan schuiven handen en tekst samen
-   omhoog (--connect-shift op .section_hero, kerja.css), tot er GAP rem tussen zit. Alleen vanaf 992px. */
-(function () {
-  var hands = document.querySelector('[data-connect-hands]');
-  if (!hands) return;
-  var hero = hands.closest('.section_hero') || hands.parentElement, intro = hero.querySelector('.hero_intro');
-  if (!intro) return;
-  var GAP = 5.625; // rem (90px op 1512)
-  function rem() { return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; }
-  function menuTop() {
-    var menu = document.querySelector('.menu_component');
-    if (!menu) return window.innerHeight;
-    var best = null;
-    Array.prototype.forEach.call(menu.querySelectorAll('.menu_cell-frame'), function (f) {
-      var r = (f.parentElement || f).getBoundingClientRect();
-      if (r.height && (!best || r.bottom > best.bottom)) best = r;
-    });
-    return best ? best.top : menu.getBoundingClientRect().top;
-  }
-  function fit() {
-    if (!window.matchMedia('(min-width: 992px)').matches) { hero.style.removeProperty('--connect-shift'); return; }
-    hero.style.setProperty('--connect-shift', '0px');
-    var y = window.scrollY || window.pageYOffset || 0;
-    var bottom = intro.getBoundingClientRect().bottom + y, limit = menuTop() + y - GAP * rem();
-    var shift = Math.max(0, bottom - limit);
-    hero.style.setProperty('--connect-shift', shift.toFixed(1) + 'px');
-  }
-  fit();
-  window.addEventListener('load', fit);
-  window.addEventListener('kerja-built', fit);
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
-  var rt = 0; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(fit, 80); });
 })();

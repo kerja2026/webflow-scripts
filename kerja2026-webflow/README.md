@@ -16,7 +16,7 @@ geregistreerd script) zijn erbij gekomen.
 | `kerja-head.js` | sitebreed, head, zonder `defer` | zet `dl-anim`, `pt-enter` en `theme-light` op `html` voor de eerste paint en meet `--kerja-bottom-offset` op mobiel |
 | `kerja.css` | sitebreed, head | light/dark mode, menu-animatie, Lenis, scrollbalk, split-hover, dots-lines, woord-hover, pagina-overgang, fonts voor de begroetingen |
 | `kerja.js` | sitebreed, footer, na Lenis | Lenis, ankers, menu en scrollstatus, FAQ, split-hover, dots-lines, zigzag, woord-hover, logo, pagina-overgang en light/dark mode, cursor, coming soon, korrel over de achtergrond van elke pagina, hero-gradient waar `[data-haze]` staat (`data-haze="subtle"` op de vervolgpagina's) |
-| `services.js` | alleen pagina Services, footer | services-vlakken met hover, reviews met vorige/volgende |
+| `services.js` | nergens meer | leeg: de pagina Services bestaat niet meer (nu Process). Services-vlakken en reviews staan in `kerja.js` |
 
 Opmaak en layout horen in het Style-panel van Webflow. Deze bestanden bevatten
 alleen gedrag, en de standen die alleen een script zet (Webflow ruimt combo
@@ -55,11 +55,9 @@ zetten voordat de pagina zichtbaar wordt, anders flitsen lijnen en teksten.
 
 ## Webflow: Page settings
 
-### Services (`6b00459b48fe968f9b994c21`) › Before `</body>` tag
-
-```html
-<script defer src="https://cdn.jsdelivr.net/gh/kerja2026/webflow-scripts@TAG/kerja2026-webflow/services.js"></script>
-```
+Er is geen paginacode meer nodig. Process, Expertise en Home draaien volledig op
+`kerja.js`. De pagina Services (`6b00459b48fe968f9b994c21`) bestaat niet meer.
+Staat de regel met `services.js` nog ergens in Webflow, dan kan die weg.
 
 ### Site › Scripts
 
@@ -73,5 +71,6 @@ live is: het zit nu in `kerja.js`.
 3. Controleer dat
    `https://cdn.jsdelivr.net/gh/kerja2026/webflow-scripts@<tag>/kerja2026-webflow/kerja.js`
    de nieuwe inhoud levert.
-4. Zet alle links in Webflow (head, footer, pagina Services) op de nieuwe tag.
+4. Zet alle links in Webflow (head en footer) op de nieuwe tag. Laat de leadtracker-regel
+   in de footer ongemoeid: die heeft geen tag.
 5. Publiceer in Webflow en loop de site na.
