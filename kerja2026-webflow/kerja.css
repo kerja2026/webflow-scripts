@@ -599,11 +599,11 @@ html.kerja-shell body > :not(.kerja-shell_frame) { display: none !important; }
 .dots-line_line { margin-left: 1px; margin-right: 1px; }
 
 /* Hero past in beeld (script, vanaf 992px): op een laag scherm worden de grote tekst en het laatste werk op Home
-   kleiner via --hero-k (1 = ontwerpmaat). Zonder script of op een hoog genoeg scherm verandert er niets. */
+   kleiner via --hero-k (1 = ontwerpmaat, gelijk aan de grote tekst op de vervolgpagina's). Zonder script of op een hoog genoeg scherm verandert er niets. */
 @media (min-width: 992px) {
   .statement_heading.is-hero {
-    font-size: calc(2rem * var(--hero-k, 1)); line-height: calc(3.125rem * var(--hero-k, 1));
-    margin-top: calc(-1.94rem * var(--hero-k, 1));
+    font-size: calc(2.25rem * var(--hero-k, 1)); line-height: normal;
+    margin-top: calc(-2rem * var(--hero-k, 1));
   }
   .hero_latest { width: calc(14.1875rem * var(--hero-k, 1)); }
 }
