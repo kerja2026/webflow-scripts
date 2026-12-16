@@ -5733,12 +5733,11 @@
   var rt = 0; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(fit, 80); });
 })();
 
-/* Halftone-video in de hero ([data-halftone-video] met data-src, data-zoom en data-focus; pagina Process). data-src is een
-   grijze video waarin licht = bolletje, relatief vanaf dit script (standaard media/process-monarch.mp4).
+/* Halftone-video in de hero ([data-halftone-video] met data-src: een grijze video waarin licht = bolletje; pagina Process).
    Zelfde halftone als de handen op Connect: een 45°-raster van PITCH bolletjes over de breedte, ringen die bij een
    donkere plek groter worden en vanaf .82 gevuld zijn, in de tekstkleur van het vlak (var(--light)).
-   De bron is vooraf bewerkt (media/process-monarch.mp4): oranje, lichte en donkere details (de tak) van de
-   vlindervideo zijn licht, de groene achtergrond is donker. Zo rekent de browser alleen de bolletjes.
+   De bron is vooraf bewerkt (media/process-monarch.mp4): oranje en lichte delen van de vlindervideo zijn licht,
+   de groene achtergrond is donker. Zo rekent de browser alleen de bolletjes.
    Gedrag gelijk aan Connect:
    - verschijnen: per grillig groepje van ongeveer GROUP bij GROUP bolletjes, schokkerig in stappen van STEP s
      binnen IN_SPREAD s; elk groepje springt in GROUP_IN s op. Dan start de video; die speelt één keer en blijft
@@ -5750,19 +5749,25 @@
    - rafels: een deel van de bolletjes (FRAY_MIN tot FRAY_MAX, meer aan de lichte randen van het onderwerp) haalt zijn
      plek niet en zweeft tot FRAY_H van de hoogte erboven, licht deinend (FLOAT van de breedte). Ze volgen de video.
      Tweede tekenronde met losse punten; werkt alleen als de browser textures in de vertex shader kan lezen.
-   Reduced motion: meteen het laatste beeld, geen opbouw, geen cursorspoor en geen scrolleffect.
+   - lus (data-loop, met eigen uitsnede data-loop-zoom en data-loop-focus; optioneel): als de eerste video klaar is, gaat het beeld groepje voor groepje over (schokkerig, in
+     stappen van STEP s binnen SWAP_SPREAD s) naar een tweede video, die daarna eindeloos herhaalt.
+   Reduced motion: meteen het laatste beeld (met data-loop: het eerste beeld van de lus), geen opbouw, geen cursorspoor en geen scrolleffect.
    Lukt WebGL of de video niet, dan blijft het vlak leeg. */
 (function () {
   var box = document.querySelector('[data-halftone-video]');
   if (!box) return;
-  /* data-src mag relatief zijn: dan vanaf de map van dit script (dezelfde jsDelivr-tag) */
+  /* data-src en data-loop mogen relatief zijn: dan vanaf de map van dit script (dezelfde jsDelivr-tag) */
   var here = (document.currentScript && document.currentScript.src) || location.href;
+  function url(a) { return new URL(a, here).href; }
   var PITCH = 200, EDGE = 0.03, LO = 0.63, GAIN = 2.0;
   /* inzoomen: data-zoom (1 = hele beeld) rond data-focus "x y" (0-1, vanaf linksboven); de bolletjes houden hun maat */
   var ZOOM = [parseFloat(box.getAttribute('data-zoom')) || 1].concat((box.getAttribute('data-focus') || '.5 .5').split(/\s+/).map(parseFloat));
+  /* de lus heeft een eigen uitsnede: data-loop-zoom en data-loop-focus (standaard die van de eerste video) */
+  var ZOOM2 = [parseFloat(box.getAttribute('data-loop-zoom')) || ZOOM[0]].concat((box.getAttribute('data-loop-focus') || (ZOOM[1] + ' ' + ZOOM[2])).split(/\s+/).map(parseFloat));
   var GROUP = 5, IN_SPREAD = .4, STEP = .06, GROUP_IN = .05, POP = .8;
   var HIDE_R = 0.625, HIDE_MIN = .25, HIDE_JIT = .45, TRAIL = 32;
   var OUT_LEN = .5, OUT_FRAC = .55, OUT_SOFT = .08, SCROLL_EASE = .22;
+  var SWAP_SPREAD = .8;   // s, overgang naar de lus
   var FRAY_MIN = .015, FRAY_MAX = .09, FRAY_H = .14, FLOAT = .003;   // rafels, gelijk aan Connect
   var hover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -5770,14 +5775,16 @@
   var f = function (x) { return x.toFixed(4); };
   var FS = [
     'precision highp float;',
-    'uniform sampler2D tc;uniform vec3 paper;uniform vec2 res;uniform float cellpx;uniform vec3 zm;',
+    'uniform sampler2D tc;uniform vec3 paper;uniform vec2 res;uniform float cellpx;uniform vec3 zm;uniform sampler2D tc2;uniform float sw;uniform vec3 zm2;',
     'uniform float tin;uniform float so;uniform vec3 tr[' + TRAIL + '];uniform int trn;uniform float hr;varying vec2 v;',
     'float h(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}',
     'float n(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}',
     'float fbm(vec2 q){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*n(q);q=q*2.03+17.;a*=.5;}return s;}',
+    /* bron: eerste video of de lus, per groepje omgeschakeld (sw = tijd sinds de overgang begon, <0: nog niet) */
+    'float src(vec2 ci,vec2 cc){vec2 g=floor((ci+(vec2(fbm(ci*.13+3.),fbm(ci*.13+7.))-.5)*' + (GROUP * 1.6).toFixed(2) + ')/' + GROUP.toFixed(1) + ');float at=floor(h(g+57.)*' + f(SWAP_SPREAD / STEP) + ')*' + f(STEP) + ';return sw>=at?texture2D(tc2,clamp(zm2.xy+(cc-zm2.xy)/zm2.z,0.,1.)).r:texture2D(tc,clamp(zm.xy+(cc-zm.xy)/zm.z,0.,1.)).r;}',
     'void main(){vec2 px=(v-.5)*res;float cell=max(cellpx,1.);float ca=.7071;mat2 R=mat2(ca,-ca,ca,ca);mat2 Ri=mat2(ca,ca,-ca,ca);',
     '  vec2 ci=floor(R*px/cell)+.5;vec2 cpx=Ri*ci*cell;float aa=1.2/cell;vec2 fr=R*(px-cpx)/cell;vec2 cc=cpx/res+.5;',
-    '  float t=texture2D(tc,clamp(zm.xy+(cc-zm.xy)/zm.z,0.,1.)).r;float dk=clamp((t-' + f(LO) + ')*' + f(GAIN) + ',0.,1.);',
+    '  float t=src(ci,cc);float dk=clamp((t-' + f(LO) + ')*' + f(GAIN) + ',0.,1.);',
     /* rafel: dit bolletje zweeft elders (tweede tekenronde) */
     '  if(h(ci*vec2(2.9,1.3)+vec2(6.,8.))<' + f(FRAY_MIN) + '+' + f(FRAY_MAX - FRAY_MIN) + '*(1.-dk))dk=0.;',
     /* rand: over de buitenste EDGE lopen de bolletjes grillig uit, zoals bij de handen */
@@ -5800,14 +5807,16 @@
   ].join('\n');
   /* rafels: elk rastervakje is een punt; alleen de rafels krijgen een maat, de rest valt weg (grootte 0) */
   var VSF = [
-    'precision highp float;attribute vec2 ci;uniform sampler2D tc;uniform vec2 res;uniform float cellpx;uniform vec3 zm;',
+    'precision highp float;attribute vec2 ci;uniform sampler2D tc;uniform vec2 res;uniform float cellpx;uniform vec3 zm;uniform sampler2D tc2;uniform float sw;uniform vec3 zm2;',
     'uniform float tin;uniform float so;uniform vec3 tr[' + TRAIL + '];uniform int trn;uniform float hr;',
     'varying float vr;varying float vw;varying float vs;varying float vdk;',
     'float h(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}',
     'float n(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}',
     'float fbm(vec2 q){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*n(q);q=q*2.03+17.;a*=.5;}return s;}',
+    /* bron: eerste video of de lus, per groepje omgeschakeld (sw = tijd sinds de overgang begon, <0: nog niet) */
+    'float src(vec2 ci,vec2 cc){vec2 g=floor((ci+(vec2(fbm(ci*.13+3.),fbm(ci*.13+7.))-.5)*' + (GROUP * 1.6).toFixed(2) + ')/' + GROUP.toFixed(1) + ');float at=floor(h(g+57.)*' + f(SWAP_SPREAD / STEP) + ')*' + f(STEP) + ';return sw>=at?texture2D(tc2,clamp(zm2.xy+(cc-zm2.xy)/zm2.z,0.,1.)).r:texture2D(tc,clamp(zm.xy+(cc-zm.xy)/zm.z,0.,1.)).r;}',
     'void main(){float cell=max(cellpx,1.);float ca=.7071;mat2 Ri=mat2(ca,ca,-ca,ca);vec2 cpx=Ri*ci*cell;vec2 cc=cpx/res+.5;',
-    '  float dk=clamp((texture2D(tc,clamp(zm.xy+(cc-zm.xy)/zm.z,0.,1.)).r-' + f(LO) + ')*' + f(GAIN) + ',0.,1.);',
+    '  float dk=clamp((src(ci,cc)-' + f(LO) + ')*' + f(GAIN) + ',0.,1.);',
     '  vec2 cq=vec2(cc.x*res.x/res.y,cc.y);float ed=min(min(cc.x,1.-cc.x),min(cc.y,1.-cc.y))+(fbm(cq*5.+9.)-.5)*.1;',
     '  float fall=smoothstep(0.,' + f(EDGE) + ',ed);dk*=mix(.3,1.,fall);float keep=step(h(ci+4.),fall*1.25);',
     '  float fr=step(h(ci*vec2(2.9,1.3)+vec2(6.,8.)),' + f(FRAY_MIN) + '+' + f(FRAY_MAX - FRAY_MIN) + '*(1.-dk))*step(.03,dk)*keep;',
@@ -5890,20 +5899,34 @@
     gl.bindBuffer(gl.ARRAY_BUFFER, cells);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(out), gl.STATIC_DRAW);
   }
-  var tx = gl.createTexture();
-  gl.activeTexture(gl.TEXTURE0);
-  gl.bindTexture(gl.TEXTURE_2D, tx);
+  function mkTex(unit) {
+    var t = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, 1, 1, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, new Uint8Array([0]));
+    return t;
+  }
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  var tx = mkTex(0), tx2 = mkTex(1);
+  [[pr, U], [pf, UF]].forEach(function (a) { if (!a[0]) return; gl.useProgram(a[0]); gl.uniform1i(gl.getUniformLocation(a[0], 'tc'), 0); gl.uniform1i(gl.getUniformLocation(a[0], 'tc2'), 1); a[1].sw = gl.getUniformLocation(a[0], 'sw'); a[1].zm2 = gl.getUniformLocation(a[0], 'zm2'); });
+  gl.useProgram(pr);
 
-  var vid = document.createElement('video');
-  vid.muted = true; vid.defaultMuted = true; vid.playsInline = true;
-  vid.setAttribute('muted', ''); vid.setAttribute('playsinline', '');
-  vid.crossOrigin = 'anonymous'; vid.preload = 'auto';
-  vid.src = new URL(box.getAttribute('data-src') || 'media/process-monarch.mp4', here).href;
+  function mkVid(src, loop) {
+    var v = document.createElement('video');
+    v.muted = true; v.defaultMuted = true; v.playsInline = true; v.loop = !!loop;
+    v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
+    v.crossOrigin = 'anonymous'; v.preload = 'auto';
+    v.src = src;
+    return v;
+  }
+  var vid = mkVid(url(box.getAttribute('data-src') || 'media/process-monarch.mp4'));
+  var loopSrc = box.getAttribute('data-loop'), vid2 = loopSrc ? mkVid(url(loopSrc), true) : null;
+  if (vid2) vid2.load();
+  var sw = -1, sw0 = 0, playing2 = false;   // overgang naar de lus: s sinds begin, <0 = nog niet
 
   var dpr = Math.min(2, window.devicePixelRatio || 1);
   var hasFrame = false, t0 = 0, tin = reduce ? 9 : 0, started = false, playing = false;
@@ -5915,9 +5938,11 @@
     gl.viewport(0, 0, cv.width, cv.height);
     buildCells();
   }
-  function upload() {
-    try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, gl.LUMINANCE, gl.UNSIGNED_BYTE, vid); hasFrame = true; } catch (e) { }
+  function put(unit, v) {
+    try { gl.activeTexture(gl.TEXTURE0 + unit); gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, gl.LUMINANCE, gl.UNSIGNED_BYTE, v); return true; } catch (e) { return false; }
   }
+  function upload() { if (put(0, vid)) hasFrame = true; }
+  function upload2() { if (vid2 && vid2.readyState >= 2) put(1, vid2); }
   function draw() {
     if (!hasFrame) return;
     var paper = rgb(getComputedStyle(box).color, [.918, .89, .855]);
@@ -5929,7 +5954,7 @@
     function set(P, u) {
       gl.useProgram(P);
       gl.uniform3fv(u.paper, paper); gl.uniform2f(u.res, cv.width, cv.height); gl.uniform1f(u.cellpx, cv.width / PITCH);
-      gl.uniform1f(u.tin, tin); gl.uniform1f(u.so, so); gl.uniform3f(u.zm, ZOOM[1], 1 - ZOOM[2], ZOOM[0]);
+      gl.uniform1f(u.tin, tin); gl.uniform1f(u.so, so); gl.uniform3f(u.zm, ZOOM[1], 1 - ZOOM[2], ZOOM[0]); gl.uniform1f(u.sw, sw); gl.uniform3f(u.zm2, ZOOM2[1], 1 - ZOOM2[2], ZOOM2[0]);
       gl.uniform3fv(u.tr, TR); gl.uniform1i(u.trn, n); gl.uniform1f(u.hr, HIDE_R * remPx() * dpr);
     }
     /* 1: het raster op zijn plek */
@@ -5966,9 +5991,11 @@
     while (trail.length && now - trail[0].t > maxAge) trail.shift();
     so += (soGoal - so) * SCROLL_EASE; if (Math.abs(soGoal - so) < .001) so = soGoal;
     if (playing) upload();
+    if (playing2) upload2();
+    if (sw >= 0 && sw < 9) { sw = Math.max(0, (now - sw0) / 1000); if (sw > SWAP_SPREAD + .1) sw = 9; }
     if (vis) draw();
     var building = started && tin < IN_SPREAD + GROUP_IN + .3;
-    if (vis && (playing || building || trail.length || so !== soGoal || (pf && !reduce && started))) raf = requestAnimationFrame(loop);
+    if (vis && (playing || playing2 || building || trail.length || so !== soGoal || (pf && !reduce && started))) raf = requestAnimationFrame(loop);
   }
   function kick() { if (!raf) raf = requestAnimationFrame(loop); }
 
@@ -5979,7 +6006,8 @@
     size();
     so = soGoal = scrollGoal();
     if (reduce) {
-      /* meteen het laatste beeld */
+      /* meteen het laatste beeld, of met een lus het eerste beeld daarvan */
+      if (vid2) { var first = function () { upload(); upload2(); sw = 9; draw(); }; if (vid2.readyState >= 2) first(); else vid2.addEventListener('loadeddata', first, { once: true }); vid.addEventListener('loadeddata', first, { once: true }); return; }
       var last = function () { upload(); draw(); };
       vid.addEventListener('seeked', last, { once: true });
       vid.currentTime = Math.max(0, (vid.duration || 6) - .05);
@@ -5992,7 +6020,16 @@
     if (p && p.catch) p.catch(function () { playing = false; });
     kick();
   }
-  vid.addEventListener('ended', function () { upload(); playing = false; kick(); });
+  /* eerste video klaar: met een lus groepje voor groepje over naar de lus, die blijft herhalen */
+  function toLoop() {
+    if (!vid2 || reduce) return;
+    var p = vid2.play();
+    if (p && p.catch) p.catch(function () { playing2 = false; });
+    playing2 = true;
+    var go = function () { upload2(); sw0 = performance.now(); sw = 0; kick(); };
+    if (vid2.readyState >= 2) go(); else vid2.addEventListener('playing', go, { once: true });
+  }
+  vid.addEventListener('ended', function () { upload(); playing = false; toLoop(); kick(); });
   vid.addEventListener('loadeddata', function () {
     if (document.readyState === 'complete') start();
     else window.addEventListener('load', start, { once: true });
@@ -6012,6 +6049,8 @@
   }
   box.kerjaHalftoneReplay = function () {
     if (reduce) return;
+    if (vid2) { vid2.pause(); vid2.currentTime = 0; playing2 = false; }
+    sw = -1;
     vid.currentTime = 0; t0 = performance.now(); tin = 0;
     var p = vid.play(); playing = true; if (p && p.catch) p.catch(function () { playing = false; });
     kick();
