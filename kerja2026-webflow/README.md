@@ -46,9 +46,12 @@ zetten voordat de pagina zichtbaar wordt, anders flitsen lijnen en teksten.
 
 ```html
 <script defer src="https://cdn.jsdelivr.net/npm/lenis@1.1.14/dist/lenis.min.js"></script>
-<script defer src="https://cdn.jsdelivr.net/gh/kerja2026/webflow-scripts@TAG/kerja2026-webflow/kerja.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/gh/kerja2026/webflow-scripts@TAG/kerja2026-webflow/kerja.js"></script>
 <script src="https://kerja-leadtracker.pwvanleijen.workers.dev/tracker.js" defer></script> <!--dit script heeft geen tag en blijft staan bij een release-->
 ```
+
+`kerja.js` staat bewust zonder `.min`: jsDelivr levert sinds v1.35.2 geen
+`kerja.min.js` meer. Met `.min` in de link laadt het script niet.
 
 ## Webflow: Page settings
 
