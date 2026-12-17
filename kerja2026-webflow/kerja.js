@@ -1799,6 +1799,9 @@
       host.appendChild(canvas);
     }
     size();
+    /* een nieuwe maat wist het canvas: meteen opnieuw tekenen, anders is de gradient een beeld lang weg
+       (een blauwe of creme flits bij het begin en eind van de olievlek) */
+    if (drawReady) { lastDraw = 0; frame(performance.now(), true); }
   }
   function inOut(k) { return k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; }
   function runOil(to, under, done) {
@@ -1892,9 +1895,10 @@
   if (window.kerjaPtEnter && !reduce && gl) { oilP = 0; oilUnder = under('opposite'); oilMode(true); window.kerjaOilIn = true; }
   else root.classList.remove('pt-oil');
 
-  var lastDraw = 0, visible = true, running = false, start = performance.now(), lastSeed = 0, lastUpdate = 0, seed = 7;
-  function frame(now) {
-    running = false;
+  var lastDraw = 0, visible = true, running = false, start = performance.now(), lastSeed = 0, lastUpdate = 0, seed = 7, drawReady = true;
+  /* sync: direct aangeroepen (niet via requestAnimationFrame); laat een wachtend beeld dan staan */
+  function frame(now, sync) {
+    if (!sync) running = false;
     /* hooguit 30 beelden per seconde: ademen en volgen zijn traag genoeg */
     if (!reduce && now - lastDraw < 32) { if (visible || oilOn) kick(); return; }
     lastDraw = now;
@@ -1995,7 +1999,7 @@
     });
   }, { passive: true });
   parallax();
-  window.addEventListener('resize', function () { size(); kick(); });
+  window.addEventListener('resize', function () { size(); lastDraw = 0; frame(performance.now(), true); });
   kick();
 })();
 
