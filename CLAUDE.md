@@ -53,6 +53,8 @@ Zet nooit bestanden van een andere site in die map, en niets in de hoofdmap.
 - Volgorde hero-halftone (kerja.js, pagina-overgang): bij aankomst bouwt de halftone eerst op, daarna de rest;
   bij vertrek verdwijnt eerst de rest, dan bouwt de halftone af, dan pas de volgende pagina. Een nieuwe
   hero-halftone meldt zich daarvoor aan met `window.kerjaHero.add({ in: fn(klaar), out: fn(klaar) })`.
+- Halftone-video buiten de hero (footer-vlinder): `[data-halftone-video]` met `data-start="view"` (bouwt op als
+  het vlak in beeld komt), `data-video-loop`, `data-pitch` en `data-pitch-small` (onder 768px). Meer vlakken per pagina mogen.
 
 ## Proces bij elke wijziging
 

@@ -2034,7 +2034,7 @@
 (function () {
   var comp = document.querySelector('.section_hero .hero_component');
   if (!comp) return;
-  if (document.querySelector('[data-connect-hands], [data-halftone-video]')) return; // Connect en Process: de tekst staat vast onder de halftone (ontwerp)
+  if (document.querySelector('.section_hero [data-connect-hands], .section_hero [data-halftone-video]')) return; // Connect en Process: de tekst staat vast onder de halftone (ontwerp)
   var intro = comp.querySelector('.hero_intro');
   var MIN_TOP = 2, MIN_K = 0.72;
   var MQ = window.matchMedia('(min-width: 992px)');
@@ -5734,7 +5734,7 @@
    schuiven halftone en tekst samen omhoog (--connect-shift op .section_hero, kerja.css), tot er GAP rem tussen zit.
    De halftone op Process schuift hooguit 3rem mee (kerja.css), anders loopt de tak over het logo. Alleen vanaf 992px. */
 (function () {
-  var hands = document.querySelector('[data-connect-hands], [data-halftone-video]');
+  var hands = document.querySelector('.section_hero [data-connect-hands], .section_hero [data-halftone-video]');
   if (!hands) return;
   var hero = hands.closest('.section_hero') || hands.parentElement, intro = hero.querySelector('.hero_intro');
   if (!intro) return;
@@ -5788,14 +5788,21 @@
    - volgorde: als eerste van de pagina (de pagina-overgang roept de opbouw aan via window.kerjaHero en bouwt de rest
      pas daarna op); bij vertrek verdwijnen de groepjes in omgekeerde volgorde, na de rest en voor de volgende pagina.
    Reduced motion: meteen het laatste beeld (met data-loop: het eerste beeld van de lus), geen opbouw, geen cursorspoor en geen scrolleffect.
-   Lukt WebGL of de video niet, dan blijft het vlak leeg. */
+   Lukt WebGL of de video niet, dan blijft het vlak leeg.
+   Meer vlakken per pagina mogen (elk een eigen canvas). Buiten de hero, zoals in de footer:
+   - data-start="view": bouwt op zodra het vlak echt in beeld is (ook als de vaste footer onder de pagina vandaan
+     komt), los van de pagina-overgang, en zonder scrolleffect;
+   - data-pitch: aantal bolletjes over de breedte (standaard 200; een klein vlak krijgt er minder);
+     data-pitch-small: idem onder 768px, zodat de bolletjes op een telefoon even groot blijven;
+   - data-video-loop: de video zelf herhaalt (een naadloze lus, zoals media/process-monarch-loop.mp4). */
 (function () {
-  var box = document.querySelector('[data-halftone-video]');
-  if (!box) return;
   /* data-src en data-loop mogen relatief zijn: dan vanaf de map van dit script (dezelfde jsDelivr-tag) */
   var here = (document.currentScript && document.currentScript.src) || location.href;
   function url(a) { return new URL(a, here).href; }
-  var PITCH = 200, EDGE = 0.03, LO = 0.63, GAIN = 2.0;
+  [].slice.call(document.querySelectorAll('[data-halftone-video]')).forEach(halftone);
+  function halftone(box) {
+  var VIEW = box.getAttribute('data-start') === 'view';
+  var PITCH0 = parseFloat(box.getAttribute('data-pitch')) || 200, PITCH_S = parseFloat(box.getAttribute('data-pitch-small')) || PITCH0, PITCH = PITCH0, EDGE = 0.03, LO = 0.63, GAIN = 2.0;
   /* inzoomen: data-zoom (1 = hele beeld) rond data-focus "x y" (0-1, vanaf linksboven); de bolletjes houden hun maat */
   var ZOOM = [parseFloat(box.getAttribute('data-zoom')) || 1].concat((box.getAttribute('data-focus') || '.5 .5').split(/\s+/).map(parseFloat));
   /* de lus heeft een eigen uitsnede: data-loop-zoom en data-loop-focus (standaard die van de eerste video) */
@@ -5961,7 +5968,7 @@
     v.src = src;
     return v;
   }
-  var vid = mkVid(url(box.getAttribute('data-src') || 'media/process-monarch.mp4'));
+  var vid = mkVid(url(box.getAttribute('data-src') || 'media/process-monarch.mp4'), box.hasAttribute('data-video-loop'));
   /* data-repeat: dezelfde video steeds opnieuw, met een overgang per groepje van het eind naar het begin (About) */
   var REPEAT = box.hasAttribute('data-repeat');
   var loopSrc = REPEAT ? (box.getAttribute('data-src') || 'media/process-monarch.mp4') : box.getAttribute('data-loop');
@@ -5974,6 +5981,7 @@
   var hasFrame = false, t0 = 0, tin = reduce ? 9 : 0, started = false, playing = false;
   var trail = [], TR = new Float32Array(TRAIL * 3), so = 0, soGoal = 0, raf = 0;
   function size() {
+    PITCH = window.innerWidth < 768 ? PITCH_S : PITCH0;
     var r = box.getBoundingClientRect();
     cv.width = Math.max(1, Math.round(r.width * dpr));
     cv.height = Math.max(1, Math.round(r.height * dpr));
@@ -6019,7 +6027,7 @@
     }
   }
   function scrollGoal() {
-    if (reduce) return 0;
+    if (reduce || VIEW) return 0;
     var r = box.getBoundingClientRect(), y = window.scrollY || window.pageYOffset || 0;
     return Math.min(1, Math.max(0, y / ((r.height || 1) * OUT_LEN)));
   }
@@ -6085,7 +6093,22 @@
     tou0 = performance.now(); kick();
     setTimeout(done, (IN_SPREAD + GROUP_IN) * 1000 + 50);
   }
-  if (window.kerjaHero) window.kerjaHero.add({ in: heroIn, out: heroOut });
+  if (VIEW) {
+    /* in beeld: het midden van het vlak is zichtbaar en niet bedekt door de pagina (de vaste footer ligt eronder) */
+    var seen = function () {
+      if (want) return;
+      var r = box.getBoundingClientRect(), y = Math.min(window.innerHeight - 1, r.top + r.height / 2);
+      if (r.bottom <= 0 || r.top >= window.innerHeight || !r.width) return;
+      var e = document.elementFromPoint(r.left + r.width / 2, y);
+      var area = box.closest('.section_footer') || box.parentElement || box;
+      if (e && (area.contains(e) || e === box)) { want = true; go(); }
+    };
+    window.addEventListener('scroll', seen, { passive: true });
+    window.addEventListener('resize', seen);
+    window.addEventListener('load', seen);
+    setTimeout(seen, 400);
+  }
+  else if (window.kerjaHero) window.kerjaHero.add({ in: heroIn, out: heroOut });
   else want = true;
   /* herhalen: na de overgang wisselen de twee video's van rol; de vorige gaat terug naar het begin */
   var LEAD = .15, swapping = false;
@@ -6112,7 +6135,7 @@
   window.addEventListener('scroll', function () { var g = scrollGoal(); if (g !== soGoal || so !== g) { soGoal = g; kick(); } }, { passive: true });
   if (window.ResizeObserver) new ResizeObserver(function () { if (prepared) { size(); draw(); } }).observe(box);
   if (hover && !reduce) {
-    var hero = box.closest('.section_hero') || box.parentElement;
+    var hero = box.closest('.section_hero, .section_footer') || box.parentElement;
     hero.addEventListener('mousemove', function (e) {
       var r = box.getBoundingClientRect();
       trail.push({ x: e.clientX - r.left, y: e.clientY - r.top, t: performance.now() });
@@ -6128,6 +6151,7 @@
     var p = vid.play(); playing = true; if (p && p.catch) p.catch(function () { playing = false; });
     kick();
   };
+  }
 })();
 
 /* Hero-parallax: de halftone in de hero schuift bij scrollen langzamer omhoog dan de rest van de pagina.
