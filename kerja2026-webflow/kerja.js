@@ -5781,6 +5781,8 @@
    - rafels: een deel van de bolletjes (FRAY_MIN tot FRAY_MAX, meer aan de lichte randen van het onderwerp) haalt zijn
      plek niet en zweeft tot FRAY_H van de hoogte erboven, licht deinend (FLOAT van de breedte). Ze volgen de video.
      Tweede tekenronde met losse punten; werkt alleen als de browser textures in de vertex shader kan lezen.
+   - data-repeat: dezelfde video herhaalt eindeloos; vlak voor het eind gaat het beeld groepje voor groepje
+     (SWAP_SPREAD s) over naar het begin van een tweede exemplaar, zodat hij nooit abrupt stopt en opnieuw begint.
    - lus (data-loop, met eigen uitsnede data-loop-zoom en data-loop-focus; optioneel): als de eerste video klaar is, gaat het beeld groepje voor groepje over (schokkerig, in
      stappen van STEP s binnen SWAP_SPREAD s) naar een tweede video, die daarna eindeloos herhaalt.
    - volgorde: als eerste van de pagina (de pagina-overgang roept de opbouw aan via window.kerjaHero en bouwt de rest
@@ -5960,7 +5962,10 @@
     return v;
   }
   var vid = mkVid(url(box.getAttribute('data-src') || 'media/process-monarch.mp4'));
-  var loopSrc = box.getAttribute('data-loop'), vid2 = loopSrc ? mkVid(url(loopSrc), true) : null;
+  /* data-repeat: dezelfde video steeds opnieuw, met een overgang per groepje van het eind naar het begin (About) */
+  var REPEAT = box.hasAttribute('data-repeat');
+  var loopSrc = REPEAT ? (box.getAttribute('data-src') || 'media/process-monarch.mp4') : box.getAttribute('data-loop');
+  var vid2 = loopSrc ? mkVid(url(loopSrc), !REPEAT) : null;
   if (vid2) vid2.load();
   var tou0 = 0, prepared = false, want = false, began = false, inDone = null;   // opbouw en afbouw via de pagina-overgang
   var sw = -1, sw0 = 0, playing2 = false;   // overgang naar de lus: s sinds begin, <0 = nog niet
@@ -6029,7 +6034,9 @@
     so += (soGoal - so) * SCROLL_EASE; if (Math.abs(soGoal - so) < .001) so = soGoal;
     if (playing) upload();
     if (playing2) upload2();
-    if (sw >= 0 && sw < 9) { sw = Math.max(0, (now - sw0) / 1000); if (sw > SWAP_SPREAD + .1) sw = 9; }
+    if (sw >= 0 && sw < 9) { sw = Math.max(0, (now - sw0) / 1000); if (sw > SWAP_SPREAD + .1) { sw = 9; if (REPEAT) flip(); } }
+    /* herhalen: SWAP_SPREAD + LEAD s voor het eind begint de overgang naar het begin van de tweede video */
+    if (REPEAT && playing && sw < 0 && !swapping && vid.duration && vid.currentTime >= vid.duration - SWAP_SPREAD - LEAD) toLoop();
     if (vis) draw();
     var building = started && tin < IN_SPREAD + GROUP_IN + .3;
     if (vis && (playing || playing2 || building || trail.length || so !== soGoal || tou0 || (pf && !reduce && started))) raf = requestAnimationFrame(loop);
@@ -6080,16 +6087,25 @@
   }
   if (window.kerjaHero) window.kerjaHero.add({ in: heroIn, out: heroOut });
   else want = true;
+  /* herhalen: na de overgang wisselen de twee video's van rol; de vorige gaat terug naar het begin */
+  var LEAD = .15, swapping = false;
+  function flip() {
+    var a = vid; vid = vid2; vid2 = a;
+    upload();
+    sw = -1; swapping = false; playing = true; playing2 = false;
+    try { vid2.pause(); vid2.currentTime = 0; } catch (e) { }
+  }
   /* eerste video klaar: met een lus groepje voor groepje over naar de lus, die blijft herhalen */
   function toLoop() {
     if (!vid2 || reduce) return;
+    if (REPEAT) { swapping = true; try { vid2.currentTime = 0; } catch (e) { } }
     var p = vid2.play();
     if (p && p.catch) p.catch(function () { playing2 = false; });
     playing2 = true;
     var go = function () { upload2(); sw0 = performance.now(); sw = 0; kick(); };
     if (vid2.readyState >= 2) go(); else vid2.addEventListener('playing', go, { once: true });
   }
-  vid.addEventListener('ended', function () { upload(); playing = false; toLoop(); kick(); });
+  vid.addEventListener('ended', function () { if (REPEAT) return; upload(); playing = false; toLoop(); kick(); });
   vid.addEventListener('loadeddata', prepare, { once: true });
   vid.load();
 
