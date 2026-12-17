@@ -197,7 +197,7 @@ html.theme-light .is-haze-dia { --light: #eae3da; --bright-blue: #2e0cf2; --whit
    Lijnen: geen rand maar vier losse lijnstukken (achtergrondlagen) die op --dot-gap van de hoeken van het
    vlak stoppen: het bolletje (midden 0.03125rem buiten die hoek, straal 0.21875rem) plus 1px ruimte. De bolletjes zijn daardoor alleen een ring, zonder vulling: overal schijnt de
    echte achtergrond door, ook op de gradient. */
-.menu_cell-frame, .volume_frame {
+.menu_cell-frame {
   --menu-glass: color-mix(in srgb, #1b08a6 45%, transparent);
   --dot-gap: calc(0.25rem + 1px);
   --ln: linear-gradient(var(--light), var(--light));
@@ -215,31 +215,20 @@ html.theme-light .is-haze-dia { --light: #eae3da; --bright-blue: #2e0cf2; --whit
     1px calc(100% - 2 * var(--dot-gap)), 1px calc(100% - 2 * var(--dot-gap)), 192px 192px;
   background-position: var(--dot-gap) 0, var(--dot-gap) 100%, 0 var(--dot-gap), 100% var(--dot-gap), 0 0;
 }
-/* muziekknop: geen linkerlijn (die is van MENU). Het glas begint precies op de rand van het MENU-vlak
-   (left -0.125rem in Webflow: 6.875 - 0.1875 - 6.8125), zodat er geen strook zonder glas tussen zit.
-   De lijnen boven en onder beginnen pas na het bolletje van MENU, met 1px ruimte (0.1875rem + 1px) */
-.volume_frame {
-  background-image: var(--ln), var(--ln), var(--ln), var(--kerja-grain, none);
-  background-repeat: no-repeat, no-repeat, no-repeat, repeat;
-  background-size:
-    calc(100% - 0.1875rem - 1px - var(--dot-gap)) 1px, calc(100% - 0.1875rem - 1px - var(--dot-gap)) 1px,
-    1px calc(100% - 2 * var(--dot-gap)), 192px 192px;
-  background-position: calc(0.1875rem + 1px) 0, calc(0.1875rem + 1px) 100%, 100% var(--dot-gap), 0 0;
-}
-html.theme-light :is(.menu_cell-frame, .volume_frame) { --menu-glass: color-mix(in srgb, var(--bright-blue) 55%, transparent); }
-/* hoofdmenu (menuknop, muziekknop en de uitgeklapte cellen): geen glas maar een solide achtergrond in
+html.theme-light .menu_cell-frame { --menu-glass: color-mix(in srgb, var(--bright-blue) 55%, transparent); }
+/* hoofdmenu (menuknop en de uitgeklapte cellen): geen glas maar een solide achtergrond in
    de kleur van de gradient eronder (--menu-bg), anders --bright-blue (#2e0cf2). In light mode en boven de footer is dat de omgekeerde kleur, zodat de lijnen
    en tekst (--light) leesbaar blijven. De korrel blijft erover liggen. */
 /* --menu-bg: de kleur van de gradient onder het vakje (script hero-gradient); zonder gradient --bright-blue */
-html .menu_component :is(.menu_cell-frame, .volume_frame) { --menu-glass: var(--menu-bg, var(--bright-blue)); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html .menu_component .menu_cell-frame { --menu-glass: var(--menu-bg, var(--bright-blue)); -webkit-backdrop-filter: none; backdrop-filter: none; }
 /* tekst van het menu in --light van het menu zelf: zo wisselt hij mee boven de footer (is-foot-dia);
    anders erft hij de kleur van de pagina en valt hij weg tegen de achtergrond */
 .menu_component { color: var(--light); }
-/* bolletjes: alleen de ring, boven het glas van een vakje ernaast (de muziekknop ligt deels over MENU) */
+/* bolletjes: alleen de ring, boven het glas van een vakje ernaast */
 .menu_cell-dot { background-color: transparent; outline: 0; z-index: 2; }
 /* Menu elastisch (script, alleen met een muis): de lijnen tekent een SVG (.menu_lines) in het vakje; de vier
    achtergrondlagen met lijnen vallen weg, glas en korrel blijven */
-.menu_component .menu_cell-frame.is-elastic, .menu_component .volume_frame.is-elastic {
+.menu_component .menu_cell-frame.is-elastic {
   background-image: var(--kerja-grain, none); background-repeat: repeat; background-size: 192px 192px; background-position: 0 0;
 }
 .menu_lines { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
@@ -304,24 +293,6 @@ html .menu_component :is(.menu_cell-frame, .volume_frame) { --menu-glass: var(--
 .services_item.is-elastic::before, .services_item.is-elastic::after { display: none; }
 .services_frame { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 1; }
 .services_frame path { fill: none; stroke: var(--light); stroke-width: 1; }
-
-/* Muziekknop ([data-volume]): vakje rechts tegen de menuknop, matglas zoals het menu.
-   Vier lijntjes van 1px, 7px uit elkaar. Elk lijntje heeft een niveau --lvl (script) van 0 tot 1:
-   0 = stompje van 3px (muziek uit, de standaard), 1 = volle hoogte (2.3125rem, van lijn tot lijn).
-   De lijntjes staan onderaan vast en groeien omhoog.
-   Menu open: het vakje schuift een cel (--menu-pitch) naar rechts, tegelijk met de FAQ-knop die op zijn
-   plek komt; bij sluiten schuift het terug, tegelijk met FAQ. */
-.volume_bar { --lvl: 0; }
-.volume_bar > .volume_line {
-  position: absolute; left: 0; bottom: 0; margin: 0;
-  height: calc(3px + var(--lvl) * (100% - 3px));
-  transition: height 0.17s ease;
-}
-.volume_component.is-off .volume_bar > .volume_line { transition-duration: 0.6s; transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
-.volume_component { transition: transform var(--menu-dur, 0.15s) var(--menu-ease, ease) calc(var(--menu-step, 0.08s) * 6); }
-.menu_component.is-open .volume_component { transform: translate(var(--menu-pitch, 6.4375rem), 0); transition-delay: 0s; }
-.menu_component.is-instant .volume_component { transition-delay: 0s; }
-@media (prefers-reduced-motion: reduce) { .volume_bar > * { transition: none !important; } }
 
 /* Menu past altijd in het venster: het script zet --menu-fit (1 = ware grootte) als er boven of
    naast de knop te weinig ruimte is. Het blok met cellen krimpt vanuit de knop. */
@@ -579,12 +550,6 @@ html.is-case-cursor .cursor-dot { visibility: hidden; }
 @media (hover: hover) and (pointer: fine) and (min-width: 768px) and (prefers-reduced-motion: reduce) {
   .work-cases_list > .work-cases_item { transition: none; }
 }
-
-/* Doorlopende navigatie (kerja.js): de volgende pagina in een venster over het hele scherm,
-   zodat de muziek in het bovenste venster doorspeelt. Zodra hij geladen is, verdwijnt de rest. */
-.kerja-shell_frame { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; margin: 0; padding: 0; display: block; z-index: 2147483647; background: transparent; }
-html.kerja-shell, html.kerja-shell body { overflow: hidden !important; height: 100%; }
-html.kerja-shell body > :not(.kerja-shell_frame) { display: none !important; }
 
 /* Connect-formulier (kerja.js, pagina Connect 2): gekozen optie = gevulde bolletjes; veld met focus = gevulde
    bolletjes op de lijn eronder; een stap die niet aan de beurt is, blijft weg (ook als een class display zet). */
