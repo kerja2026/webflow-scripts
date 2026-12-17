@@ -6033,7 +6033,8 @@
   }
   /* zichtbaar: alleen tekenen als het vlak in beeld is */
   var vis = true;
-  if (window.IntersectionObserver) new IntersectionObserver(function (e) { vis = e[0].isIntersecting; if (vis) kick(); }).observe(box);
+  if (VIEW) vis = false;
+  else if (window.IntersectionObserver) new IntersectionObserver(function (e) { vis = e[0].isIntersecting; if (vis) kick(); }).observe(box);
   function loop(now) {
     raf = 0;
     if (started && !reduce) tin = (now - t0) / 1000;
@@ -6095,13 +6096,14 @@
   }
   if (VIEW) {
     /* in beeld: het midden van het vlak is zichtbaar en niet bedekt door de pagina (de vaste footer ligt eronder) */
+    /* ook zichtbaarheid: zolang de pagina over de vaste footer ligt, tekent de halftone niet */
     var seen = function () {
-      if (want) return;
-      var r = box.getBoundingClientRect(), y = Math.min(window.innerHeight - 1, r.top + r.height / 2);
-      if (r.bottom <= 0 || r.top >= window.innerHeight || !r.width) return;
-      var e = document.elementFromPoint(r.left + r.width / 2, y);
+      var r = box.getBoundingClientRect(), y = Math.min(window.innerHeight - 1, Math.max(0, r.top + r.height / 2));
+      var e = (r.bottom > 0 && r.top < window.innerHeight && r.width) ? document.elementFromPoint(r.left + r.width / 2, y) : null;
       var area = box.closest('.section_footer') || box.parentElement || box;
-      if (e && (area.contains(e) || e === box)) { want = true; go(); }
+      var open = !!(e && (area.contains(e) || e === box));
+      if (open !== vis) { vis = open; if (vis) kick(); }
+      if (open && !want) { want = true; go(); }
     };
     window.addEventListener('scroll', seen, { passive: true });
     window.addEventListener('resize', seen);
