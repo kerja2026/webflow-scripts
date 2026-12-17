@@ -50,6 +50,9 @@ Zet nooit bestanden van een andere site in die map, en niets in de hoofdmap.
 - Hero-halftones krijgen vanzelf parallax (kerja.js, "Hero-parallax"): `[data-connect-hands]`,
   `[data-halftone-video]` en elk vlak met `data-hero-parallax` in een `.section_hero`. Geef een nieuwe
   hero-halftone op een toekomstige pagina dus dat attribuut (snelheid eventueel met `data-parallax="0.3"`).
+- Volgorde hero-halftone (kerja.js, pagina-overgang): bij aankomst bouwt de halftone eerst op, daarna de rest;
+  bij vertrek verdwijnt eerst de rest, dan bouwt de halftone af, dan pas de volgende pagina. Een nieuwe
+  hero-halftone meldt zich daarvoor aan met `window.kerjaHero.add({ in: fn(klaar), out: fn(klaar) })`.
 
 ## Proces bij elke wijziging
 

@@ -784,7 +784,11 @@
    olievlek van onder naar boven over de ondergrond in de andere kleur, daarna pas de opbouw.
    Bij het eerste bezoek in de sessie is die groei de preloader (kerjaHaze.preload, script hero-gradient). Bij
    vertrek en bij de light/dark-wissel trekt hij zich na het verdwijnen van de onderdelen terug van
-   boven naar onder (script: hero-gradient en korrel). */
+   boven naar onder (script: hero-gradient en korrel).
+   Halftone in de hero (window.kerjaHero, scripts: handen op Connect, halftone-video op Process): bij aankomst
+   bouwt die eerst op (groepjes bolletjes), pas daarna de rest van de pagina. Bij vertrek verdwijnt eerst de rest,
+   dan bouwt de halftone volledig af, en pas dan volgt de olievlek en de volgende pagina. Een halftone meldt zich
+   met kerjaHero.add({ in: fn(klaar), out: fn(klaar) }); HERO_WAIT ms is het vangnet als hij niet klaar komt. */
 (function () {
   var root = document.documentElement;
   var KEY = 'kerja-pt';
@@ -813,6 +817,16 @@
   };
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var busy = false;
+  /* halftones in de hero: eerst op bij aankomst, als laatste af bij vertrek */
+  var HERO_WAIT = 3000, heroes = [];
+  window.kerjaHero = { add: function (h) { heroes.push(h); } };
+  function heroes_(kind, done) {
+    var left = heroes.length, fin = false;
+    function one() { if (!fin && --left <= 0) { fin = true; done(); } }
+    if (!left) { done(); return; }
+    var guard = setTimeout(function () { left = 0; one(); }, HERO_WAIT);
+    heroes.forEach(function (h) { try { h[kind](function () { if (left === 1) clearTimeout(guard); one(); }); } catch (e) { one(); } });
+  }
   var greet = document.querySelector('[data-greeting]');
   window.kerjaGreetings = { hello: HELLO, lang: LANG }; // ook voor de preloader (script hero-gradient)
 
@@ -930,7 +944,7 @@
     var vis = hidden.filter(inView);
     hidden.forEach(function (el) { if (vis.indexOf(el) < 0) el.classList.remove('pt-hide'); });
     setTimeout(function () {
-      scatter(vis, false, IN, function () { busy = false; built(); });
+      heroes_('in', function () { scatter(vis, false, IN, function () { busy = false; built(); }); });
     }, lead);
   }
 
@@ -954,7 +968,7 @@
         store(KEY, '1');
         /* muziek: speelt hij door (doorlopende navigatie), dan niet uitfaden; anders uitfaden met de olievlek */
         if (window.kerjaMusic && !(window.kerjaNav && window.kerjaNav.keeps())) window.kerjaMusic.leave();
-        sink(function () { nav(url); });
+        heroes_('out', function () { sink(function () { nav(url); }); });
       }, greetShown ? GREET_HOLD : 0);
     });
   }
@@ -976,7 +990,7 @@
       if (first && window.kerjaHaze && window.kerjaHaze.preload) window.kerjaHaze.preload(build);
       else grow(build);
     }, first ? 0 : 100);
-  } else built();
+  } else { built(); setTimeout(function () { heroes_('in', function () {}); }, 0); }
 
   /* light/dark mode */
   var sw = document.querySelector('[data-theme-toggle]');
@@ -5330,8 +5344,10 @@
    - groepjes: de bolletjes zijn verdeeld in grillige groepjes van ongeveer GROUP bij GROUP bolletjes.
    - binnenkomen: elk groepje verschijnt op zijn plek, op een willekeurig moment binnen IN_SPREAD s; de bolletjes van
      een groepje springen in GROUP_IN s op met een plop (POP). De momenten liggen op stappen van STEP s, zodat de
-     groepjes schokkerig in pakketjes verschijnen. Start eenmalig per paginabezoek, zodra de pagina is
-     opgebouwd (kerja-built) en de handen in beeld zijn.
+     groepjes schokkerig in pakketjes verschijnen. Start eenmalig per paginabezoek, als eerste van de pagina:
+     de pagina-overgang roept hem aan (window.kerjaHero) en bouwt de rest pas op als de handen staan.
+   - weggaan (pagina-overgang, na de rest van de pagina): de groepjes verdwijnen weer, in omgekeerde volgorde,
+     binnen IN_SPREAD s; daarna pas de volgende pagina.
    - rafels: een deel van de bolletjes (FRAY_MIN tot FRAY_MAX, meer aan de lichte randen) haalt zijn plek niet en
      blijft FRAY_H (in hoogtes van de handen) boven de hand hangen, licht zwevend (FLOAT van de breedte).
    - cursor: bolletjes binnen HIDE_R van de breedte (10px op 1512) rond de cursor verdwijnen; na de cursor springen ze elk op een
@@ -5360,10 +5376,12 @@
 
   var VS = [
     'attribute vec2 tg;attribute vec2 st;attribute vec4 mt;attribute vec2 of;',
-    'uniform float tin;uniform float so;uniform float cellpx;uniform float asp;',
+    'uniform float tin;uniform float so;uniform float cellpx;uniform float asp;uniform float tou;',
     'varying float vr;varying float vw;varying float vs;varying float vdk;',
     'void main(){',
     ' float a=clamp((tin-mt.z)/' + GROUP_IN.toFixed(3) + ',0.,1.);',
+    /* weggaan: omgekeerde volgorde van binnenkomen (tou = s sinds het begin, <0: niet) */
+    ' if(tou>=0.)a*=1.-clamp((tou-(' + (IN_SPREAD - STEP).toFixed(3) + '-mt.z))/' + GROUP_IN.toFixed(3) + ',0.,1.);',
     ' float o=clamp((so*' + OUT_FRAC.toFixed(3) + '-mt.w)/' + OUT_SOFT.toFixed(3) + ',0.,1.);',
     ' float k=a*(1.-o);',
     ' k*=1.-of.x;',
@@ -5387,7 +5405,7 @@
   gl.useProgram(pr);
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   var U = {};
-  ['tin', 'so', 'cellpx', 'asp', 'paper'].forEach(function (k) { U[k] = gl.getUniformLocation(pr, k); });
+  ['tin', 'so', 'cellpx', 'asp', 'paper', 'tou'].forEach(function (k) { U[k] = gl.getUniformLocation(pr, k); });
 
   /* de bolletjes: een 45°-raster over het vlak; per bolletje de donkerte van de handen op die plek */
   function rnd(a, b) { var s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); }
@@ -5512,11 +5530,11 @@
     var y = window.scrollY || window.pageYOffset || 0, h = box.getBoundingClientRect().height || 1;
     return Math.min(1, Math.max(0, y / (h * OUT_LEN)));
   }
-  var ready = false, played = false, vis = false, raf = 0, t = reduce ? 99 : 0, t0 = 0, so = 0;
+  var ready = false, played = false, vis = false, raf = 0, t = reduce ? 99 : 0, t0 = 0, so = 0, tou0 = 0;
   function draw() {
     if (!ready) return;
     paper();
-    gl.uniform1f(U.tin, played ? t : -1); gl.uniform1f(U.so, so);
+    gl.uniform1f(U.tin, played ? t : -1); gl.uniform1f(U.so, so); gl.uniform1f(U.tou, tou0 ? t - tou0 : -1);
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawArrays(gl.POINTS, 0, count);
   }
@@ -5544,16 +5562,30 @@
     var j = TIPS[((n % TIPS.length) + TIPS.length) % TIPS.length], w = box.getBoundingClientRect().width;
     var a = played ? Math.min(1, Math.max(0, (t - MTA[j * 4 + 2]) / GROUP_IN)) : 0;
     var o = Math.min(1, Math.max(0, (so * OUT_FRAC - MTA[j * 4 + 3]) / OUT_SOFT));
+    if (tou0) a *= 1 - Math.min(1, Math.max(0, (t - tou0 - (IN_SPREAD - STEP - MTA[j * 4 + 2])) / GROUP_IN));
     var k = a * (1 - o);
     return { x: (TG[j * 2] + STA[j * 2] * (1 - k)) * w, y: (TG[j * 2 + 1] + STA[j * 2 + 1] * (1 - k)) * w, k: k };
   };
   /* opnieuw binnenkomen (voor de preview / testen) */
-  box.kerjaHandsReplay = function () { if (reduce || !ready) return; played = true; t = 0; t0 = 0; run(); };
+  box.kerjaHandsReplay = function () { if (reduce || !ready) return; played = true; t = 0; t0 = 0; tou0 = 0; run(); };
 
-  /* pas na de opbouw van de pagina en als de handen in beeld zijn */
-  var built = !!window.kerjaBuilt, seen = false;
-  function go() { if (built && seen && ready) play(); }
-  if (!built) window.addEventListener('kerja-built', function () { built = true; go(); }, { once: true });
+  /* als eerste van de pagina: de pagina-overgang roept in() aan en wacht tot de handen staan (window.kerjaHero);
+     out() laat ze weer verdwijnen voordat de volgende pagina komt */
+  var want = false, seen = false, inDone = null;
+  function go() {
+    if (!(want && seen && ready) || played) return;
+    play();
+    var cb = inDone; inDone = null;
+    if (cb) setTimeout(cb, reduce ? 0 : (IN_SPREAD + GROUP_IN) * 1000 + 50);
+  }
+  function heroIn(done) { want = true; inDone = done; go(); }
+  function heroOut(done) {
+    if (reduce || !ready || !played || !vis) { done(); return; }
+    tou0 = t || .001; run();
+    setTimeout(done, (IN_SPREAD + GROUP_IN) * 1000 + 50);
+  }
+  if (window.kerjaHero) window.kerjaHero.add({ in: heroIn, out: heroOut });
+  else { want = true; }
   if ('IntersectionObserver' in window) {
     new IntersectionObserver(function (es) { vis = es[0].isIntersecting; if (vis) { seen = true; go(); run(); } }).observe(box);
   } else seen = vis = true;
@@ -5751,6 +5783,8 @@
      Tweede tekenronde met losse punten; werkt alleen als de browser textures in de vertex shader kan lezen.
    - lus (data-loop, met eigen uitsnede data-loop-zoom en data-loop-focus; optioneel): als de eerste video klaar is, gaat het beeld groepje voor groepje over (schokkerig, in
      stappen van STEP s binnen SWAP_SPREAD s) naar een tweede video, die daarna eindeloos herhaalt.
+   - volgorde: als eerste van de pagina (de pagina-overgang roept de opbouw aan via window.kerjaHero en bouwt de rest
+     pas daarna op); bij vertrek verdwijnen de groepjes in omgekeerde volgorde, na de rest en voor de volgende pagina.
    Reduced motion: meteen het laatste beeld (met data-loop: het eerste beeld van de lus), geen opbouw, geen cursorspoor en geen scrolleffect.
    Lukt WebGL of de video niet, dan blijft het vlak leeg. */
 (function () {
@@ -5775,7 +5809,7 @@
   var f = function (x) { return x.toFixed(4); };
   var FS = [
     'precision highp float;',
-    'uniform sampler2D tc;uniform vec3 paper;uniform vec2 res;uniform float cellpx;uniform vec3 zm;uniform sampler2D tc2;uniform float sw;uniform vec3 zm2;',
+    'uniform sampler2D tc;uniform vec3 paper;uniform vec2 res;uniform float cellpx;uniform vec3 zm;uniform sampler2D tc2;uniform float sw;uniform vec3 zm2;uniform float tou;',
     'uniform float tin;uniform float so;uniform vec3 tr[' + TRAIL + '];uniform int trn;uniform float hr;varying vec2 v;',
     'float h(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}',
     'float n(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}',
@@ -5795,6 +5829,7 @@
     '  float at=floor(h(g+31.)*' + f(IN_SPREAD / STEP) + ')*' + f(STEP) + ';',
     '  float k=clamp((tin-at)/' + f(GROUP_IN) + ',0.,1.);float gk=smoothstep(0.,1.,k);gk*=1.+' + f(POP) + '*sin(3.1416*gk);',
     '  gk*=1.-clamp((so*' + f(OUT_FRAC) + '-(.02+h(g*1.3+5.)*.98))/' + f(OUT_SOFT) + ',0.,1.);',
+    '  if(tou>=0.)gk*=1.-clamp((tou-(' + f(IN_SPREAD - STEP) + '-at))/' + f(GROUP_IN) + ',0.,1.);',
     '  float dl=' + f(HIDE_MIN) + '+h(ci+3.7)*' + f(HIDE_JIT) + ';',
     '  for(int i=0;i<' + (TRAIL - 1) + ';i++){if(i>=trn-1)break;vec3 a=tr[i];vec3 b=tr[i+1];vec2 ab=b.xy-a.xy;',
     '    float s=clamp(dot(cpx-a.xy,ab)/max(dot(ab,ab),.0001),0.,1.);',
@@ -5807,7 +5842,7 @@
   ].join('\n');
   /* rafels: elk rastervakje is een punt; alleen de rafels krijgen een maat, de rest valt weg (grootte 0) */
   var VSF = [
-    'precision highp float;attribute vec2 ci;uniform sampler2D tc;uniform vec2 res;uniform float cellpx;uniform vec3 zm;uniform sampler2D tc2;uniform float sw;uniform vec3 zm2;',
+    'precision highp float;attribute vec2 ci;uniform sampler2D tc;uniform vec2 res;uniform float cellpx;uniform vec3 zm;uniform sampler2D tc2;uniform float sw;uniform vec3 zm2;uniform float tou;',
     'uniform float tin;uniform float so;uniform vec3 tr[' + TRAIL + '];uniform int trn;uniform float hr;',
     'varying float vr;varying float vw;varying float vs;varying float vdk;',
     'float h(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}',
@@ -5824,6 +5859,7 @@
     '  float at=floor(h(g+31.)*' + f(IN_SPREAD / STEP) + ')*' + f(STEP) + ';',
     '  float k=clamp((tin-at)/' + f(GROUP_IN) + ',0.,1.);float gk=smoothstep(0.,1.,k);gk*=1.+' + f(POP) + '*sin(3.1416*gk);',
     '  gk*=1.-clamp((so*' + f(OUT_FRAC) + '-(.02+h(g*1.3+5.)*.98))/' + f(OUT_SOFT) + ',0.,1.);',
+    '  if(tou>=0.)gk*=1.-clamp((tou-(' + f(IN_SPREAD - STEP) + '-at))/' + f(GROUP_IN) + ',0.,1.);',
     /* omhoog (y omhoog) en licht deinend */
     '  vec2 p=cpx+vec2(0.,(.02+h(ci+vec2(21.,3.))*' + f(FRAY_H) + ')*res.y+' + f(FLOAT) + '*res.x*sin(tin*.9+h(g+31.)*40.));',
     '  float dl=' + f(HIDE_MIN) + '+h(ci+3.7)*' + f(HIDE_JIT) + ';',
@@ -5912,7 +5948,7 @@
   }
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
   var tx = mkTex(0), tx2 = mkTex(1);
-  [[pr, U], [pf, UF]].forEach(function (a) { if (!a[0]) return; gl.useProgram(a[0]); gl.uniform1i(gl.getUniformLocation(a[0], 'tc'), 0); gl.uniform1i(gl.getUniformLocation(a[0], 'tc2'), 1); a[1].sw = gl.getUniformLocation(a[0], 'sw'); a[1].zm2 = gl.getUniformLocation(a[0], 'zm2'); });
+  [[pr, U], [pf, UF]].forEach(function (a) { if (!a[0]) return; gl.useProgram(a[0]); gl.uniform1i(gl.getUniformLocation(a[0], 'tc'), 0); gl.uniform1i(gl.getUniformLocation(a[0], 'tc2'), 1); a[1].sw = gl.getUniformLocation(a[0], 'sw'); a[1].zm2 = gl.getUniformLocation(a[0], 'zm2'); a[1].tou = gl.getUniformLocation(a[0], 'tou'); });
   gl.useProgram(pr);
 
   function mkVid(src, loop) {
@@ -5926,6 +5962,7 @@
   var vid = mkVid(url(box.getAttribute('data-src') || 'media/process-monarch.mp4'));
   var loopSrc = box.getAttribute('data-loop'), vid2 = loopSrc ? mkVid(url(loopSrc), true) : null;
   if (vid2) vid2.load();
+  var tou0 = 0, prepared = false, want = false, began = false, inDone = null;   // opbouw en afbouw via de pagina-overgang
   var sw = -1, sw0 = 0, playing2 = false;   // overgang naar de lus: s sinds begin, <0 = nog niet
 
   var dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -5954,7 +5991,7 @@
     function set(P, u) {
       gl.useProgram(P);
       gl.uniform3fv(u.paper, paper); gl.uniform2f(u.res, cv.width, cv.height); gl.uniform1f(u.cellpx, cv.width / PITCH);
-      gl.uniform1f(u.tin, tin); gl.uniform1f(u.so, so); gl.uniform3f(u.zm, ZOOM[1], 1 - ZOOM[2], ZOOM[0]); gl.uniform1f(u.sw, sw); gl.uniform3f(u.zm2, ZOOM2[1], 1 - ZOOM2[2], ZOOM2[0]);
+      gl.uniform1f(u.tin, tin); gl.uniform1f(u.so, so); gl.uniform3f(u.zm, ZOOM[1], 1 - ZOOM[2], ZOOM[0]); gl.uniform1f(u.sw, sw); gl.uniform1f(u.tou, tou0 ? (performance.now() - tou0) / 1000 : -1); gl.uniform3f(u.zm2, ZOOM2[1], 1 - ZOOM2[2], ZOOM2[0]);
       gl.uniform3fv(u.tr, TR); gl.uniform1i(u.trn, n); gl.uniform1f(u.hr, HIDE_R * remPx() * dpr);
     }
     /* 1: het raster op zijn plek */
@@ -5995,31 +6032,54 @@
     if (sw >= 0 && sw < 9) { sw = Math.max(0, (now - sw0) / 1000); if (sw > SWAP_SPREAD + .1) sw = 9; }
     if (vis) draw();
     var building = started && tin < IN_SPREAD + GROUP_IN + .3;
-    if (vis && (playing || playing2 || building || trail.length || so !== soGoal || (pf && !reduce && started))) raf = requestAnimationFrame(loop);
+    if (vis && (playing || playing2 || building || trail.length || so !== soGoal || tou0 || (pf && !reduce && started))) raf = requestAnimationFrame(loop);
   }
   function kick() { if (!raf) raf = requestAnimationFrame(loop); }
 
-  function start() {
-    if (started) return;
-    started = true;
+  /* klaarzetten zodra de video kan: canvas erin, nog niets te zien; de opbouw start pas als de pagina-overgang
+     erom vraagt (window.kerjaHero: als eerste van de pagina) */
+  function prepare() {
+    if (prepared) return;
+    prepared = true;
     box.appendChild(cv);
     size();
     so = soGoal = scrollGoal();
     if (reduce) {
       /* meteen het laatste beeld, of met een lus het eerste beeld daarvan */
-      if (vid2) { var first = function () { upload(); upload2(); sw = 9; draw(); }; if (vid2.readyState >= 2) first(); else vid2.addEventListener('loadeddata', first, { once: true }); vid.addEventListener('loadeddata', first, { once: true }); return; }
-      var last = function () { upload(); draw(); };
-      vid.addEventListener('seeked', last, { once: true });
-      vid.currentTime = Math.max(0, (vid.duration || 6) - .05);
+      started = true;
+      if (vid2) { var first = function () { upload(); upload2(); sw = 9; draw(); }; if (vid2.readyState >= 2) first(); else vid2.addEventListener('loadeddata', first, { once: true }); vid.addEventListener('loadeddata', first, { once: true }); }
+      else {
+        var last = function () { upload(); draw(); };
+        vid.addEventListener('seeked', last, { once: true });
+        vid.currentTime = Math.max(0, (vid.duration || 6) - .05);
+      }
+      go();
       return;
     }
     upload();
+    go();
+  }
+  function go() {
+    if (!(want && prepared) || began) return;
+    began = true;
+    var cb = inDone; inDone = null;
+    if (reduce) { if (cb) cb(); return; }
+    started = true;
     t0 = performance.now(); tin = 0;
     var p = vid.play();
     playing = true;
     if (p && p.catch) p.catch(function () { playing = false; });
     kick();
+    if (cb) setTimeout(cb, (IN_SPREAD + GROUP_IN) * 1000 + 50);
   }
+  function heroIn(done) { want = true; inDone = done; go(); }
+  function heroOut(done) {
+    if (reduce || !began || !vis) { done(); return; }
+    tou0 = performance.now(); kick();
+    setTimeout(done, (IN_SPREAD + GROUP_IN) * 1000 + 50);
+  }
+  if (window.kerjaHero) window.kerjaHero.add({ in: heroIn, out: heroOut });
+  else want = true;
   /* eerste video klaar: met een lus groepje voor groepje over naar de lus, die blijft herhalen */
   function toLoop() {
     if (!vid2 || reduce) return;
@@ -6030,14 +6090,11 @@
     if (vid2.readyState >= 2) go(); else vid2.addEventListener('playing', go, { once: true });
   }
   vid.addEventListener('ended', function () { upload(); playing = false; toLoop(); kick(); });
-  vid.addEventListener('loadeddata', function () {
-    if (document.readyState === 'complete') start();
-    else window.addEventListener('load', start, { once: true });
-  }, { once: true });
+  vid.addEventListener('loadeddata', prepare, { once: true });
   vid.load();
 
   window.addEventListener('scroll', function () { var g = scrollGoal(); if (g !== soGoal || so !== g) { soGoal = g; kick(); } }, { passive: true });
-  if (window.ResizeObserver) new ResizeObserver(function () { if (started) { size(); draw(); } }).observe(box);
+  if (window.ResizeObserver) new ResizeObserver(function () { if (prepared) { size(); draw(); } }).observe(box);
   if (hover && !reduce) {
     var hero = box.closest('.section_hero') || box.parentElement;
     hero.addEventListener('mousemove', function (e) {
@@ -6050,7 +6107,7 @@
   box.kerjaHalftoneReplay = function () {
     if (reduce) return;
     if (vid2) { vid2.pause(); vid2.currentTime = 0; playing2 = false; }
-    sw = -1;
+    sw = -1; tou0 = 0;
     vid.currentTime = 0; t0 = performance.now(); tin = 0;
     var p = vid.play(); playing = true; if (p && p.catch) p.catch(function () { playing = false; });
     kick();
