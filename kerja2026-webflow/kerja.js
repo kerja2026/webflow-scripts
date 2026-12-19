@@ -2841,7 +2841,8 @@
   var LBL_PAD = 2.5, LBL_GAP = 1.25, LBL_EDGE = 1, LBL_FLOAT = 0.3;
   var LBL_IN = 420, LBL_STAGGER = 45, LBL_BACK = 160;
   var CUR_R = 0.3125;   // rem, straal van het cursorbolletje (gelijk aan de cursor)
-  var DOT_R = 0.21875;  // rem, de lijn stopt aan de buitenkant van het hoekbolletje
+  var DOT_R = 0.21875;  // rem, straal (buitenkant) van het hoekbolletje
+  var DOT_GAP = 1;      // px, ruimte tussen het bolletje en het begin van de lijn
   var NS = 'http://www.w3.org/2000/svg';
   function remPx() { return parseFloat(getComputedStyle(root).fontSize) || 16; }
   function txt(el) { return el ? (el.textContent || '').replace(/\s+/g, ' ').trim() : ''; }
@@ -2932,7 +2933,7 @@
       var dt = Math.min(.05, (now - last) / 1000); last = now;
       measure();
       var t = (now - t0) / 1000, busy = false;
-      var dr = DOT_R * rem;
+      var dr = DOT_R * rem + DOT_GAP;   // 1px vrij rond de buitenkant van het bolletje
       L.forEach(function (l) {
         if (on) {
           var k = reduce ? 1 : Math.min(1, Math.max(0, (now - t0 - l.i * LBL_STAGGER) / LBL_IN));
@@ -4725,7 +4726,8 @@
   var SPRING_HZ = 2.2, SPRING_DAMP = 0.45;  // veer waarmee de labels het vlakje volgen (uitzwaaien)
   var STICK_MS = [500, 1100], STICK_MIN = 1.5, STICK_MAX = 40; // plakken: ms (min, max per label), rem vanaf wanneer het telt, rem uitrekken
   var PLUCK = 0.18, PLUCK_MAX = 0.625, PLUCK_PART = 0.06, PLUCK_HZ = 3.5, PLUCK_DAMP = 0.18;
-  var DOT_R = 0.21875;                      // rem, de lijn stopt aan de buitenkant van het hoekbolletje
+  var DOT_R = 0.21875;                      // rem, straal (buitenkant) van het hoekbolletje
+  var DOT_GAP = 1;                          // px, ruimte tussen het bolletje en het begin van de lijn
   var NS = 'http://www.w3.org/2000/svg';
   var mx = 0, my = 0, has = false, pmx = null, pmy = null; // cursor (en die van het vorige frame)
   var gx = 0, gy = 0, aim = false;          // laatste plek buiten de grens (linksboven van het vlakje)
@@ -4812,6 +4814,8 @@
     var hw = (w / 2 - DOT_R * u) * s, hh = (h / 2 - DOT_R * u) * s;
     return [x + (px < x ? -hw : hw), y + (py < y ? -hh : hh)];
   }
+  /* hoek van het vlakje: zijn hoekbolletjes (.case-media::after) liggen met hun midden precies op de hoek */
+  function pcorner(x, y, w, h, px, py) { return [x + (px < x ? -w / 2 : w / 2), y + (py < y ? -h / 2 : h / 2)]; }
   /* lijn als boog (sx,sy) -> (ex,ey), aan beide kanten tot de buitenkant van het bolletje; k = elastiek */
   function draw(l, sx, sy, ex, ey, r0, r1, dt, M0, M1, u) {
     var dx = ex - sx, dy = ey - sy, len = Math.sqrt(dx * dx + dy * dy) || 1;
@@ -4880,7 +4884,7 @@
       var arrived = Math.abs(tx - cx) < ARRIVE * u && Math.abs(ty - cy) < ARRIVE * u;
       if (follow && !shown && arrived) show(now, hx + tx + pw / 2, hy + ty + ph / 2, pw, ph, pcx, pcy);
       else if (!follow && shown) hide(now);
-      var dr = DOT_R * u, t = now / 1000, wv = 2 * Math.PI * SPRING_HZ;
+      var dr = DOT_R * u + DOT_GAP, t = now / 1000, wv = 2 * Math.PI * SPRING_HZ;   // 1px vrij rond de buitenkant van het bolletje
       if (leaving && !retracted) {
         /* vertrek: de labels schieten terug in hun hoek van het vlakje en krimpen weg, de lijnen gaan mee */
         var allDone = true, n = L.length;
@@ -4889,7 +4893,7 @@
           var ez = q < .5 ? 4 * q * q * q : 1 - Math.pow(-2 * q + 2, 3) / 2;
           if (q < 1) allDone = false;
           var side = l.rx >= pcx ? 1 : -1;
-          var c = corner(pcx, pcy, pw, ph, 1, pcx + side, l.ry, u);
+          var c = pcorner(pcx, pcy, pw, ph, pcx + side, l.ry);
           l.x = l.rx + (c[0] - l.rx) * ez; l.y = l.ry + (c[1] - l.ry) * ez; l.s = l.rs * (1 - ez);
           l.el.style.transform = 'translate3d(' + (l.x - l.w / 2).toFixed(1) + 'px,' + (l.y - l.h / 2).toFixed(1) + 'px,0) scale(' + Math.max(0, l.s).toFixed(3) + ')';
           var b = corner(l.x, l.y, l.w, l.h, l.s, l.x - side, c[1], u);
@@ -4925,12 +4929,12 @@
               l.stuck = true; l.sx = ax - fx; l.sy = ay - fy; l.since = now;
             }
           } else {
-            var c0 = corner(pcx, pcy, pw, ph, 1, pcx + (ax >= pcx ? 1 : -1), ay, u); l.x = c0[0]; l.y = c0[1];  // nog in de hoek
+            var c0 = pcorner(pcx, pcy, pw, ph, pcx + (ax >= pcx ? 1 : -1), ay); l.x = c0[0]; l.y = c0[1];  // nog in de hoek
           }
           l.s = ez;
           l.el.style.transform = 'translate3d(' + (l.x - l.w / 2).toFixed(1) + 'px,' + (l.y - l.h / 2).toFixed(1) + 'px,0) scale(' + Math.max(0, l.s).toFixed(3) + ')';
           var side = l.x >= pcx ? 1 : -1;
-          var a = corner(pcx, pcy, pw, ph, 1, pcx + side, l.y, u), b = corner(l.x, l.y, l.w, l.h, l.s, l.x - side, a[1], u);
+          var a = pcorner(pcx, pcy, pw, ph, pcx + side, l.y), b = corner(l.x, l.y, l.w, l.h, l.s, l.x - side, a[1], u);
           l.a = a; l.b = b;
           if (draw(l, a[0], a[1], b[0], b[1], dr, l.s > .5 ? dr : 0, dt, M0, M1, u)) busy = true;
           busy = true;
@@ -4938,7 +4942,7 @@
           /* terugschieten: de lijn loopt in LBL_BACK ms terug naar de hoek van het vlakje */
           var kk = Math.min(1, (now - back) / LBL_BACK), ee = kk * kk;
           if (kk < 1 && l.a && l.b) {
-            var a2 = corner(pcx, pcy, pw, ph, 1, pcx + (l.b[0] >= pcx ? 1 : -1), l.b[1], u);
+            var a2 = pcorner(pcx, pcy, pw, ph, pcx + (l.b[0] >= pcx ? 1 : -1), l.b[1]);
             draw(l, a2[0], a2[1], l.b[0] + (a2[0] - l.b[0]) * ee, l.b[1] + (a2[1] - l.b[1]) * ee, dr, 0, 0, null, null, u);
             busy = true;
           } else l.path.setAttribute('visibility', 'hidden');
@@ -4972,7 +4976,7 @@
     L.forEach(function (l) { l.el.classList.add('is-on'); l.s = 0; l.vx = l.vy = 0; l.k.x = l.k.v = 0; l.stuck = false; });
     place(fcx, fcy, pw, ph);
     var u = rem();
-    L.forEach(function (l) { var c = corner(pcx, pcy, pw, ph, 1, pcx + (l.ox >= 0 ? 1 : -1), pcy + l.oy, u); l.x = c[0]; l.y = c[1]; });
+    L.forEach(function (l) { var c = pcorner(pcx, pcy, pw, ph, pcx + (l.ox >= 0 ? 1 : -1), pcy + l.oy); l.x = c[0]; l.y = c[1]; });
   }
   function hide(now) {
     shown = false; back = now;
