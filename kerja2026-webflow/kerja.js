@@ -883,7 +883,14 @@
   /* hero-gradient (script verderop): eerst groeien, dan pas opbouwen; bij vertrek eerst wegzakken.
      Zonder gradient op de pagina gaat het meteen door. */
   function grow(next, mode) { if (window.kerjaHaze && window.kerjaHaze.grow) window.kerjaHaze.grow(next, mode); else next(); }
-  function sink(next) { if (window.kerjaHaze && window.kerjaHaze.sink) window.kerjaHaze.sink(next); else next(); }
+  function sink(next, mode) { if (window.kerjaHaze && window.kerjaHaze.sink) window.kerjaHaze.sink(next, mode); else next(); }
+  /* thema van de volgende pagina, zoals kerja-head.js het kiest: een eigen keuze, anders light voor /cases/ */
+  function lightAt(url) {
+    var saved = null;
+    try { saved = localStorage.getItem('kerja-theme-v2'); } catch (e) {}
+    if (saved === 'light' || saved === 'dark') return saved === 'light';
+    try { return /^\/cases\//.test(new URL(url, location.href).pathname); } catch (e) { return false; }
+  }
   function isWord(el) { return el.classList.contains('word-hover_word') || el.classList.contains('pt-word'); }
 
   /* alle onderdelen, alleen de buitenste (een link met een titel erin telt als één).
@@ -966,7 +973,11 @@
       setTimeout(function () {
         if (greet) greet.classList.add('pt-hide');
         store(KEY, '1');
-        heroes_('out', function () { sink(function () { nav(url); }); });
+        /* naar een pagina met het andere thema (blauw naar een lichte case of terug): de gradient zakt weg naar de
+           eigen kleur in plaats van naar de andere. Die kleur is dan precies de ondergrond waarover de olievlek van
+           de volgende pagina opwelt, dus geen sprong ertussen. */
+        var cross = lightAt(url) !== root.classList.contains('theme-light');
+        heroes_('out', function () { sink(function () { nav(url); }, cross ? 'same' : 'opposite'); });
       }, greetShown ? GREET_HOLD : 0);
     });
   }
@@ -1783,7 +1794,7 @@
   /* ondergrond: 'opposite' = de andere kleur dan het huidige thema, 'same' = de eigen achtergrond */
   function under(mode) { var l = light(); return (mode === 'same' ? l : !l) ? 1 : 0; }
   window.kerjaHaze.grow = function (done, mode) { runOil(1, under(mode || 'opposite'), done); };
-  window.kerjaHaze.sink = function (done) { runOil(0, under('opposite'), done); };
+  window.kerjaHaze.sink = function (done, mode) { runOil(0, under(mode || 'opposite'), done); };
   window.kerjaHaze.show = function () { oilP = 1; oilMode(false); };
 
   /* Preloader (eerste bezoek in de sessie): de olievlek stijgt zo hoog als de pagina geladen is.
