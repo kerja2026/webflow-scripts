@@ -1264,7 +1264,7 @@
      op de hero afgestemd; onderaan lost de gradient op in de korrelige achtergrond
    - korrel over de hele pagina, op elke pagina: een vaste laag (.haze-grain) met dezelfde korrel
      op de achtergrondkleur. Vier tegels per thema, ±12 keer per seconde gewisseld.
-   - data-haze="subtle" (vervolgpagina's): zelfde gradient, maar het licht is zwak en zit bovenaan
+   - standaard (alle pagina's): het licht is zwak en zit bovenaan; data-haze="full": de volle gradient van het oude Home
      en de basis is donkerder (L_AMT, L_Y, L_W, GLOW, BASE)
    - olievlek bij de pagina-overgang: zie kerjaHaze.grow/sink (OIL ms)
    - parallax: de gradient scrolt trager dan de pagina (PARALLAX); de korrel op body staat stil
@@ -1365,8 +1365,9 @@
   function inHero(sel) {
     return Array.prototype.slice.call(hero.querySelectorAll(sel));
   }
-  /* Home: volle gradient. data-haze="subtle" (vervolgpagina's): het licht alleen zwak, bovenaan */
-  var SUBTLE = host.getAttribute('data-haze') === 'subtle';
+  /* Overal de gradient van de vervolgpagina's: het licht alleen zwak, bovenaan (ook Home en de preloader).
+     De volle gradient van vroeger (licht groot en midden in beeld) alleen nog met data-haze="full". */
+  var SUBTLE = host.getAttribute('data-haze') !== 'full';
   var L_AMT = SUBTLE ? .45 : 1.05, L_Y = SUBTLE ? 1.02 : .7, L_W = SUBTLE ? .55 : .42, GLOW = SUBTLE ? .1 : .28;
   var BASE = SUBTLE ? .68 : .5;   // hoger = donkerder basis
   var mouse = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
