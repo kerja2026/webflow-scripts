@@ -1395,7 +1395,9 @@
   canvas.setAttribute('aria-hidden', 'true');
   canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;';
   host.appendChild(canvas);
-  var gl = canvas.getContext('webgl', { antialias: false });
+  /* preserveDrawingBuffer: het laatste beeld blijft leesbaar voor de preloader-halftone; anders leest die
+     soms een leeg beeld en kiest hij de verkeerde kleur (bolletjes flikkeren weg op de lichte ondergrond) */
+  var gl = canvas.getContext('webgl', { antialias: false, preserveDrawingBuffer: true });
 
   /* doelen voor diapositief: woorden van de kop als losse spans (zelfde classes als de pagina-overgang) */
   function words(block) {
@@ -5618,8 +5620,20 @@
     var src = window.kerjaHaze && window.kerjaHaze.canvas;
     if (!txb || !src || !src.width) return false;
     bgc.width = 240; bgc.height = Math.max(1, Math.round(240 * src.height / src.width));
-    try { bgc.getContext('2d').drawImage(src, 0, 0, bgc.width, bgc.height); gl.activeTexture(gl.TEXTURE2); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bgc); return true; } catch (e) { return false; }
+    try {
+      var x = bgc.getContext('2d', { willReadFrequently: true });
+      x.clearRect(0, 0, bgc.width, bgc.height);
+      x.drawImage(src, 0, 0, bgc.width, bgc.height);
+      /* leeg gelezen (geen enkel punt dekkend): het vorige beeld houden, zodat de kleuren niet verspringen */
+      var d = x.getImageData(0, 0, bgc.width, bgc.height).data, ok = false;
+      for (var i = 3; i < d.length; i += 4 * 97) if (d[i] > 0) { ok = true; break; }
+      if (!ok) return bgHad;
+      gl.activeTexture(gl.TEXTURE2); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bgc);
+      bgHad = true;
+      return true;
+    } catch (e) { return bgHad; }
   }
+  var bgHad = false;
   gl.useProgram(pr);
 
   function mkVid(src, loop) {
