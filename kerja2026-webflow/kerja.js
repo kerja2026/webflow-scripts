@@ -1391,6 +1391,7 @@
   var FADE_FROM = 0.2;       // oplossen begint 20% van de hero-hoogte boven de onderkant van de hero
 
   var canvas = document.createElement('canvas');
+  window.kerjaHaze.canvas = canvas;   // de preloader-halftone leest hem mee
   canvas.setAttribute('aria-hidden', 'true');
   canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;';
   host.appendChild(canvas);
@@ -1791,8 +1792,11 @@
      vlek zacht door, nooit sneller dan PRE_MIN ms voor de hele weg; na PRE_MAX ms gaat hij hoe dan ook door.
      Teller linksonder op de plek van de menuknop (.kerja-preload, kerja.css), met ernaast de wisselende
      begroetingen van Home (GREET_STEP ms); samen wisselen ze van kleur als de olie ze passeert. Op 100: teller weg, de vlek stroomt door tot het scherm vol is (OIL ms),
-     dan de opbouw van de pagina. Bij 'reduced motion' of zonder WebGL: meteen door. */
-  var PRE_MIN = 1200, PRE_MAX = 10000;
+     dan de opbouw van de pagina. Bij 'reduced motion' of zonder WebGL: meteen door.
+     Vlinder (.kerja-preload_halftone, kerja.css; script halftone-video, data-start="preload"): het eerste deel van de
+     vlindervideo van Process, op dezelfde plek. Hij bouwt op gelijk met de teller, begint bij PRE_PLAY (50%) te spelen
+     en wacht vlak voor het wegvliegen; op 100 vliegt hij weg, breekt af en pas dan stroomt de vlek door. */
+  var PRE_MIN = 1200, PRE_MAX = 10000, PRE_PLAY = .5;
   window.kerjaHaze.preload = function (done) {
     if (reduce || !gl) { window.kerjaHaze.grow(done); return; }
     oilUnder = under('opposite'); oilP = 0; oilMode(true); kick();
@@ -1800,7 +1804,18 @@
     box.className = 'kerja-preload';
     box.setAttribute('aria-hidden', 'true');
     box.innerHTML = '<p class="kerja-preload_count">0</p><p class="kerja-preload_greet">Hello</p>';
+    /* vlinder: zelfde video en uitsnede als de hero van Process */
+    var fly = document.createElement('div');
+    fly.className = 'kerja-preload_halftone';
+    fly.setAttribute('aria-hidden', 'true');
+    fly.setAttribute('data-halftone-video', '');
+    fly.setAttribute('data-src', 'media/process-monarch.mp4');
+    fly.setAttribute('data-zoom', '1.3');
+    fly.setAttribute('data-focus', '.25 .12');
+    fly.setAttribute('data-start', 'preload');
+    document.body.appendChild(fly);
     document.body.appendChild(box);
+    if (window.kerjaHalftone) window.kerjaHalftone(fly);   // anders pakt het halftone-script hem zelf op
     var count = box.firstChild, greetEl = box.lastChild;
 
     /* begroetingen naast de teller: eerst Hello, dan om de GREET_STEP ms een willekeurige uit HELLO
@@ -1834,6 +1849,8 @@
       /* zacht naar het doel, maar met een minimumtempo, zodat hij niet blijft hangen op 99 */
       if (goal > shown) shown = Math.min(goal, shown + Math.max((goal - shown) * Math.min(1, dt * 5), dt * .2));
       oilP = (shown + .2) / 1.35;   // zet de rand van de vlek op hoogte 'shown'
+      var pre = fly.kerjaPre;
+      if (pre) { pre.build(shown); if (shown >= PRE_PLAY) pre.play(); }
       count.textContent = String(Math.floor(shown * 100 + .0001));
       var cr = count.getBoundingClientRect();
       box.classList.toggle('is-on-ground', window.innerHeight * (1 - shown) > cr.top + cr.height / 2);
@@ -1842,7 +1859,9 @@
       clearInterval(gTimer);
       box.classList.add('is-gone');
       setTimeout(function () { box.remove(); }, 600);
-      runOil(1, oilUnder, done);
+      /* de vlinder vliegt weg en breekt af, daarna stroomt de vlek door */
+      var end = function () { fly.remove(); runOil(1, oilUnder, done); };
+      if (fly.kerjaPre) fly.kerjaPre.fly(end); else end();
     })(t0);
   };
   /* aankomst: meteen alleen de ondergrond, de groei start vanuit de pagina-overgang */
@@ -5414,14 +5433,24 @@
      komt), los van de pagina-overgang, en zonder scrolleffect;
    - data-pitch: aantal bolletjes over de breedte (standaard 200; een klein vlak krijgt er minder);
      data-pitch-small: idem onder 768px, zodat de bolletjes op een telefoon even groot blijven;
-   - data-video-loop: de video zelf herhaalt (een naadloze lus, zoals media/process-monarch-loop.mp4). */
+   - data-video-loop: de video zelf herhaalt (een naadloze lus, zoals media/process-monarch-loop.mp4).
+   - data-start="preload": de preloader stuurt het vlak (box.kerjaPre, zie kerjaHaze.preload): build(f) bouwt het op tot
+     fractie f, play() start de video (die wacht op PRE_FLY s, vlak voor de vlinder wegvliegt), fly(klaar) laat hem
+     wegvliegen (tot PRE_FLY desnoods op PRE_FAST keer de snelheid), breekt daarna af en roept klaar aan.
+     De kleur van elk bolletje volgt de ondergrond: van de twee kleuren (color en --halftone-alt) de lichte op een
+     donkere plek en de donkere op een lichte. Daarvoor leest het vlak de gradient mee (kerjaHaze.canvas, verkleind). */
 (function () {
   /* data-src en data-loop mogen relatief zijn: dan vanaf de map van dit script (dezelfde jsDelivr-tag) */
   var here = (document.currentScript && document.currentScript.src) || location.href;
   function url(a) { return new URL(a, here).href; }
   [].slice.call(document.querySelectorAll('[data-halftone-video]')).forEach(halftone);
+  /* ook voor vlakken die later ontstaan (de preloader) */
+  window.kerjaHalftone = halftone;
   function halftone(box) {
-  var VIEW = box.getAttribute('data-start') === 'view';
+  if (box.kerjaHt) return;
+  box.kerjaHt = true;
+  var VIEW = box.getAttribute('data-start') === 'view', PRE = box.getAttribute('data-start') === 'preload';
+  var PRE_FLY = 4.4, PRE_FAST = 2.5;   // s waarop de vlinder loskomt en wegvliegt; versnelling als het laden eerder klaar is
   var PITCH0 = parseFloat(box.getAttribute('data-pitch')) || 200, PITCH_S = parseFloat(box.getAttribute('data-pitch-small')) || PITCH0, PITCH = PITCH0, EDGE = 0.03, LO = 0.63, GAIN = 2.0;
   /* inzoomen: data-zoom (1 = hele beeld) rond data-focus "x y" (0-1, vanaf linksboven); de bolletjes houden hun maat */
   var ZOOM = [parseFloat(box.getAttribute('data-zoom')) || 1].concat((box.getAttribute('data-focus') || '.5 .5').split(/\s+/).map(parseFloat));
@@ -5440,6 +5469,8 @@
     'precision highp float;',
     'uniform sampler2D tc;uniform vec3 paper;uniform vec2 res;uniform float cellpx;uniform vec3 zm;uniform sampler2D tc2;uniform float sw;uniform vec3 zm2;uniform float tou;',
     'uniform float tin;uniform float so;uniform vec3 tr[' + TRAIL + '];uniform int trn;uniform float hr;varying vec2 v;',
+    'uniform sampler2D bg;uniform vec4 bgr;uniform vec2 bgres;uniform vec3 paper2;uniform float bgOn;',
+    'vec3 col(){if(bgOn<.5)return paper;vec2 q=gl_FragCoord.xy/bgres;vec2 bu=vec2(bgr.x+q.x*bgr.z,1.-(bgr.y+(1.-q.y)*bgr.w));vec3 W=vec3(.299,.587,.114);float l=dot(texture2D(bg,bu).rgb,W);bool pl=dot(paper,W)>dot(paper2,W);return mix(pl?paper:paper2,pl?paper2:paper,smoothstep(.45,.6,l));}',
     'float h(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453);}',
     'float n(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}',
     'float fbm(vec2 q){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*n(q);q=q*2.03+17.;a*=.5;}return s;}',
@@ -5467,7 +5498,7 @@
     '  float ring=smoothstep(rad-wid*.5-aa,rad-wid*.5,dd)*(1.-smoothstep(rad+wid*.5,rad+wid*.5+aa,dd));',
     '  float fill=(1.-smoothstep(rad-aa,rad,dd))*smoothstep(.82,1.,dk);',
     '  float cov=max(ring,fill)*step(.03,dk)*keep*step(.001,gk);',
-    '  gl_FragColor=vec4(paper*cov,cov);}'
+    '  gl_FragColor=vec4(col()*cov,cov);}'
   ].join('\n');
   /* rafels: elk rastervakje is een punt; alleen de rafels krijgen een maat, de rest valt weg (grootte 0) */
   var VSF = [
@@ -5500,10 +5531,12 @@
   ].join('\n');
   var FSF = [
     'precision mediump float;uniform vec3 paper;varying float vr;varying float vw;varying float vs;varying float vdk;',
+    'uniform sampler2D bg;uniform vec4 bgr;uniform vec2 bgres;uniform vec3 paper2;uniform float bgOn;',
+    'vec3 col(){if(bgOn<.5)return paper;vec2 q=gl_FragCoord.xy/bgres;vec2 bu=vec2(bgr.x+q.x*bgr.z,1.-(bgr.y+(1.-q.y)*bgr.w));vec3 W=vec3(.299,.587,.114);float l=dot(texture2D(bg,bu).rgb,W);bool pl=dot(paper,W)>dot(paper2,W);return mix(pl?paper:paper2,pl?paper2:paper,smoothstep(.45,.6,l));}',
     'void main(){float dd=length(gl_PointCoord-.5)*vs;',
     '  float ring=smoothstep(vr-vw*.5-1.,vr-vw*.5,dd)*(1.-smoothstep(vr+vw*.5,vr+vw*.5+1.,dd));',
     '  float fill=(1.-smoothstep(vr-1.,vr,dd))*smoothstep(.82,1.,vdk);',
-    '  float cov=max(ring,fill)*step(.25,vr);gl_FragColor=vec4(paper*cov,cov);}'
+    '  float cov=max(ring,fill)*step(.25,vr);gl_FragColor=vec4(col()*cov,cov);}'
   ].join('\n');
   function rgb(str, fb) {
     var m = (str || '').match(/[\d.]+/g);
@@ -5577,7 +5610,16 @@
   }
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
   var tx = mkTex(0), tx2 = mkTex(1);
-  [[pr, U], [pf, UF]].forEach(function (a) { if (!a[0]) return; gl.useProgram(a[0]); gl.uniform1i(gl.getUniformLocation(a[0], 'tc'), 0); gl.uniform1i(gl.getUniformLocation(a[0], 'tc2'), 1); a[1].sw = gl.getUniformLocation(a[0], 'sw'); a[1].zm2 = gl.getUniformLocation(a[0], 'zm2'); a[1].tou = gl.getUniformLocation(a[0], 'tou'); });
+  [[pr, U], [pf, UF]].forEach(function (a) { if (!a[0]) return; gl.useProgram(a[0]); gl.uniform1i(gl.getUniformLocation(a[0], 'tc'), 0); gl.uniform1i(gl.getUniformLocation(a[0], 'tc2'), 1); a[1].sw = gl.getUniformLocation(a[0], 'sw'); a[1].zm2 = gl.getUniformLocation(a[0], 'zm2'); a[1].tou = gl.getUniformLocation(a[0], 'tou');
+    gl.uniform1i(gl.getUniformLocation(a[0], 'bg'), 2); ['bgr', 'bgres', 'paper2', 'bgOn'].forEach(function (k) { a[1][k] = gl.getUniformLocation(a[0], k); }); });
+  /* preloader: de gradient verkleind meelezen, zodat elk bolletje de kleur van zijn ondergrond kan tegengaan */
+  var txb = PRE ? mkTex(2) : null, bgc = PRE ? document.createElement('canvas') : null;
+  function bgUpload() {
+    var src = window.kerjaHaze && window.kerjaHaze.canvas;
+    if (!txb || !src || !src.width) return false;
+    bgc.width = 240; bgc.height = Math.max(1, Math.round(240 * src.height / src.width));
+    try { bgc.getContext('2d').drawImage(src, 0, 0, bgc.width, bgc.height); gl.activeTexture(gl.TEXTURE2); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bgc); return true; } catch (e) { return false; }
+  }
   gl.useProgram(pr);
 
   function mkVid(src, loop) {
@@ -5594,7 +5636,8 @@
   var loopSrc = REPEAT ? (box.getAttribute('data-src') || 'media/process-monarch.mp4') : box.getAttribute('data-loop');
   var vid2 = loopSrc ? mkVid(url(loopSrc), !REPEAT) : null;
   if (vid2) vid2.load();
-  var tou0 = 0, prepared = false, want = false, began = false, inDone = null;   // opbouw en afbouw via de pagina-overgang
+  var tou0 = 0, prepared = false, want = false, began = false, inDone = null;
+  var preFree = 0, flying = false, flyDone = null, prePlay = false;   // preloader (data-start="preload")   // opbouw en afbouw via de pagina-overgang
   var sw = -1, sw0 = 0, playing2 = false;   // overgang naar de lus: s sinds begin, <0 = nog niet
 
   var dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -5615,7 +5658,9 @@
   function upload2() { if (vid2 && vid2.readyState >= 2) put(1, vid2); }
   function draw() {
     if (!hasFrame) return;
-    var paper = rgb(getComputedStyle(box).color, [.918, .89, .855]);
+    var cs = getComputedStyle(box), paper = rgb(cs.color, [.918, .89, .855]);
+    var paper2 = rgb(cs.getPropertyValue('--halftone-alt'), [.18, .047, .949]);
+    var bgOk = PRE && bgUpload(), br = box.getBoundingClientRect(), vw = window.innerWidth || 1, vh = window.innerHeight || 1;
     var now = performance.now(), w2 = cv.width / dpr / 2, h2 = cv.height / dpr / 2, n = Math.min(TRAIL, trail.length);
     for (var i = 0; i < n; i++) {
       var q = trail[trail.length - n + i];
@@ -5626,6 +5671,8 @@
       gl.uniform3fv(u.paper, paper); gl.uniform2f(u.res, cv.width, cv.height); gl.uniform1f(u.cellpx, cv.width / PITCH);
       gl.uniform1f(u.tin, tin); gl.uniform1f(u.so, so); gl.uniform3f(u.zm, ZOOM[1], 1 - ZOOM[2], ZOOM[0]); gl.uniform1f(u.sw, sw); gl.uniform1f(u.tou, tou0 ? (performance.now() - tou0) / 1000 : -1); gl.uniform3f(u.zm2, ZOOM2[1], 1 - ZOOM2[2], ZOOM2[0]);
       gl.uniform3fv(u.tr, TR); gl.uniform1i(u.trn, n); gl.uniform1f(u.hr, HIDE_R * remPx() * dpr);
+      gl.uniform1f(u.bgOn, bgOk ? 1 : 0); gl.uniform2f(u.bgres, cv.width, cv.height); gl.uniform3fv(u.paper2, paper2);
+      gl.uniform4f(u.bgr, br.left / vw, br.top / vh, br.width / vw, br.height / vh);
     }
     /* 1: het raster op zijn plek */
     set(pr, U);
@@ -5647,7 +5694,7 @@
     }
   }
   function scrollGoal() {
-    if (reduce || VIEW) return 0;
+    if (reduce || VIEW || PRE) return 0;
     var r = box.getBoundingClientRect(), y = window.scrollY || window.pageYOffset || 0;
     return Math.min(1, Math.max(0, y / ((r.height || 1) * OUT_LEN)));
   }
@@ -5657,7 +5704,13 @@
   else if (window.IntersectionObserver) new IntersectionObserver(function (e) { vis = e[0].isIntersecting; if (vis) kick(); }).observe(box);
   function loop(now) {
     raf = 0;
-    if (started && !reduce) tin = (now - t0) / 1000;
+    if (started && !reduce && !PRE) tin = (now - t0) / 1000;
+    if (PRE && preFree) tin = IN_SPREAD + GROUP_IN + (now - preFree) / 1000;
+    /* preloader: wachten vlak voor het wegvliegen; bij fly() door (eerst versneld tot PRE_FLY) */
+    if (PRE && playing) {
+      if (!flying && vid.currentTime >= PRE_FLY && vid.playbackRate) vid.playbackRate = 0;
+      if (flying && vid.currentTime >= PRE_FLY && vid.playbackRate !== 1) vid.playbackRate = 1;
+    }
     var maxAge = (HIDE_MIN + HIDE_JIT) * 1000 + 50;
     while (trail.length && now - trail[0].t > maxAge) trail.shift();
     so += (soGoal - so) * SCROLL_EASE; if (Math.abs(soGoal - so) < .001) so = soGoal;
@@ -5668,7 +5721,7 @@
     if (REPEAT && playing && sw < 0 && !swapping && vid.duration && vid.currentTime >= vid.duration - SWAP_SPREAD - LEAD) toLoop();
     if (vis) draw();
     var building = started && tin < IN_SPREAD + GROUP_IN + .3;
-    if (vis && (playing || playing2 || building || trail.length || so !== soGoal || tou0 || (pf && !reduce && started))) raf = requestAnimationFrame(loop);
+    if (vis && (playing || playing2 || building || trail.length || so !== soGoal || tou0 || (pf && !reduce && started) || PRE)) raf = requestAnimationFrame(loop);
   }
   function kick() { if (!raf) raf = requestAnimationFrame(loop); }
 
@@ -5730,6 +5783,45 @@
     window.addEventListener('load', seen);
     setTimeout(seen, 400);
   }
+  else if (PRE) {
+    /* preloader: opbouw, afspelen, wegvliegen en afbreken op aanwijzing van kerjaHaze.preload */
+    var out = function () {
+      var cb = flyDone; flyDone = null;
+      if (!cb) return;
+      if (reduce || !prepared) { cb(); return; }
+      tou0 = performance.now(); kick();
+      setTimeout(cb, (IN_SPREAD + GROUP_IN) * 1000 + 80);
+    };
+    var playNow = function () {
+      if (!prepared || playing) return;
+      var p = vid.play();
+      playing = true;
+      if (p && p.catch) p.catch(function () { playing = false; });
+      kick();
+    };
+    box.kerjaPre = {
+      build: function (fr) {
+        started = true;
+        fr = Math.max(0, Math.min(1, fr));
+        if (fr >= 1) { if (!preFree) preFree = performance.now(); }
+        else tin = fr * (IN_SPREAD + GROUP_IN);
+        kick();
+      },
+      play: function () { prePlay = true; playNow(); },
+      fly: function (done) {
+        flyDone = done;
+        if (!prepared || !hasFrame) { out(); return; }
+        flying = true;
+        if (vid.ended) { out(); return; }
+        vid.playbackRate = vid.currentTime < PRE_FLY ? PRE_FAST : 1;
+        playNow();
+        /* vangnet: als de video niet verder komt */
+        setTimeout(out, ((Math.max(0, PRE_FLY - vid.currentTime) / PRE_FAST) + (vid.duration || 6) - PRE_FLY + 1) * 1000);
+      }
+    };
+    vid.addEventListener('loadeddata', function () { if (prePlay) playNow(); });
+    vid.addEventListener('ended', function () { if (flying) out(); });
+  }
   else if (window.kerjaHero) window.kerjaHero.add({ in: heroIn, out: heroOut });
   else want = true;
   /* herhalen: na de overgang wisselen de twee video's van rol; de vorige gaat terug naar het begin */
@@ -5750,7 +5842,7 @@
     var go = function () { upload2(); sw0 = performance.now(); sw = 0; kick(); };
     if (vid2.readyState >= 2) go(); else vid2.addEventListener('playing', go, { once: true });
   }
-  vid.addEventListener('ended', function () { if (REPEAT) return; upload(); playing = false; toLoop(); kick(); });
+  vid.addEventListener('ended', function () { if (REPEAT) return; upload(); playing = false; if (!PRE) toLoop(); kick(); });
   vid.addEventListener('loadeddata', prepare, { once: true });
   vid.load();
 

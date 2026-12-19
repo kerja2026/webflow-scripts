@@ -55,6 +55,8 @@ Zet nooit bestanden van een andere site in die map, en niets in de hoofdmap.
   hero-halftone meldt zich daarvoor aan met `window.kerjaHero.add({ in: fn(klaar), out: fn(klaar) })`.
 - Halftone-video buiten de hero (footer-vlinder): `[data-halftone-video]` met `data-start="view"` (bouwt op als
   het vlak in beeld komt), `data-video-loop`, `data-pitch` en `data-pitch-small` (onder 768px). Meer vlakken per pagina mogen.
+- Preloader (eerste bezoek in de sessie, kerja.js `kerjaHaze.preload`): de vlinder van Process (`.kerja-preload_halftone`,
+  `data-start="preload"`) bouwt op met de teller, speelt vanaf 50%, vliegt weg op 100% en breekt af; daarna de olievlek.
 
 ## Proces bij elke wijziging
 

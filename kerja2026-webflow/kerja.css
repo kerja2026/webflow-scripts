@@ -352,6 +352,13 @@ html .menu_component .menu_cell-frame { --menu-glass: var(--menu-bg, var(--brigh
   transition: opacity 0.35s ease;
 }
 .kerja-preload.is-on-ground { color: var(--bright-blue); }
+/* vlinder in de preloader: zelfde plek en maat als de halftone in de hero van Process. Op de blauwe olie in de
+   tekstkleur, op de lichte ondergrond in --halftone-alt (per bolletje, kerja.js) */
+.kerja-preload_halftone {
+  position: fixed; z-index: 9991; pointer-events: none;
+  left: 0; top: 5rem; width: 100%; aspect-ratio: 7 / 3;
+  color: var(--light); --halftone-alt: var(--bright-blue);
+}
 .kerja-preload.is-gone { opacity: 0; }
 .kerja-preload_count { margin: 0; min-width: 3ch; font-size: 2.25rem; line-height: 1; font-variant-numeric: tabular-nums; }
 .kerja-preload_greet { margin: 0; font-size: 1rem; line-height: 1; white-space: nowrap; }
