@@ -235,6 +235,29 @@ body::-webkit-scrollbar{display:none}
 .bg__col{position:relative;flex:0 0 var(--col);height:100%;overflow:hidden}
 .bg__grad{position:absolute;top:0;bottom:0;left:-50%;width:150%;will-change:transform}
 
+/* ===== SPECIALISATIES: stapeling (alleen live) =====
+   Bewuste uitzondering: in het Style-panel staan de teksten (.spec_text)
+   en foto's (.spec_card) onder elkaar en zichtbaar, zodat Trouw ze in de
+   Designer en Editor kan aanklikken en aanpassen. Live legt deze CSS ze
+   op elkaar; trouw.js wisselt ze bij het scrollen.
+   Pas de maten van de stapel hier aan, niet in het Style-panel. */
+.spec_media{height:39.5em}
+.spec_card{position:absolute;inset:0;height:100%;opacity:0}
+.spec_card.is-active{opacity:1}
+.spec_texts{position:absolute;inset:0}
+.spec_text{position:absolute;inset:0;opacity:0}
+.spec_text.is-active{opacity:1}
+@media screen and (max-width:991px){
+  .spec_media{height:32em}
+  .spec_texts{position:relative;inset:auto;height:32em}
+}
+@media screen and (max-width:767px){
+  .spec_media{height:18em}
+  .spec_texts{height:auto}
+  .spec_text{position:relative;inset:auto;opacity:.25}
+  .spec_text.is-active{opacity:1}
+}
+
 /* ===== PAGINATRANSITIE =====
    Bewuste uitzondering: .transition_component staat in het Style-panel op
    display none, zodat hij in de Designer niet over de pagina ligt.
