@@ -5386,7 +5386,7 @@
   requestAnimationFrame(frame);
 })();
 
-/* Connect en Process passen boven het menu: het menu staat vast onderin beeld. Ligt de onderkant van de tekst in
+/* Connect, Process en Home passen boven het menu: het menu staat vast onderin beeld. Ligt de onderkant van de tekst in
    de hero ([data-connect-hands] of [data-halftone-video] + .hero_intro) minder dan GAP rem boven de menuknop, dan
    schuiven halftone en tekst samen omhoog (--connect-shift op .section_hero, kerja.css), tot er GAP rem tussen zit.
    De halftone op Process schuift hooguit 3rem mee (kerja.css), anders loopt de tak over het logo. Alleen vanaf 992px. */
@@ -5396,6 +5396,9 @@
   var hero = hands.closest('.section_hero') || hands.parentElement, intro = hero.querySelector('.hero_intro');
   if (!intro) return;
   var GAP = 5.625; // rem (90px op 1512)
+  /* Home: de tekst is een regel korter dan op Process. Om de bovenkant gelijk te houden met Process rekent het script
+     met de hoogte van de tekst op Process (PROCESS_H rem, vijf regels); verandert die tekst, pas dit dan aan */
+  var PROCESS_H = 15.05, HOME = intro.classList.contains('is-home');
   function rem() { return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; }
   function menuTop() {
     var menu = document.querySelector('.menu_component');
@@ -5411,7 +5414,8 @@
     if (!window.matchMedia('(min-width: 992px)').matches) { hero.style.removeProperty('--connect-shift'); return; }
     hero.style.setProperty('--connect-shift', '0px');
     var y = window.scrollY || window.pageYOffset || 0;
-    var bottom = intro.getBoundingClientRect().bottom + y, limit = menuTop() + y - GAP * rem();
+    var ir = intro.getBoundingClientRect();
+    var bottom = (HOME ? ir.top + Math.max(ir.height, PROCESS_H * rem()) : ir.bottom) + y, limit = menuTop() + y - GAP * rem();
     var shift = Math.max(0, bottom - limit);
     hero.style.setProperty('--connect-shift', shift.toFixed(1) + 'px');
   }
