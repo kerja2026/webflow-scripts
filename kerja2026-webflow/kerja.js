@@ -4719,7 +4719,7 @@
   var FOLLOW_SCROLL = 0.3;                  // deel van de schermhoogte waarover het volgen afneemt
   var EASE = 0.12, EASE_STOP = 0.06;        // hoe snel het vlakje bijbeweegt per frame: volgen, afremmen bij de grens
   var AVOID = '.hero_logo-link, .hero_logo-wrap, .menu_component, .menu_component.is-open .menu_list';
-  var LBL_R_MIN = 28, LBL_R_MAX = 40, LBL_GAP = 1.25, LBL_FLOAT = 0.3; // rem
+  var LBL_R_MIN = 15, LBL_R_MAX = 21, LBL_GAP = 1.25, LBL_FLOAT = 0.3; // rem
   var LBL_IN = 560, LBL_STAGGER = 80, LBL_BACK = 160;                 // ms
   var ARRIVE = 1.5;                         // rem: zo dicht moet het vlakje bij zijn doel zijn voor de labels uitschieten
   var RETRACT = 220, RETRACT_STAGGER = 25, EASE_HOME = 0.3; // vertrek: labels terug in het vlakje (ms, ms na elkaar), vlakje terug naar zijn plek (per frame)
