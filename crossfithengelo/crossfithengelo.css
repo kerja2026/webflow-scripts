@@ -244,3 +244,30 @@ body.is-menu-open #CookiebotWidget { display: none; }
 @keyframes cfh-fade-in {
   to { opacity: 1; }
 }
+
+/* ─── Hero over de video (Home, alleen desktop) ────────────────
+   home.js zet .is-hero-blend op <html> vanaf 992px, niet bij reduced
+   motion. De hero-tekst ligt dan boven de video en is diapositief:
+   beige tekst met mix-blend-mode difference geeft zwart op de beige
+   achtergrond en licht op de donkere video. De sectie onder de video
+   schuift over de tekst heen. */
+@media (min-width: 992px) {
+  .is-hero-blend .section_header {
+    position: relative;
+    z-index: 3;
+    mix-blend-mode: difference;
+    pointer-events: none;
+  }
+  .is-hero-blend .section_header .header_line { color: var(--main-bg); }
+  .is-hero-blend .header_component {
+    position: relative;
+    top: auto;
+    will-change: transform;
+  }
+  .is-hero-blend .section_video { position: relative; z-index: 1; }
+  .is-hero-blend .section_intro {
+    position: relative;
+    z-index: 4;
+    background-color: var(--main-bg);
+  }
+}
