@@ -1336,7 +1336,7 @@
   var PX = {
     shift: 8,
     zoom: 1.2,
-    frames: '.steps_media, .feature_media, .contract_media, .spec-card_media, .spec-detail_hero-media, .spec-detail_item-media, .spec-detail_other-media'
+    frames: '.steps_media, .feature_media, .contract_media, .spec-card_media, .spec-detail_item-media, .spec-detail_other-media'
   };
 
   if (!reduced) {
@@ -1359,6 +1359,46 @@
           }
         }
       );
+    });
+  }
+
+  /* ---------- 10a. HERO BEHANDELPAGINA: FOTO EN KADER ----------
+     De hero staat bij het laden al in beeld. Daarom begint de beweging
+     bovenaan de pagina en niet, zoals hierboven, onderaan het scherm.
+     De foto beweegt binnen zijn kader. Het kader zakt zelf licht mee
+     en blijft zo iets achter bij de tekst ernaast.
+     zoom     = vergroting van de foto in het kader
+     from, to = begin- en eindstand van de foto, in procenten van de
+                fotohoogte. Houd beide onder de helft van de ruimte die
+                zoom geeft: bij zoom 1.25 maximaal 12.5. Een from dicht
+                bij 0 houdt de uitsnede bij het openen ruim.
+     frame    = hoe ver het kader zakt, in em. Alleen op desktop, waar
+                de foto naast de tekst staat. 0 = kader staat stil. */
+  var HEROPX = { zoom: 1.25, from: -4, to: 12, frame: 3 };
+
+  if (!reduced) {
+    gsap.utils.toArray('.spec-detail_hero-media').forEach(function (frame) {
+      var img = frame.querySelector('img');
+      if (!img) return;
+
+      gsap.set(img, { scale: HEROPX.zoom });
+      gsap.timeline({
+        defaults: { ease: 'none', duration: 1 },
+        scrollTrigger: {
+          trigger: frame,
+          start: 0,
+          end: 'bottom top',
+          scrub: true,
+          invalidateOnRefresh: true
+        }
+      })
+        .fromTo(img, { yPercent: HEROPX.from }, { yPercent: HEROPX.to }, 0)
+        .fromTo(frame, { y: 0 }, {
+          y: function () {
+            if (!window.matchMedia('(min-width: 992px)').matches) return 0;
+            return HEROPX.frame * parseFloat(getComputedStyle(frame).fontSize);
+          }
+        }, 0);
     });
   }
 
