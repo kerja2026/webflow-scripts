@@ -598,7 +598,11 @@
     if (pageWrap && !reduced) {
       /* Zodra de pagina een transform krijgt, telt de vaste header vanaf
          de bovenkant van de pagina. Zet hem op dezelfde plek terug. */
-      if (header && small.matches) header.style.top = -pageWrap.getBoundingClientRect().top + 'px';
+      if (header && small.matches) {
+        var wrapTop = pageWrap.getBoundingClientRect().top;
+        pageWrap.style.willChange = 'transform';
+        header.style.top = -wrapTop + 'px';
+      }
       gsap.to(pageWrap, { x: TR.shift, duration: TR.inDuration, ease: TR.ease });
     }
 
@@ -677,6 +681,7 @@
     if (overlay) overlay.style.pointerEvents = 'none';
     gsap.set(cols, { '--p': 0 });
     if (pageWrap) gsap.set(pageWrap, { clearProps: 'transform' });
+    if (pageWrap) pageWrap.style.willChange = '';
     if (header) header.style.top = '';
     if (lenis) lenis.start();
   });
