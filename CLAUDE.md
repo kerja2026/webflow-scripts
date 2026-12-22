@@ -13,6 +13,7 @@ Antwoord in het Nederlands.
 |---|---|---|
 | `trouw-webflow/` | Praktijk Trouw (trouw-manueel-therapie.webflow.io) | `trouw-vX.Y.Z` |
 | `kerja2026-webflow/` | Kerja 2026 (kerja-2026-ff1731.webflow.io) | `kerja2026-vX.Y.Z` |
+| `crossfithengelo/` | CrossFit Hengelo (crossfit-hengelo-049dbc.webflow.io) | `crossfithengelo-vX.Y.Z` |
 
 Wijzig alleen bestanden in de map van de site waar de opdracht over gaat.
 Zet nooit bestanden van een andere site in die map, en niets in de hoofdmap.
@@ -57,6 +58,25 @@ Zet nooit bestanden van een andere site in die map, en niets in de hoofdmap.
   het vlak in beeld komt), `data-video-loop`, `data-pitch` en `data-pitch-small` (onder 768px). Meer vlakken per pagina mogen.
 - Preloader (eerste bezoek in de sessie, kerja.js `kerjaHaze.preload`): de vlinder van Process (`.kerja-preload_halftone`,
   `data-start="preload"`) bouwt op met de teller, speelt vanaf 50%, vliegt weg op 100% en breekt af; daarna de olievlek.
+
+## CrossFit Hengelo
+
+- Webflow site-ID: `6992c2e4dc3bd1aba93065c8`. Staging: crossfit-hengelo-049dbc.webflow.io.
+  Live: crossfithengelo.nl en www.crossfithengelo.nl (alleen op uitdrukkelijke opdracht publiceren).
+- Bestanden: `osmo.css`, `crossfithengelo.css`, `transition.css`, `crossfithengelo.js`,
+  `transition.js`, `home.js`
+- Scriptlinks in Webflow staan op drie plekken:
+  1. Site, head: `osmo.css` (als eerste stylesheet), `crossfithengelo.css` en `transition.css`.
+     Daarnaast Cookiebot, GSAP, ScrollTrigger, SplitText en het overlay-script.
+  2. Site, footer: Lenis, `crossfithengelo.js` en `transition.js`
+  3. Pagina Home (`699adae6a3e83586297153d1`), footer: `home.js`
+- Alle drie verwijzen altijd naar dezelfde tag. Cookiebot, GSAP, Lenis, het
+  overlay-script en de Google-verificatie horen niet bij de repository: laat
+  ze staan en zet ze terug als ze ontbreken.
+- Maten in rem (Osmo-schaling, root-variant, designbreedte 1440, alleen vanaf
+  992px; daaronder blijft de root 16px), niet in px. Randen van 1px blijven px.
+- Beweging die in px is ontworpen gaat door `rem()` in `crossfithengelo.js`,
+  zodat hij meeschaalt met Osmo.
 
 ## Proces bij elke wijziging
 
