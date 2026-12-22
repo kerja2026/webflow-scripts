@@ -1,0 +1,17 @@
+/* CrossFit Hengelo — osmo.css
+   Geladen: sitebreed, head (als eerste)
+   Osmo Scaling System, root-variant, alleen desktop (992px en breder). Designbreedte 1440. 1rem = 16px op 1440.
+   Onder 992px blijft de root 16px, omdat de tablet- en mobiele stijlen op 16px zijn gebouwd.
+   Bron: github.com/kerja2026/webflow-scripts, map crossfithengelo. Wijzig hier, niet in Webflow. */
+
+:root {
+  --size-unit: 16;
+  --size-container-ideal: 1440;
+  --size-container-min: 992px;
+  --size-container-max: 1920px;
+  --size-container: clamp(var(--size-container-min), 100vw, var(--size-container-max));
+  --size-font: calc(var(--size-container) / (var(--size-container-ideal) / var(--size-unit)));
+}
+@media screen and (min-width: 992px) {
+  html { font-size: var(--size-font); }
+}
