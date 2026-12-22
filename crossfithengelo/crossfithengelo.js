@@ -26,6 +26,13 @@
 
   var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  /* Osmo-schaling: zet een maat uit het ontwerp (px bij 16px root)
+     om naar de huidige root-fontgrootte, zodat beweging meeschaalt. */
+  var rem = function (n) {
+    var root = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    return n * root / 16;
+  };
+
   /* Wachttijd voor animaties die direct bij het laden spelen, zodat ze
      zichtbaar zijn nadat het overgangs-overlay is weggeveegd. */
   var INTRO_DELAY = 0.7;
@@ -268,8 +275,8 @@
       var mm = gsap.matchMedia();
       var setupParallax = function (yRange) {
         gsap.utils.toArray(SEL.parallax).forEach(function (img) {
-          gsap.fromTo(img, { y: -yRange }, {
-            y: yRange, ease: 'none',
+          gsap.fromTo(img, { y: function () { return -rem(yRange); } }, {
+            y: function () { return rem(yRange); }, ease: 'none', invalidateOnRefresh: true,
             scrollTrigger: { trigger: img, start: 'top bottom', end: 'bottom top', scrub: 1 }
           });
         });
@@ -282,7 +289,7 @@
       gsap.utils.toArray(SEL.stagger).forEach(function (parent) {
         gsap.from(parent.children, {
           scrollTrigger: { trigger: parent, start: startBij(parent, 25) },
-          opacity: 0, y: 36, duration: 1.5, stagger: 0.12, ease: 'power2.out'
+          opacity: 0, y: rem(36), duration: 1.5, stagger: 0.12, ease: 'power2.out'
         });
       });
 
@@ -302,7 +309,7 @@
       /* ─── 14. Groene CTA-reveal (.anim-mask-section) ─── */
       gsap.utils.toArray(SEL.mask).forEach(function (el) {
         gsap.fromTo(el,
-          { clipPath: 'inset(100% 0 0 0)', y: 100 },
+          { clipPath: 'inset(100% 0 0 0)', y: rem(100) },
           { clipPath: 'inset(0% 0 0 0)', y: 0, duration: 1.2, ease: 'power3.out',
             scrollTrigger: { trigger: el, start: startBij(el, 95), toggleActions: 'play none none none' }
           }

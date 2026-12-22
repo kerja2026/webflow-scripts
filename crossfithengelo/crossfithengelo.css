@@ -190,7 +190,7 @@ body.is-menu-open #CookiebotWidget { display: none; }
   will-change: transform;
 }
 .scrolling-text,
-.marquee_text { white-space: nowrap; flex-shrink: 0; padding-right: 80px; }
+.marquee_text { white-space: nowrap; flex-shrink: 0; padding-right: 5rem; }
 
 /* ─── Cookiebot popup-formaat ──────────────────────────────────
    Alleen maat en scrollgedrag. Nooit display, visibility of
@@ -212,15 +212,16 @@ body.is-menu-open #CookiebotWidget { display: none; }
 }
 
 /* ─── Zwevende proefles-knop (alleen aanwezig op home) ─────────
+   Maten in rem, zodat de knop meeschaalt met Osmo.
    Positie en zichtbaarheid zijn puur CSS. home.js voegt alleen
    beweging toe via transform. Valt home.js weg, dan staat de
    knop er gewoon. */
 #proefles-btn {
   position: fixed;
-  top: calc(50% - 100px);
-  right: 60px;
-  width: 200px;
-  height: 200px;
+  top: calc(50% - 6.25rem);
+  right: 3.75rem;
+  width: 12.5rem;
+  height: 12.5rem;
   z-index: 50;
   display: block;
   cursor: pointer;
@@ -235,9 +236,9 @@ body.is-menu-open #CookiebotWidget { display: none; }
 }
 @media (max-width: 767px) {
   #proefles-btn {
-    right: 20px;
-    width: 120px;
-    height: 120px;
+    right: 1.25rem;
+    width: 7.5rem;
+    height: 7.5rem;
   }
 }
 @keyframes cfh-fade-in {

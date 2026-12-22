@@ -82,7 +82,8 @@
 
     var xPos = 0;
     var currentSpeed = 0;
-    var baseSpeed = -1.5;      /* px per frame bij 60 fps */
+    /* px per frame bij 60 fps, geschaald met de Osmo-rootgrootte */
+    var baseSpeed = -1.5 * ((parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) / 16);
     var targetSpeed = baseSpeed;
     var inView = true;
     var setX = gsap.quickSetter(wrapper, 'x', 'px');
