@@ -96,9 +96,12 @@ body::-webkit-scrollbar{display:none}
    Bij scrollen krijgt de header geen eigen vlak: logo, menukader en
    knop blijven los boven de pagina staan. Op desktop krimpt het logo bij
    omlaag scrollen en wordt het weer groot zodra je omhoog scrolt.
-   Op tablet en mobiel houdt het logo één maat en heeft top geen
-   overgang: trouw.js (3. Sticky header) schuift de inhoud daar met een
-   transform. Anders trilt het logo tijdens het scrollen. */
+   Op tablet en mobiel houdt het logo één maat en staat de header vast
+   (fixed in plaats van sticky); alleen de inhoud schuift, op een eigen
+   laag. Met sticky trilt het logo daar tijdens het scrollen.
+   --header-hide = hoe ver de inhoud omhoog schuift, gelijk aan top in het
+   Style-panel. De marge op .main-wrapper houdt de pagina op zijn plek nu
+   de header geen ruimte meer inneemt. */
 .navbar_component{transition:top .45s var(--ease-out)}
 .navbar_component.is-up{top:0}
 .navbar_logo{
@@ -109,8 +112,27 @@ body::-webkit-scrollbar{display:none}
   .navbar_component.is-stuck:not(.is-up) .navbar_logo{transform:scale(.85)}
 }
 @media (max-width:991px){
-  .navbar_component,
+  .navbar_component{
+    --header-hide:2.75em;
+    position:fixed;
+    top:0;
+    left:0;
+    right:0;
+    margin-bottom:0;
+    pointer-events:none;
+    transition:none;
+  }
+  .navbar_component > :is(.padding-global,.mobile-menu_component){pointer-events:auto}
+  .navbar_component > .padding-global{will-change:transform;transition:transform .45s var(--ease-out)}
+  .navbar_component.is-stuck:not(.is-up) > .padding-global{transform:translate3d(0,calc(var(--header-hide) * -1),0)}
+  .navbar_component + .main-wrapper{margin-top:-.44em}
   .navbar_logo{transition:none}
+}
+@media (max-width:767px){
+  .navbar_component{--header-hide:3.1875em}
+}
+@media (max-width:991px) and (prefers-reduced-motion:reduce){
+  .navbar_component > .padding-global{transition:none}
 }
 
 /* ===== TEKSTROL BIJ HOVER =====

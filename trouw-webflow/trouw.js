@@ -19,10 +19,16 @@
   var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var lenis = null;
   var header = document.querySelector('.navbar_component');
+  var small = window.matchMedia('(max-width: 991px)');
   var exists = function (sel) { return document.querySelector(sel) !== null; };
 
   var stuckHeight = function () {
     if (!header) return 0;
+    /* Tablet en mobiel: vast bovenaan, --header-hide schuift eruit */
+    if (small.matches) {
+      var hs = getComputedStyle(header);
+      return header.offsetHeight - parseFloat(hs.getPropertyValue('--header-hide') || 0) * parseFloat(hs.fontSize);
+    }
     return header.offsetHeight + parseFloat(getComputedStyle(header).top || 0);
   };
 
@@ -82,43 +88,35 @@
      Omhoog scrollen: de contactregel komt terug (is-up, top 0).
      Omlaag: de header schuift weer omhoog tot het logo en de knop.
 
-     Op tablet en mobiel springt top in één keer en schuift de inhoud van
-     de header (slide) er met een transform achteraan. Een overgang op top
-     zelf laat de telefoon tijdens het scrollen steeds de layout opnieuw
-     berekenen, en dan trilt het logo.
+     Op tablet en mobiel staat de header vast (position fixed) en schuift
+     alleen de inhoud met een transform; zie Sticky header in trouw.css.
+     Met sticky verspringt het logo daar tijdens het scrollen.
 
      threshold = vanaf hoeveel px scrollen de header vastzit
      tolerance = hoeveel px je van richting moet veranderen voordat de
                  header reageert; op touch groter, tegen kleine
-                 bewegingen van je vinger
-     duur, ease = de schuif op tablet en mobiel, gelijk aan top in trouw.css */
-  var STICKY = { threshold: 30, tolerance: 6, touchTolerance: 24, duur: 450, ease: 'cubic-bezier(.2,.7,.2,1)' };
+                 bewegingen van je vinger */
+  var STICKY = { threshold: 30, tolerance: 6, touchTolerance: 24 };
 
   if (header) {
     var lastY = window.scrollY;
-    var slide = header.querySelector('.padding-global');
-    var small = window.matchMedia('(max-width: 991px)');
-    var slideAnim = null;
+    var headerUp = false;
+    var headerStuck = false;
 
+    /* Alleen schrijven als er iets verandert, niet bij elke scrollstap */
     var setUp = function (up) {
-      if (header.classList.contains('is-up') === up) return;
-      if (!small.matches || reduced || !slide || !slide.animate) {
-        header.classList.toggle('is-up', up);
-        return;
-      }
-      var from = slide.getBoundingClientRect().top;
-      if (slideAnim) slideAnim.cancel();
+      if (up === headerUp) return;
+      headerUp = up;
       header.classList.toggle('is-up', up);
-      var shift = from - slide.getBoundingClientRect().top;
-      if (Math.abs(shift) < 1) return;
-      slideAnim = slide.animate(
-        [{ transform: 'translate3d(0,' + shift + 'px,0)' }, { transform: 'translate3d(0,0,0)' }],
-        { duration: STICKY.duur, easing: STICKY.ease }
-      );
+    };
+    var setStuck = function (stuck) {
+      if (stuck === headerStuck) return;
+      headerStuck = stuck;
+      header.classList.toggle('is-stuck', stuck);
     };
 
     var update = function (y) {
-      header.classList.toggle('is-stuck', y > STICKY.threshold);
+      setStuck(y > STICKY.threshold);
       if (y <= 1) {
         setUp(false);
         lastY = y;
@@ -152,6 +150,7 @@
   if (header) {
     var invProbe = header.querySelector('.navbar_container') || header;
     var invQueued = false;
+    var invOn = false;
 
     var invCheck = function () {
       invQueued = false;
@@ -168,7 +167,7 @@
         on = !!area.closest(INV.green);
         break;
       }
-      header.classList.toggle('is-inverse', on);
+      if (on !== invOn) { invOn = on; header.classList.toggle('is-inverse', on); }
     };
     var invQueue = function () {
       if (invQueued) return;
@@ -180,6 +179,7 @@
     window.addEventListener('scroll', invQueue, { passive: true });
     window.addEventListener('resize', invQueue);
     window.addEventListener('load', invQueue);
+    header.addEventListener('transitionend', function (e) { if (e.propertyName === 'transform') invQueue(); });
     invQueue();
   }
 
@@ -596,6 +596,9 @@
     overlay.style.pointerEvents = 'auto';
 
     if (pageWrap && !reduced) {
+      /* Zodra de pagina een transform krijgt, telt de vaste header vanaf
+         de bovenkant van de pagina. Zet hem op dezelfde plek terug. */
+      if (header && small.matches) header.style.top = -pageWrap.getBoundingClientRect().top + 'px';
       gsap.to(pageWrap, { x: TR.shift, duration: TR.inDuration, ease: TR.ease });
     }
 
@@ -674,6 +677,7 @@
     if (overlay) overlay.style.pointerEvents = 'none';
     gsap.set(cols, { '--p': 0 });
     if (pageWrap) gsap.set(pageWrap, { clearProps: 'transform' });
+    if (header) header.style.top = '';
     if (lenis) lenis.start();
   });
 
