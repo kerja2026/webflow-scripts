@@ -78,22 +78,55 @@
     barTimer = setTimeout(function () { bar.classList.remove('is-visible'); }, BAR.hold);
   };
 
-  /* ---------- 3. STICKY HEADER ---------- */
+  /* ---------- 3. STICKY HEADER ----------
+     Omhoog scrollen: de contactregel komt terug (is-up, top 0).
+     Omlaag: de header schuift weer omhoog tot het logo en de knop.
+
+     Op tablet en mobiel springt top in één keer en schuift de inhoud van
+     de header (slide) er met een transform achteraan. Een overgang op top
+     zelf laat de telefoon tijdens het scrollen steeds de layout opnieuw
+     berekenen, en dan trilt het logo.
+
+     threshold = vanaf hoeveel px scrollen de header vastzit
+     tolerance = hoeveel px je van richting moet veranderen voordat de
+                 header reageert; op touch groter, tegen kleine
+                 bewegingen van je vinger
+     duur, ease = de schuif op tablet en mobiel, gelijk aan top in trouw.css */
+  var STICKY = { threshold: 30, tolerance: 6, touchTolerance: 24, duur: 450, ease: 'cubic-bezier(.2,.7,.2,1)' };
+
   if (header) {
-    var THRESHOLD = 30;
-    var TOLERANCE = 6;
     var lastY = window.scrollY;
+    var slide = header.querySelector('.padding-global');
+    var small = window.matchMedia('(max-width: 991px)');
+    var slideAnim = null;
+
+    var setUp = function (up) {
+      if (header.classList.contains('is-up') === up) return;
+      if (!small.matches || reduced || !slide || !slide.animate) {
+        header.classList.toggle('is-up', up);
+        return;
+      }
+      var from = slide.getBoundingClientRect().top;
+      if (slideAnim) slideAnim.cancel();
+      header.classList.toggle('is-up', up);
+      var shift = from - slide.getBoundingClientRect().top;
+      if (Math.abs(shift) < 1) return;
+      slideAnim = slide.animate(
+        [{ transform: 'translate3d(0,' + shift + 'px,0)' }, { transform: 'translate3d(0,0,0)' }],
+        { duration: STICKY.duur, easing: STICKY.ease }
+      );
+    };
 
     var update = function (y) {
-      header.classList.toggle('is-stuck', y > THRESHOLD);
+      header.classList.toggle('is-stuck', y > STICKY.threshold);
       if (y <= 1) {
-        header.classList.remove('is-up');
+        setUp(false);
         lastY = y;
         return;
       }
       var delta = y - lastY;
-      if (Math.abs(delta) < TOLERANCE) return;
-      header.classList.toggle('is-up', delta < 0);
+      if (Math.abs(delta) < (small.matches ? STICKY.touchTolerance : STICKY.tolerance)) return;
+      setUp(delta < 0);
       lastY = y;
     };
 

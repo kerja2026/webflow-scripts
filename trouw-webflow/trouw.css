@@ -94,16 +94,23 @@ body::-webkit-scrollbar{display:none}
 
 /* ===== STICKY HEADER + LOGO: toestanden die het script zet =====
    Bij scrollen krijgt de header geen eigen vlak: logo, menukader en
-   knop blijven los boven de pagina staan. Het logo krimpt bij omlaag
-   scrollen en wordt weer groot zodra je omhoog scrolt. */
+   knop blijven los boven de pagina staan. Op desktop krimpt het logo bij
+   omlaag scrollen en wordt het weer groot zodra je omhoog scrolt.
+   Op tablet en mobiel houdt het logo één maat en heeft top geen
+   overgang: trouw.js (3. Sticky header) schuift de inhoud daar met een
+   transform. Anders trilt het logo tijdens het scrollen. */
 .navbar_component{transition:top .45s var(--ease-out)}
 .navbar_component.is-up{top:0}
 .navbar_logo{
   transform-origin:left center;
   transition:transform .45s var(--ease-out);
 }
-@media (prefers-reduced-motion:no-preference){
+@media (min-width:992px) and (prefers-reduced-motion:no-preference){
   .navbar_component.is-stuck:not(.is-up) .navbar_logo{transform:scale(.85)}
+}
+@media (max-width:991px){
+  .navbar_component,
+  .navbar_logo{transition:none}
 }
 
 /* ===== TEKSTROL BIJ HOVER =====
