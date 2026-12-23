@@ -221,7 +221,7 @@
      de tekst in zijn span; het icoon blijft staan.
 
      targets = wat er rolt */
-  var ROLL = { targets: '.navbar_link, .rates_tag, .footer_link, .footer_item, .footer_meta' };
+  var ROLL = { targets: '.navbar_link, .navbar_topbar-link, .rates_tag, .footer_link, .footer_item, .footer_meta' };
 
   document.querySelectorAll(ROLL.targets).forEach(function (link) {
     if (link.querySelector('.text-roll_clip')) return;
