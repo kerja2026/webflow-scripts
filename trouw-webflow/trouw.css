@@ -93,8 +93,8 @@ body::-webkit-scrollbar{display:none}
 }
 
 /* ===== STICKY HEADER + LOGO: toestanden die het script zet =====
-   Bij scrollen krijgt de header geen eigen vlak: logo, menukader en
-   knop blijven los boven de pagina staan. Op desktop krimpt het logo bij
+   Bij scrollen staan logo, menu en knop op een dichte balk (zie Kader
+   onder de header, hieronder). Op desktop krimpt het logo bij
    omlaag scrollen en wordt het weer groot zodra je omhoog scrolt.
    Op tablet en mobiel houdt het logo één maat en staat de header vast
    (fixed in plaats van sticky); alleen de inhoud schuift, op een eigen
@@ -133,6 +133,44 @@ body::-webkit-scrollbar{display:none}
 }
 @media (max-width:991px) and (prefers-reduced-motion:reduce){
   .navbar_component > .padding-global{transition:none}
+}
+
+/* ===== KADER ONDER DE HEADER =====
+   Dichte balk achter logo en menu zodra de header vastzit (is-stuck),
+   met eronder een lijn met ronde hoeken. ::before is de balk, ::after de
+   lijn en de gevulde hoeken. De kleur (--frame) zet trouw.js, zie 3b.
+   Met het uitklapmenu open verdwijnt het kader.
+   De maten 1.25em en 1.4375em zijn de padding van .navbar_component in
+   het Style-panel; wijzigt die, pas ze dan hier ook aan.
+   --frame-radius = ronding van de hoeken, gelijk aan die van de secties */
+.navbar_component{--frame:#fcf0dd;--frame-line:rgba(58,49,40,.14);--frame-radius:1.25em}
+.navbar_component.is-inverse{--frame-line:rgba(241,234,224,.28)}
+.navbar_component > .padding-global > .container-large{position:relative;z-index:1}
+.navbar_component > .padding-global::before,
+.navbar_component > .padding-global::after{
+  content:"";
+  position:absolute;
+  z-index:0;
+  left:0;
+  right:0;
+  opacity:0;
+  pointer-events:none;
+  transition:opacity .35s ease,background-color .35s ease,box-shadow .35s ease,border-color .35s ease;
+}
+.navbar_component > .padding-global::before{top:-1.25em;bottom:-1.4375em;background-color:var(--frame)}
+.navbar_component > .padding-global::after{
+  top:calc(100% + 1.4375em);
+  height:var(--frame-radius);
+  border-top:1px solid var(--frame-line);
+  border-radius:var(--frame-radius) var(--frame-radius) 0 0;
+  box-shadow:0 0 0 var(--frame-radius) var(--frame);
+  clip-path:inset(0 0 2px 0);
+}
+.navbar_component.is-stuck:not(.is-mega,.is-mega-light) > .padding-global::before,
+.navbar_component.is-stuck:not(.is-mega,.is-mega-light) > .padding-global::after{opacity:1}
+/* De plakkende foto bij de specialisaties: direct onder het kader */
+@media (max-width:767px){
+  .spec_media{top:5.375em}
 }
 
 /* ===== TEKSTROL BIJ HOVER =====

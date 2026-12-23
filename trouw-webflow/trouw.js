@@ -137,37 +137,64 @@
     window.addEventListener('scroll', function () { drawBar(window.scrollY); }, { passive: true });
   }
 
-  /* ---------- 3b. HEADER OVER GROEN ----------
-     Ligt het midden van de header boven een groene sectie of de footer,
-     dan krijgt de header is-inverse: logo en contactregel licht, de
-     lichte knop, en het menukader beige met groene tekst (kleuren in
-     trouw.css). Het script kijkt naar wat er echt zichtbaar is onder de
-     header, omdat de secties over elkaar heen schuiven.
+  /* ---------- 3b. KADER EN KLEUR VAN DE HEADER ----------
+     Zodra de header vastzit (is-stuck) staat er een dichte balk achter
+     logo en menu, met eronder een lijn met ronde hoeken. De inhoud van
+     de pagina verdwijnt zo achter de balk in plaats van door het logo
+     heen te lopen. Vorm en lijn staan in trouw.css (Kader onder de
+     header). Dit script kiest de kleur: die van de sectie direct onder
+     de balk (--frame op de header).
+     Is dat een groene sectie of de footer, dan krijgt de header ook
+     is-inverse: logo en contactregel licht, de lichte knop, en het
+     menukader beige met groene tekst. Bovenaan de pagina is er geen balk
+     en telt de sectie achter het logo.
+     Het script kijkt naar wat er echt zichtbaar is, omdat de secties over
+     elkaar heen schuiven.
 
-     green = de groene secties */
-  var INV = { green: '.section_praktijk, .section_samenhang, .section_contract, .section_feature, .footer_component' };
+     green  = de groene secties
+     cream  = kleur van de balk bij secties met lichte banen, waar de
+              banen in uitlopen, en bij secties zonder eigen kleur
+     onder  = hoeveel px onder de balk het script kijkt */
+  var INV = {
+    green: '.section_praktijk, .section_samenhang, .section_contract, .section_feature, .footer_component',
+    cream: 'rgb(252, 240, 221)',
+    onder: 6
+  };
 
   if (header) {
     var invProbe = header.querySelector('.navbar_container') || header;
+    var invFrame = header.querySelector('.padding-global') || header;
     var invQueued = false;
     var invOn = false;
+    var invColor = '';
+
+    var frameColor = function (area) {
+      if (area.querySelector('.background_stripes')) return INV.cream;
+      var c = getComputedStyle(area).backgroundColor;
+      return !c || c === 'transparent' || c === 'rgba(0, 0, 0, 0)' ? INV.cream : c;
+    };
 
     var invCheck = function () {
       invQueued = false;
       var r = invProbe.getBoundingClientRect();
       var y = r.top + r.height / 2;
       var x = Math.max(4, Math.min(window.innerWidth - 4, r.left + 4));
-      var on = false;
+      if (headerStuck) {
+        y = invFrame.getBoundingClientRect().bottom + parseFloat(getComputedStyle(header).paddingBottom) + INV.onder;
+        x = window.innerWidth / 2;
+      }
+      var area = null;
       var stack = document.elementsFromPoint(x, y);
       for (var i = 0; i < stack.length; i++) {
         var el = stack[i];
         if (header.contains(el) || el === document.documentElement || el === document.body) continue;
-        var area = el.closest('section, .footer_component');
-        if (!area) continue;
-        on = !!area.closest(INV.green);
-        break;
+        area = el.closest('section, .footer_component');
+        if (area) break;
       }
+      var on = !!area && !!area.closest(INV.green);
       if (on !== invOn) { invOn = on; header.classList.toggle('is-inverse', on); }
+      var color = area ? frameColor(area) : INV.cream;
+      if (color !== invColor) { invColor = color; header.style.setProperty('--frame', color); }
     };
     var invQueue = function () {
       if (invQueued) return;
@@ -179,7 +206,9 @@
     window.addEventListener('scroll', invQueue, { passive: true });
     window.addEventListener('resize', invQueue);
     window.addEventListener('load', invQueue);
-    header.addEventListener('transitionend', function (e) { if (e.propertyName === 'transform') invQueue(); });
+    header.addEventListener('transitionend', function (e) {
+      if (e.propertyName === 'transform' || e.propertyName === 'top') invQueue();
+    });
     invQueue();
   }
 
