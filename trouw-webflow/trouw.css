@@ -139,16 +139,20 @@ body::-webkit-scrollbar{display:none}
    Dichte balk achter logo en menu zodra de header vastzit (is-stuck),
    met eronder een lijn met ronde hoeken. ::before is de balk, ::after de
    lijn en de gevulde hoeken. De kleur (--frame) zet trouw.js, zie 3b.
-   Met het uitklapmenu open verdwijnt het kader.
+   Op tablet en mobiel hangen ze aan .padding-global, want die schuift mee.
+   Op desktop hangen ze aan de header zelf: zo ligt het kader achter het
+   uitklapmenu en de waas, en blijft het staan als het menu open- of
+   dichtgaat. De pagina is dan nooit door de header heen te zien.
    De maten 1.25em en 1.4375em zijn de padding van .navbar_component in
    het Style-panel; wijzigt die, pas ze dan hier ook aan.
    --frame-radius = ronding van de hoeken, gelijk aan die van de secties */
 .navbar_component{--frame:#fcf0dd;--frame-line:rgba(58,49,40,.14);--frame-radius:1.25em}
 .navbar_component.is-inverse{--frame-line:rgba(241,234,224,.28)}
 .navbar_component > .padding-global > .container-large{position:relative;z-index:1}
+.navbar_component::before,
+.navbar_component::after,
 .navbar_component > .padding-global::before,
 .navbar_component > .padding-global::after{
-  content:"";
   position:absolute;
   z-index:0;
   left:0;
@@ -157,17 +161,28 @@ body::-webkit-scrollbar{display:none}
   pointer-events:none;
   transition:opacity .35s ease,background-color .35s ease,box-shadow .35s ease,border-color .35s ease;
 }
-.navbar_component > .padding-global::before{top:-1.25em;bottom:-1.4375em;background-color:var(--frame)}
+.navbar_component::before,
+.navbar_component > .padding-global::before{background-color:var(--frame)}
+.navbar_component::after,
 .navbar_component > .padding-global::after{
-  top:calc(100% + 1.4375em);
   height:var(--frame-radius);
   border-top:1px solid var(--frame-line);
   border-radius:var(--frame-radius) var(--frame-radius) 0 0;
   box-shadow:0 0 0 var(--frame-radius) var(--frame);
   clip-path:inset(0 0 2px 0);
 }
-.navbar_component.is-stuck:not(.is-mega,.is-mega-light) > .padding-global::before,
-.navbar_component.is-stuck:not(.is-mega,.is-mega-light) > .padding-global::after{opacity:1}
+@media (min-width:992px){
+  .navbar_component::before{content:"";z-index:-1;top:0;bottom:0}
+  .navbar_component::after{content:"";z-index:-1;top:100%}
+  .navbar_component.is-stuck::before,
+  .navbar_component.is-stuck::after{opacity:1}
+}
+@media (max-width:991px){
+  .navbar_component > .padding-global::before{content:"";top:-1.25em;bottom:-1.4375em}
+  .navbar_component > .padding-global::after{content:"";top:calc(100% + 1.4375em)}
+  .navbar_component.is-stuck > .padding-global::before,
+  .navbar_component.is-stuck > .padding-global::after{opacity:1}
+}
 /* De plakkende foto bij de specialisaties: direct onder het kader */
 @media (max-width:767px){
   .spec_media{top:5.375em}
