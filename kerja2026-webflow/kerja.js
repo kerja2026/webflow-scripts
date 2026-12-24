@@ -3429,6 +3429,30 @@
   });
 })();
 
+/* Groeien tijdens scrollen ([data-scroll-zoom], casepagina's): het element wordt langzaam groter terwijl zijn vak
+   door het scherm schuift. Van 1 als het vak onderin beeld komt tot de waarde van het attribuut (standaard 1.2)
+   als het bovenin uit beeld gaat; terugscrollen maakt het weer kleiner. Vanuit het midden, via scale, dus los van
+   andere transforms. 'Reduced motion': de ontwerpmaat blijft staan. */
+(function () {
+  var els = [].slice.call(document.querySelectorAll('[data-scroll-zoom]'));
+  if (!els.length || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var ZOOM = 1.2, queued = false;
+  function update() {
+    queued = false;
+    var vh = window.innerHeight;
+    els.forEach(function (el) {
+      var r = el.parentElement.getBoundingClientRect();
+      if (r.bottom < -vh * 0.2 || r.top > vh * 1.2) return;
+      var p = Math.min(1, Math.max(0, (vh - r.top) / (vh + r.height)));
+      el.style.scale = (1 + ((parseFloat(el.getAttribute('data-scroll-zoom')) || ZOOM) - 1) * p).toFixed(4);
+    });
+  }
+  function queue() { if (!queued) { queued = true; requestAnimationFrame(update); } }
+  window.addEventListener('scroll', queue, { passive: true });
+  window.addEventListener('resize', queue);
+  update();
+})();
+
 /* Connect-formulier ([data-cf], pagina Connect 2): een aanvraag in stappen, met rechts een overzicht van de antwoorden.
    - opbouw en opmaak staan in Webflow: per stap een blok [data-cf-step="sleutel"] met data-cf-type
      (text, email, one = één keuze, many = meerdere keuzes, review = controleren en versturen) en
