@@ -33,10 +33,29 @@ if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
   setTimeout(kerjaPtFallback, kerjaSeen ? 12000 : 15000);
 }
 /* Thema: blauw (dark) is standaard, ook als de computer op licht staat; de casepagina's (/cases/...) zijn standaard
-   light. Alleen een eigen keuze via de switch ([data-theme-toggle]) wordt onthouden, onder kerja-theme-v2. Zonder
+   light, behalve een casepagina met een eigen kleur (KERJA_TINTS). Alleen een eigen keuze via de switch ([data-theme-toggle]) wordt onthouden, onder kerja-theme-v2. Zonder
    switch op de pagina zet kerja.js altijd de standaard van de pagina. */
+/* Eigen kleur per casepagina: zo'n pagina is niet licht maar heeft de kleur van het project als ondergrond
+   (gradient, korrel, olievlek, menu). Pad zonder slash aan het eind, kleur als hex. Een nieuwe kleur? Voeg hier
+   een regel toe. Het script zet --kerja-tint en --bright-blue op html, voor de eerste paint. */
+var KERJA_TINTS = {
+  '/cases/las-rodes': '#9d0d11'
+};
+window.kerjaTintAt = function (path) {
+  path = String(path || '').replace(/\.html$/, '').replace(/\/+$/, '');
+  for (var k in KERJA_TINTS) if (path === k || path.slice(-k.length) === k) return KERJA_TINTS[k];
+  return null;
+};
 (function () {
-  var light = /^\/cases\//.test(location.pathname), saved = null;
+  var t = window.kerjaTintAt(location.pathname);
+  if (!t) return;
+  var r = document.documentElement;
+  r.style.setProperty('--kerja-tint', t);
+  r.style.setProperty('--bright-blue', t);
+  r.classList.add('is-tinted');
+})();
+(function () {
+  var light = /^\/cases\//.test(location.pathname) && !window.kerjaTintAt(location.pathname), saved = null;
   try { saved = localStorage.getItem('kerja-theme-v2'); } catch (e) {}
   if (saved === 'light' || saved === 'dark') light = saved === 'light';
   if (light) document.documentElement.classList.add('theme-light');

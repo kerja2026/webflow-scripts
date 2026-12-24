@@ -7,10 +7,13 @@
    De kleurvariabelen wisselen om, zodat alles wat --light gebruikt blauw wordt
    en alles wat --bright-blue gebruikt (achtergrond, bolletjes) licht wordt.
    Dark mode (standaard) = de waarden uit Webflow. */
+/* --kerja-tint: de kleur van de pagina (standaard het blauw; een casepagina met een eigen kleur krijgt die van
+   kerja-head.js, KERJA_TINTS). Overal waar eerst #2e0cf2 vast stond. */
+:root { --kerja-tint: #2e0cf2; }
 html.theme-light {
-  --light: #2e0cf2;
+  --light: var(--kerja-tint);
   --bright-blue: #eae3da;
-  --white: #2e0cf2;
+  --white: var(--kerja-tint);
 }
 /* Switch: het rechter bolletje toont de modus (dark = blauw rechts, light = licht rechts).
    In light mode staat hij 180 graden gedraaid. Het script neemt het draaien over. */
@@ -26,7 +29,7 @@ html:has(.hero_logo-wrap):not(.k-show) .hero_logo { translate: 0 -7rem; }
 /* Eerste beeld bij aankomst (html.pt-oil, head-script): de ondergrond van de olievlek (andere kleur
    dan het thema), tot het script de vlek overneemt. Zo flitst de pagina niet eerst in de eigen kleur. */
 html.pt-oil:not(.theme-light) body { background-color: #eae3da !important; }
-html.pt-oil.theme-light body { background-color: #2e0cf2 !important; }
+html.pt-oil.theme-light body { background-color: var(--kerja-tint) !important; }
 html.pt-oil .haze-grain { display: none; }
 /* Groter klikvlak dan de 37 x 7 px van de switch zelf */
 .theme-switch_component::before { content: ""; position: absolute; inset: -0.75rem; }
@@ -183,8 +186,8 @@ html .haze-target { color: var(--light); }
 .word-hover_word.haze-target { transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), --light 0.6s cubic-bezier(0.65, 0, 0.35, 1), --bright-blue 0.6s cubic-bezier(0.65, 0, 0.35, 1); }
 .theme-switch_component.haze-target { transition: transform 0.5s cubic-bezier(0.65, 0, 0.35, 1), translate 0.5s cubic-bezier(0.65, 0, 0.35, 1), --light 0.6s cubic-bezier(0.65, 0, 0.35, 1), --bright-blue 0.6s cubic-bezier(0.65, 0, 0.35, 1); }
 .hero_logo.haze-target, .hero_payoff.haze-target { transition: translate 0.5s cubic-bezier(0.65, 0, 0.35, 1), --light 0.6s cubic-bezier(0.65, 0, 0.35, 1), --bright-blue 0.6s cubic-bezier(0.65, 0, 0.35, 1); }
-html:not(.theme-light) .is-haze-dia { --light: #2e0cf2; --bright-blue: #eae3da; --white: #2e0cf2; }
-html.theme-light .is-haze-dia { --light: #eae3da; --bright-blue: #2e0cf2; --white: #eae3da; }
+html:not(.theme-light) .is-haze-dia { --light: var(--kerja-tint); --bright-blue: #eae3da; --white: var(--kerja-tint); }
+html.theme-light .is-haze-dia { --light: #eae3da; --bright-blue: var(--kerja-tint); --white: #eae3da; }
 /* de bolletjes van de switch hebben een vaste vulkleur in Webflow; diapositief volgen ze de variabelen */
 .theme-switch_component.is-haze-dia .theme-switch_dot { background-color: var(--bright-blue); }
 .theme-switch_component.is-haze-dia .theme-switch_dot.is-light { background-color: var(--light); }
@@ -216,19 +219,21 @@ html.theme-light .is-haze-dia { --light: #eae3da; --bright-blue: #2e0cf2; --whit
   background-position: var(--dot-gap) 0, var(--dot-gap) 100%, 0 var(--dot-gap), 100% var(--dot-gap), 0 0;
 }
 html.theme-light .menu_cell-frame { --menu-glass: color-mix(in srgb, var(--bright-blue) 55%, transparent); }
+/* casepagina met een eigen kleur (kerja-head.js, KERJA_TINTS): glas in een donkere tint van die kleur */
+html.is-tinted:not(.theme-light) .menu_cell-frame { --menu-glass: color-mix(in srgb, color-mix(in srgb, var(--kerja-tint) 55%, #000) 45%, transparent); }
 /* hoofdmenu (menuknop en de uitgeklapte cellen): geen glas maar een solide achtergrond in
    de kleur van de gradient eronder (--menu-bg), anders --bright-blue (#2e0cf2). In light mode en boven de footer is dat de omgekeerde kleur, zodat de lijnen
    en tekst (--light) leesbaar blijven. De korrel blijft erover liggen. */
 /* --menu-bg: de kleur van de gradient onder het vakje (script hero-gradient); zonder gradient --bright-blue */
-html .menu_component .menu_cell-frame { --menu-glass: var(--menu-bg, var(--bright-blue)); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html:root :is(.menu_component, .case-live_component) .menu_cell-frame { --menu-glass: var(--menu-bg, var(--bright-blue)); -webkit-backdrop-filter: none; backdrop-filter: none; }
 /* tekst van het menu in --light van het menu zelf: zo wisselt hij mee boven de footer (is-foot-dia);
    anders erft hij de kleur van de pagina en valt hij weg tegen de achtergrond */
-.menu_component { color: var(--light); }
+.menu_component, .case-live_component { color: var(--light); }
 /* bolletjes: alleen de ring, boven het glas van een vakje ernaast */
 .menu_cell-dot { background-color: transparent; outline: 0; z-index: 2; }
 /* Menu elastisch (script, alleen met een muis): de lijnen tekent een SVG (.menu_lines) in het vakje; de vier
    achtergrondlagen met lijnen vallen weg, glas en korrel blijven */
-.menu_component .menu_cell-frame.is-elastic {
+:is(.menu_component, .case-live_component) .menu_cell-frame.is-elastic {
   background-image: var(--kerja-grain, none); background-repeat: repeat; background-size: 192px 192px; background-position: 0 0;
 }
 .menu_lines { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
@@ -254,7 +259,7 @@ html .menu_component .menu_cell-frame { --menu-glass: var(--menu-bg, var(--brigh
 /* menu over lijnen van de pagina (het menu staat vast): een lijn eronder mag niet door het bolletje heen te zien zijn.
    Het bolletje krijgt daarom de kleur van het vakje (--menu-bg, anders --bright-blue) als vulling en als 1px rand
    eromheen: het blijft een ring, met 1px ruimte tot een lijn eronder. */
-.menu_component .menu_cell-dot { background-color: var(--menu-bg, var(--bright-blue)); box-shadow: 0 0 0 1px var(--menu-bg, var(--bright-blue)); }
+:is(.menu_component, .case-live_component) .menu_cell-dot { background-color: var(--menu-bg, var(--bright-blue)); box-shadow: 0 0 0 1px var(--menu-bg, var(--bright-blue)); }
 
 /* Dienstenraster (.services_list, Home en Expertise): zelfde aanpak als het menu. Geen randen, maar
    lijnstukken die voor de bolletjes stoppen, en bolletjes als lege ring.
@@ -376,8 +381,8 @@ html .menu_component .menu_cell-frame { --menu-glass: var(--menu-bg, var(--brigh
 .footer_haze { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
 /* Footer vast onderin (script: footer vast onderin): omgekeerde kleuren van de pagina. Dark mode: licht
    met blauwe tekst; light mode: blauw met lichte tekst. De menuknop boven de footer wisselt mee. */
-.section_footer, .menu_component.is-foot-dia { --light: #2e0cf2; --bright-blue: #eae3da; --white: #2e0cf2; }
-html.theme-light .section_footer, html.theme-light .menu_component.is-foot-dia { --light: #eae3da; --bright-blue: #2e0cf2; --white: #eae3da; }
+.section_footer, :is(.menu_component, .case-live_component).is-foot-dia { --light: var(--kerja-tint); --bright-blue: #eae3da; --white: var(--kerja-tint); }
+html.theme-light .section_footer, html.theme-light :is(.menu_component, .case-live_component).is-foot-dia { --light: #eae3da; --bright-blue: var(--kerja-tint); --white: #eae3da; }
 .section_footer { background-color: var(--bright-blue); color: var(--light); }
 .section_footer.is-fixed { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1; }
 
@@ -486,6 +491,10 @@ html.theme-light .section_footer, html.theme-light .menu_component.is-foot-dia {
 .work-cases_deck { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 20; }
 .work-cases_deck path { fill: none; stroke: var(--light); stroke-width: 1; }
 .work-cases_deck circle { fill: none; stroke: var(--light); stroke-width: 1; }
+/* Casepagina, hero: de halftone (.case-hero_halftone) ligt achter de tekst en loopt rechts buiten beeld door;
+   de hero knipt hem daar af, zodat de pagina niet breder wordt. De vaste knop View live site
+   (.case-live_component) gebruikt het kader, de bolletjes en de hover van het menu. */
+.section_hero:has(.case-hero_halftone) { overflow-x: clip; }
 /* Casepagina's: kader om de beelden (.case-media) met lijnen en holle hoekbolletjes, zoals bij Work (4 kanten).
    Video (.case-media_video, Bunny) ligt over het stilstaande beeld; bij 'reduced motion' alleen het beeld.
    Hero-onthulling (script: hero-onthulling, kader met data-case-reveal): tot .is-revealed zijn foto en video

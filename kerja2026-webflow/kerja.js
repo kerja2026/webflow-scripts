@@ -3,6 +3,34 @@
    Lenis, ankers, menu en scrollstatus, FAQ, split-hover, dots-lines, zigzag, woord-hover, logo, pagina-overgang en light/dark mode, cursor, coming soon, hero-gradient, scrollbalk, footer-gradient, hero-logo, K op Home, what we do (hub met grote labels), work-cases, reviews, elastische kaders, services, elastisch dienstenraster.
    Bron: github.com/kerja2026/webflow-scripts, map kerja2026-webflow. Wijzig hier, niet in Webflow. */
 
+/* Paginakleur (kerja.css --kerja-tint; een casepagina met een eigen kleur krijgt die van kerja-head.js, KERJA_TINTS).
+   window.kerjaPal geeft de vijf tinten van de gradient, van licht (c0, met de creme van light mode als c0l) tot donker
+   (c4), als [r, g, b] van 0 tot 1. Bij het standaardblauw precies de oude waarden; bij een andere kleur dezelfde
+   verhoudingen: c0 bijna wit, c1 en c2 de kleur met wit gemengd, c3 de kleur zelf, c4 de kleur half zo licht.
+   kerjaPal.glsl() geeft dezelfde tinten als regel voor in een shader. */
+(function () {
+  function hex(h) {
+    h = String(h || '').trim().replace('#', '');
+    if (h.length === 3) h = h.replace(/./g, '$&$&');
+    if (!/^[0-9a-f]{6}$/i.test(h)) return null;
+    return [0, 2, 4].map(function (i) { return parseInt(h.substr(i, 2), 16) / 255; });
+  }
+  var t = hex(getComputedStyle(document.documentElement).getPropertyValue('--kerja-tint')) || [.18, .047, .949];
+  var blue = Math.abs(t[0] - .18) + Math.abs(t[1] - .047) + Math.abs(t[2] - .949) < .02;
+  function w(k) { return t.map(function (c) { return c + (1 - c) * k; }); }
+  var P = blue
+    ? { c0: [.933, .941, 1], c1: [.682, .714, .98], c2: [.298, .235, .949], c3: [.18, .047, .949], c4: [.086, .024, .525] }
+    : { c0: w(.925), c1: w(.62), c2: w(.14), c3: t, c4: t.map(function (c) { return c * .52; }) };
+  P.c0l = [.918, .89, .855];
+  P.tinted = !blue;
+  function v3(a) { return 'vec3(' + a.map(function (x) { return x.toFixed(3); }).join(',') + ')'; }
+  P.glsl = function () {
+    return 'vec3 c0=mix(' + v3(P.c0) + ',' + v3(P.c0l) + ',cr),c1=' + v3(P.c1) + ',c2=' + v3(P.c2) + ',c3=' + v3(P.c3) + ',c4=' + v3(P.c4) + ';';
+  };
+  P.css = function (a) { return 'rgb(' + a.map(function (x) { return Math.round(x * 255); }).join(',') + ')'; };
+  window.kerjaPal = P;
+})();
+
 /* Lenis smooth scroll */
 (function () {
   if (typeof Lenis === 'undefined') return;
@@ -889,7 +917,7 @@
     var saved = null;
     try { saved = localStorage.getItem('kerja-theme-v2'); } catch (e) {}
     if (saved === 'light' || saved === 'dark') return saved === 'light';
-    try { return /^\/cases\//.test(new URL(url, location.href).pathname); } catch (e) { return false; }
+    try { var pth = new URL(url, location.href).pathname; return /^\/cases\//.test(pth) && !(window.kerjaTintAt && window.kerjaTintAt(pth)); } catch (e) { return false; }
   }
   function isWord(el) { return el.classList.contains('word-hover_word') || el.classList.contains('pt-word'); }
 
@@ -1003,8 +1031,8 @@
 
   /* light/dark mode */
   var sw = document.querySelector('[data-theme-toggle]');
-  /* standaard per pagina: casepagina's light, de rest blauw */
-  var CASE_LIGHT = /^\/cases\//.test(location.pathname);
+  /* standaard per pagina: casepagina's light (behalve met een eigen kleur, kerja-head.js KERJA_TINTS), de rest blauw */
+  var CASE_LIGHT = /^\/cases\//.test(location.pathname) && !(window.kerjaTintAt && window.kerjaTintAt(location.pathname));
   /* geen switch op de pagina (verborgen in Webflow): altijd de standaard, ook als er eerder iets anders is gekozen */
   if (!sw) { root.classList.toggle('theme-light', CASE_LIGHT); try { localStorage.removeItem(THEME_KEY); } catch (err) {} }
   var base = 0;      // draaiing die bij de huidige modus hoort (0 = dark, 180 = light, en zo verder)
@@ -1296,7 +1324,7 @@
 
   /* korrel over de hele pagina: tegels met precies de kleuren van de shader */
   function ramp(v, light) {
-    var c0 = light ? [.918, .89, .855] : [.933, .941, 1], c1 = [.682, .714, .98], c2 = [.298, .235, .949], c3 = [.18, .047, .949], c4 = [.086, .024, .525];
+    var P = window.kerjaPal, c0 = light ? P.c0l : P.c0, c1 = P.c1, c2 = P.c2, c3 = P.c3, c4 = P.c4;
     var m = function (a, b, k) { return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]; };
     if (v < .35) return m(c0, c1, v / .35);
     if (v < .62) return m(c1, c2, (v - .35) / .27);
@@ -1443,7 +1471,7 @@
     inHero('.hero_logo-wrap').forEach(function (el) { targets.push(el); });
     /* statements en teksten met woord-hover (zoals de korte beschrijving bovenaan Home): per woord */
     inHero('.statement_heading, [data-word-hover]').forEach(function (h) { targets = targets.concat(words(h)); });
-    inHero('[data-greeting], .heading-style-h6, .dots-line_component, .text-size-small, .email_link, p:not(.statement_heading)').forEach(function (el) {
+    inHero('[data-greeting], .case-hero_title, .heading-style-h6, .dots-line_component, .text-size-small, .email_link, p:not(.statement_heading)').forEach(function (el) {
       if (targets.indexOf(el) < 0 && !el.querySelector('.pt-word, .word-hover_word')) targets.push(el);
     });
     targets.forEach(function (el) { el.classList.add('haze-target'); });
@@ -1541,7 +1569,7 @@
       'float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}',
       'float blob(vec2 p,vec2 c,vec2 s){vec2 d=(p-c)/s;return exp(-dot(d,d));}',
       'vec3 ramp(float v,float cr){',
-      '  vec3 c0=mix(vec3(.933,.941,1.),vec3(.918,.89,.855),cr),c1=vec3(.682,.714,.98),c2=vec3(.298,.235,.949),c3=vec3(.18,.047,.949),c4=vec3(.086,.024,.525);',
+      '  ' + window.kerjaPal.glsl(),
       '  if(v<.35)return mix(c0,c1,v/.35);',
       '  if(v<.62)return mix(c1,c2,(v-.35)/.27);',
       '  if(v<.82)return mix(c2,c3,(v-.62)/.2);',
@@ -1619,7 +1647,8 @@
     }
   }
   if (!gl) {
-    canvas.style.background = 'radial-gradient(60% 60% at 75% 25%, #eef0ff, #aeb6fa 40%, #2e0cf2 75%, #160686)';
+    var KP = window.kerjaPal;
+    canvas.style.background = 'radial-gradient(60% 60% at 75% 25%, ' + KP.css(KP.c0) + ', ' + KP.css(KP.c1) + ' 40%, ' + KP.css(KP.c3) + ' 75%, ' + KP.css(KP.c4) + ')';
   }
 
   var dpr = 1;
@@ -1719,14 +1748,17 @@
   }
   /* Snelheid: de vakjes worden één keer opgezocht; eerst alles meten (menuColors), dan schrijven
      (applyMenuBg), en alleen als de kleur echt verandert */
-  var menuHosts = menuEl ? Array.prototype.map.call(menuEl.querySelectorAll('.menu_cell-frame'), function (f) { return f.parentElement; }) : [];
+  /* de vaste knop View live site op casepagina's (.case-live_component) doet mee */
+  var liveEl = document.querySelector('.case-live_component');
+  var menuHosts = menuEl ? Array.prototype.map.call(document.querySelectorAll('.menu_component .menu_cell-frame, .case-live_component .menu_cell-frame'), function (f) { return f.parentElement; }) : [];
   var menuLast = [];
   function menuColors(r) {
     if (!menuEl || !pushStarted) return null;
-    if (oilOn || menuEl.classList.contains('is-foot-dia')) return menuHosts.map(function () { return ''; });
+    if (oilOn) return menuHosts.map(function () { return ''; });
     r = r || heroRect();
     var h = host.getBoundingClientRect();
     return menuHosts.map(function (el) {
+      if (el.closest('.is-foot-dia')) return '';
       var b = el.getBoundingClientRect();
       if (!b.width) return null;   // null = laten staan
       return colorAt(b.left + b.width / 2, b.top + b.height / 2, r, h);
@@ -1744,10 +1776,10 @@
   function menuBg(r) { applyMenuBg(menuColors(r)); }
   /* ook als de gradient stilstaat (hero uit beeld): bij scrollen (zie onderaan, hooguit één keer per beeld),
      en even na het open- en dichtklappen */
-  if (menuEl) new MutationObserver(function () {
+  [menuEl, liveEl].forEach(function (watched) { if (watched && menuEl) new MutationObserver(function () {
     var until = performance.now() + 900;
     (function run(now) { menuBg(heroRect()); if (now < until) requestAnimationFrame(run); })(performance.now());
-  }).observe(menuEl, { attributes: true, attributeFilter: ['class'] });
+  }).observe(watched, { attributes: true, attributeFilter: ['class'] }); });
 
   /* Olievlek (pagina-overgang): de gradient zelf is de vloeistof. Tijdens de overgang wordt de laag
      even vast over het hele venster gelegd (oilOn). Bij vertrek loopt de pagina als vloeistof weg naar
@@ -2059,10 +2091,8 @@
    (PLUCK x de snelheid, hooguit PLUCK_MAX rem of PLUCK_PART van de lengte) en zwaait hij uit (PLUCK_HZ per seconde,
    demping PLUCK_DAMP). De lijnen stoppen zoals in kerja.css op --dot-gap (0.25rem + 1px) van de hoeken.
    Werkt ook als het menu geschaald is
-   (--menu-fit). Zonder muis of bij 'reduced motion' blijven de CSS-lijnen staan. */
-(function () {
-  var menu = document.querySelector('.menu_component');
-  if (!menu) return;
+   (--menu-fit) en voor de vaste knop View live site (.case-live_component). Zonder muis of bij 'reduced motion' blijven de CSS-lijnen staan. */
+[].forEach.call(document.querySelectorAll('.menu_component, .case-live_component'), function (menu) {
   if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   var PLUCK = 0.18, PLUCK_MAX = 0.625, PLUCK_PART = 0.06, PLUCK_HZ = 3.5, PLUCK_DAMP = 0.18;
@@ -2137,7 +2167,7 @@
   }
   kick();
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(kick);
-})();
+});
 
 /* Gradient onder de footer ([section_footer], elke pagina even sterk): onderaan de pagina komt linksonder
    subtiel de lichte kleur van de gradient terug, zodat de pagina niet in vlak blauw eindigt.
@@ -2172,7 +2202,7 @@
     'float hash(vec2 q){q=fract(q*vec2(123.34,456.21));q+=dot(q,q+45.32);return fract(q.x*q.y);}',
     'float blob(vec2 q,vec2 c,vec2 s){vec2 d=(q-c)/s;return exp(-dot(d,d));}',
     'vec3 ramp(float v,float cr){',
-    '  vec3 c0=mix(vec3(.933,.941,1.),vec3(.918,.89,.855),cr),c1=vec3(.682,.714,.98),c2=vec3(.298,.235,.949),c3=vec3(.18,.047,.949),c4=vec3(.086,.024,.525);',
+    '  ' + window.kerjaPal.glsl(),
     '  if(v<.35)return mix(c0,c1,v/.35);if(v<.62)return mix(c1,c2,(v-.35)/.27);if(v<.82)return mix(c2,c3,(v-.62)/.2);return mix(c3,c4,(v-.82)/.18);}',
     'void main(){',
     '  vec2 uv=gl_FragCoord.xy/res;float a=res.x/res.y;vec2 q=vec2(uv.x*a,uv.y);',
@@ -2666,7 +2696,8 @@
   var SHIFT = 0.2, MIN_W = 768, FIT = 1, FOOT_PAD = 6.625;
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var inner = footer.querySelector('.padding-global');
-  var menu = document.querySelector('.menu_component');
+  /* de menuknop en, op casepagina's, de vaste knop View live site */
+  var menus = [].slice.call(document.querySelectorAll('.menu_component, .case-live_component'));
   var on = false, fh = 0, queued = false;
   /* Snelheid: de maten van footer en pagina worden één keer per beeld gemeten (measure, in update) en
      bewaard. at() en shows() worden heel vaak gevraagd (cursor, menu); die rekenen met de bewaarde maten. */
@@ -2702,14 +2733,14 @@
       }
     }
     if (open !== window.kerjaFoot.open) { window.kerjaFoot.open = open; window.dispatchEvent(new Event('kerja-foot')); }
-    if (menu) {
+    menus.forEach(function (menu) {
       /* de vaste plek van de menuknop (bottom uit de CSS), niet waar hij nu is: tijdens het scrollen schuift hij
          uit beeld en mag hij niet van kleur wisselen */
       var m = menu.getBoundingClientRect();
       var rest = window.innerHeight - (parseFloat(getComputedStyle(menu).bottom) || 0) - menu.offsetHeight / 2;
       var mx = m.left + m.width / 2;
       menu.classList.toggle('is-foot-dia', window.kerjaFoot.at(mx, rest));
-    }
+    });
   }
   function queue() { if (!queued) { queued = true; requestAnimationFrame(update); } }
   function setup() {
@@ -5455,6 +5486,7 @@
      komt), los van de pagina-overgang, en zonder scrolleffect;
    - data-pitch: aantal bolletjes over de breedte (standaard 200; een klein vlak krijgt er minder);
      data-pitch-small: idem onder 768px, zodat de bolletjes op een telefoon even groot blijven;
+   - data-gain: contrast van de bolletjes (standaard 2; vanaf 2.5 worden de lichtste plekken gevulde stippen);
    - data-video-loop: de video zelf herhaalt (een naadloze lus, zoals media/process-monarch-loop.mp4).
    - data-start="preload": de preloader stuurt het vlak (box.kerjaPre, zie kerjaHaze.preload): build(f) bouwt het op tot
      fractie f, play() start de video (die wacht op PRE_FLY s, vlak voor de vlinder wegvliegt), fly(klaar) laat hem
@@ -5473,7 +5505,7 @@
   box.kerjaHt = true;
   var VIEW = box.getAttribute('data-start') === 'view', PRE = box.getAttribute('data-start') === 'preload';
   var PRE_FLY = 4.4, PRE_FAST = 2.5;   // s waarop de vlinder loskomt en wegvliegt; versnelling als het laden eerder klaar is
-  var PITCH0 = parseFloat(box.getAttribute('data-pitch')) || 200, PITCH_S = parseFloat(box.getAttribute('data-pitch-small')) || PITCH0, PITCH = PITCH0, EDGE = 0.03, LO = 0.63, GAIN = 2.0;
+  var PITCH0 = parseFloat(box.getAttribute('data-pitch')) || 200, PITCH_S = parseFloat(box.getAttribute('data-pitch-small')) || PITCH0, PITCH = PITCH0, EDGE = 0.03, LO = 0.63, GAIN = parseFloat(box.getAttribute('data-gain')) || 2.0;
   /* inzoomen: data-zoom (1 = hele beeld) rond data-focus "x y" (0-1, vanaf linksboven); de bolletjes houden hun maat */
   var ZOOM = [parseFloat(box.getAttribute('data-zoom')) || 1].concat((box.getAttribute('data-focus') || '.5 .5').split(/\s+/).map(parseFloat));
   /* de lus heeft een eigen uitsnede: data-loop-zoom en data-loop-focus (standaard die van de eerste video) */
@@ -5693,7 +5725,7 @@
   function draw() {
     if (!hasFrame) return;
     var cs = getComputedStyle(box), paper = rgb(cs.color, [.918, .89, .855]);
-    var paper2 = rgb(cs.getPropertyValue('--halftone-alt'), [.18, .047, .949]);
+    var paper2 = rgb(cs.getPropertyValue('--halftone-alt'), window.kerjaPal.c3);
     var bgOk = PRE && bgUpload(), br = box.getBoundingClientRect(), vw = window.innerWidth || 1, vh = window.innerHeight || 1;
     var now = performance.now(), w2 = cv.width / dpr / 2, h2 = cv.height / dpr / 2, n = Math.min(TRAIL, trail.length);
     for (var i = 0; i < n; i++) {
