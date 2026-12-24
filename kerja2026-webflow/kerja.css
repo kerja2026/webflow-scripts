@@ -49,6 +49,8 @@ html.theme-light img.hero_logo { opacity: 0; }
    --menu-lift = onderaan de pagina: de knop schuift mee omhoog zodat hij altijd 1.5rem boven
      de legal-navigatie van de footer (.footer_bottom) staat. Het menuscript in de footer zet dit. */
 .menu_component { bottom: calc(40px + var(--kerja-bottom-offset, 0px) + var(--menu-lift, 0px)); }
+/* de vaste knop View live site (casepagina's) schuift even ver mee, zodat hij op één lijn met de menuknop blijft */
+.case-live_component { bottom: calc(40px + var(--kerja-bottom-offset, 0px) + var(--menu-lift, 0px)); }
 
 /* Lenis */
 html.lenis, html.lenis body { height: auto; }
