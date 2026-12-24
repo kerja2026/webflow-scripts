@@ -10,9 +10,9 @@
      #cookies-accepteren    ja
      #cookie-instellingen   opent de melding opnieuw (footer)
 
-   Op pagina's onder NOT_MEASURED laadt Analytics niet, omdat het adres
-   iets zegt over de klacht van de bezoeker. Het adres van zo'n pagina
-   gaat ook niet mee als herkomst van de volgende pagina.
+   Na toestemming telt elke pagina mee, ook de behandelpagina's. Het
+   adres daarvan zegt iets over de klacht van de bezoeker. Daarom staat
+   dat met zoveel woorden in de melding. Haal die zin niet weg.
 
    id       = meet-ID van Google Analytics
    hosts    = alleen op deze adressen wordt gemeten, dus niet op staging
@@ -29,7 +29,6 @@
     days: 180,
     key: 'trouw-cookies'
   };
-  var NOT_MEASURED = /^\/behandelingen(\/|$)/;
 
   var html = document.documentElement;
   var card = document.querySelector('.cookie_component');
@@ -54,7 +53,7 @@
 
   /* ---------- GOOGLE ANALYTICS ---------- */
   var mayMeasure = function () {
-    return CK.hosts.indexOf(location.hostname) > -1 && !NOT_MEASURED.test(location.pathname);
+    return CK.hosts.indexOf(location.hostname) > -1;
   };
 
   /* Alleen campagnecodes (utm_) blijven in het adres staan */
@@ -64,12 +63,12 @@
     var q = keep.toString();
     return location.origin + location.pathname + (q ? '?' + q : '');
   };
-  /* Van de eigen site gaat alleen het domein mee, nooit de pagina */
+  /* Van de eigen site gaat het adres mee zonder wat er achter ? staat */
   var cleanReferrer = function () {
     if (!document.referrer) return '';
     try {
       var r = new URL(document.referrer);
-      return CK.hosts.indexOf(r.hostname) > -1 ? r.origin + '/' : document.referrer;
+      return CK.hosts.indexOf(r.hostname) > -1 ? r.origin + r.pathname : document.referrer;
     } catch (e) { return ''; }
   };
 
