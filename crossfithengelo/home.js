@@ -1,7 +1,7 @@
 /* ═══════════════════════════════════════════════════════════
    CROSSFIT HENGELO — Home-pagina
    Alleen op de homepage laden (page footer), NIET site-breed.
-   Vereist: GSAP + ScrollTrigger (site-breed in <head> geladen).
+   Vereist: GSAP + ScrollTrigger + SplitText (site-breed in <head> geladen).
    Let op: video-autoplay staat al in crossfithengelo.js.
    Bij prefers-reduced-motion beweegt er niets. De tekst, de marquee en
    de proefles-knop blijven gewoon zichtbaar.
@@ -39,9 +39,147 @@
       duration: 1,
       stagger: 0.2,
       ease: 'power4.inOut',
-      delay: INTRO_DELAY
+      delay: INTRO_DELAY,
+      onComplete: function () {
+        gsap.set(lines, { clipPath: 'none' });
+        /* Pas na de onthulling: anders knipt de clip-path de letters af */
+        initHeroScatter(lines);
+      }
     });
   });
+
+  /* ─── Hero: letters in groepjes omhoog bij scrollen ────────────
+     Alleen desktop (vanaf 992px). Elke regel wordt opgeknipt in willekeurige
+     groepjes van 1 tot 3 letters; de video-inzet is een eigen groepje.
+     Elk groepje krijgt een eigen snelheid, curve en startmoment.
+     Overlap kan niet: elk frame mag een groepje niet verder omhoog dan tot
+     MIN_GAP onder het groepje dat erboven staat (gemeten op de letterranden). */
+  function initHeroScatter(lines) {
+    if (typeof SplitText === 'undefined' || !hasScrollTrigger) return;
+    var header = document.querySelector('[data-hero], .header_component');
+    var video = document.querySelector('[data-hero-video], .header_video');
+    if (!header) return;
+    lines = Array.prototype.slice.call(lines);
+
+    var TRAVEL = 0.5;                                  /* deel van de headerhoogte bij snelheid 1 */
+    var BANDS = [[1.2, 2.4], [0.6, 2.0], [0.2, 1.6]];  /* snelheden per regel */
+    var EASES = ['none', 'power2.in', 'power2.out', 'power3.inOut', 'sine.inOut', 'expo.in'];
+    var MIN_GAP_REM = 0.375;                           /* 6px bij 16px root */
+    var SMOOTH = 0.09;                                 /* naloop van de scroll, per frame bij 60 fps */
+
+    var canvas = document.createElement('canvas').getContext('2d');
+    function inkBox(el) {
+      var r = el.getBoundingClientRect();
+      if (el.tagName === 'VIDEO') return [r.left, r.right, r.top, r.bottom];
+      var cs = getComputedStyle(el);
+      canvas.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+      var m = canvas.measureText(el.textContent);
+      var base = r.top + (r.height - (m.fontBoundingBoxAscent + m.fontBoundingBoxDescent)) / 2 + m.fontBoundingBoxAscent;
+      return [r.left - m.actualBoundingBoxLeft, r.left + m.actualBoundingBoxRight,
+              base - m.actualBoundingBoxAscent, base + m.actualBoundingBoxDescent];
+    }
+
+    var mm = gsap.matchMedia();
+    mm.add('(min-width: 992px)', function () {
+      var groups = [];
+      var splits = [];
+      var pairs = [];
+      var H = 0;
+      var minGap = 0;
+      var p = 0;
+      var dirty = true;
+
+      lines.forEach(function (line, li) {
+        var split = SplitText.create(line, { type: 'chars', charsClass: 'hero-char' });
+        splits.push(split);
+        var chars = split.chars;
+        var band = BANDS[li] || BANDS[BANDS.length - 1];
+        var add = function (els) {
+          groups.push({
+            line: li,
+            els: els,
+            speed: gsap.utils.random(band[0], band[1]),
+            ease: gsap.parseEase(EASES[Math.floor(Math.random() * EASES.length)]),
+            delay: gsap.utils.random(0, 0.25),
+            y: 0
+          });
+        };
+        var i = 0;
+        while (i < chars.length) {
+          var size = 1 + Math.floor(Math.random() * 3);
+          add(chars.slice(i, i + size));
+          i += size;
+        }
+        if (li === 0 && video && line.contains(video)) add([video]);
+      });
+
+      /* Rustpositie meten en vastleggen welke groepjes boven elkaar staan */
+      function measure() {
+        H = header.offsetHeight;
+        minGap = MIN_GAP_REM * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
+        groups.forEach(function (g) { gsap.set(g.els, { y: 0 }); });
+        groups.forEach(function (g) {
+          var boxes = g.els.map(inkBox);
+          g.box = [
+            Math.min.apply(null, boxes.map(function (b) { return b[0]; })),
+            Math.max.apply(null, boxes.map(function (b) { return b[1]; })),
+            Math.min.apply(null, boxes.map(function (b) { return b[2]; })),
+            Math.max.apply(null, boxes.map(function (b) { return b[3]; }))
+          ];
+        });
+        pairs = [];
+        groups.forEach(function (lo) {
+          groups.forEach(function (up) {
+            if (up.line >= lo.line) return;
+            if (up.box[1] <= lo.box[0] || lo.box[1] <= up.box[0]) return;
+            pairs.push({ up: up, lo: lo, gap: lo.box[2] - up.box[3] });
+          });
+        });
+        groups.forEach(function (g) { gsap.set(g.els, { y: g.y }); });
+        dirty = true;
+      }
+
+      var st = ScrollTrigger.create({ trigger: header, start: 0, end: 'bottom top' });
+
+      function tick(time, deltaTime) {
+        var f = Math.min(deltaTime, 100) / 16.667;
+        var target = st.progress;
+        if (p === target && !dirty) return;
+        dirty = false;
+        p += (target - p) * (1 - Math.pow(1 - SMOOTH, f));
+        if (Math.abs(target - p) < 0.0005) p = target;
+        groups.forEach(function (g) {
+          var q = Math.max(0, Math.min(1, (p - g.delay) / (1 - g.delay)));
+          g.y = -H * TRAVEL * g.speed * g.ease(q);
+        });
+        /* Van boven naar onder: nooit verder omhoog dan het groepje erboven toelaat */
+        for (var li = 1; li < lines.length; li++) {
+          for (var k = 0; k < pairs.length; k++) {
+            var pr = pairs[k];
+            if (pr.lo.line !== li) continue;
+            var limit = pr.up.y - pr.gap + minGap;
+            if (pr.lo.y < limit) pr.lo.y = limit;
+          }
+        }
+        groups.forEach(function (g) { gsap.set(g.els, { y: g.y }); });
+      }
+
+      var onResize = debounce(measure, 150);
+      measure();
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(measure);
+      window.addEventListener('resize', onResize);
+      gsap.ticker.add(tick);
+
+      /* Onder 992px of bij verlaten: alles terug naar de gewone tekst */
+      return function () {
+        gsap.ticker.remove(tick);
+        window.removeEventListener('resize', onResize);
+        st.kill();
+        groups.forEach(function (g) { gsap.set(g.els, { clearProps: 'transform' }); });
+        splits.forEach(function (s) { s.revert(); });
+      };
+    });
+  }
 
   /* ─── Marquee ──────────────────────────────────────────────── */
   ready(function () {
