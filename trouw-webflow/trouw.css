@@ -183,9 +183,15 @@ body::-webkit-scrollbar{display:none}
   .navbar_component.is-stuck > .padding-global::before,
   .navbar_component.is-stuck > .padding-global::after{opacity:1}
 }
-/* De plakkende foto bij de specialisaties: direct onder het kader */
+/* De plakkende foto bij de specialisaties: 1em onder het kader. Komt de
+   contactregel terug (is-up), dan schuift de foto mee omlaag, even ver
+   als de header (--header-hide, 3.1875em). */
 @media (max-width:767px){
-  .spec_media{top:5.375em}
+  .spec_media{top:6.375em;transition:top .45s var(--ease-out)}
+  .navbar_component.is-up + .main-wrapper .spec_media{top:9.5625em}
+}
+@media (max-width:767px) and (prefers-reduced-motion:reduce){
+  .spec_media{transition:none}
 }
 
 /* ===== TEKSTROL BIJ HOVER =====

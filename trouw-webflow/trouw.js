@@ -1129,6 +1129,8 @@
      de tekst bij de leeslijn krijgt is-active, samen met zijn foto. Op
      mobiel ligt de leeslijn midden in de ruimte onder de foto; bij minder
      beweging op desktop volgt de wissel de scrollpositie in de sectie.
+     Op mobiel worden de teksten achter de foto afgeknipt, zodat ze niet
+     zichtbaar zijn in de ruimte tussen de foto en het kader.
 
      scale     = hoeveel kleiner een kaart per laag eronder wordt
      peek      = hoeveel een kaart per laag omhoog schuift, in em
@@ -1144,6 +1146,7 @@
   var specCards = gsap.utils.toArray('.spec_card');
   var specComp = document.querySelector('.spec_component');
   var specMedia = document.querySelector('.spec_media');
+  var specList = document.querySelector('.spec_texts');
   var specTrack = document.querySelector('.spec_track');
 
   if (specComp && specTrack && specTexts.length) {
@@ -1235,7 +1238,14 @@
           specSet(Math.round((self ? self.progress : 0) * (n - 1)));
           return;
         }
-        var line = (specMedia ? specMedia.getBoundingClientRect().bottom : 0);
+        var photo = specMedia ? specMedia.getBoundingClientRect() : null;
+        /* Knippen op halve hoogte van de foto: ver genoeg van beide
+           randen om ook bij snel scrollen niet zichtbaar te zijn */
+        if (photo && specList) {
+          var cut = photo.top + photo.height / 2 - specList.getBoundingClientRect().top;
+          specList.style.clipPath = cut > 0 ? 'inset(' + Math.round(cut) + 'px -2em -2em -2em)' : '';
+        }
+        var line = photo ? photo.bottom : 0;
         line = (line + window.innerHeight) / 2;
         var best = 0, bestDist = Infinity;
         specTexts.forEach(function (el, i) {
@@ -1254,6 +1264,8 @@
         onRefresh: specCheck
       });
       specCheck(st);
+
+      return function () { if (specList) specList.style.clipPath = ''; };
     });
   }
 
