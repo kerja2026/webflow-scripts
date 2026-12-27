@@ -104,13 +104,18 @@
             y: 0
           });
         };
+        /* De video-inzet ([data-hero-inset]) staat op de plek van letters die
+           alleen voor schermlezers zijn. Die letters doen niet mee; de video
+           is een eigen groepje in zijn regel. */
+        var inset = line.querySelector('[data-hero-inset]');
+        var rest = chars.filter(function (c) { return !(inset && inset.contains(c)); });
         var i = 0;
-        while (i < chars.length) {
+        while (i < rest.length) {
           var size = 1 + Math.floor(Math.random() * 3);
-          add(chars.slice(i, i + size));
+          add(rest.slice(i, i + size));
           i += size;
         }
-        if (li === 0 && video && line.contains(video)) add([video]);
+        if (video && line.contains(video)) add([video]);
       });
 
       /* Rustpositie meten en vastleggen welke groepjes boven elkaar staan */
