@@ -325,28 +325,4 @@
     }
   });
 
-  /* ═══════════════════════════════════════════════════════════
-     16. Cookiebot
-     ───────────────────────────────────────────────────────────
-     De dialoog blijft tijdens de intro-overgang onzichtbaar via
-     de klasse cfh-intro (zie transition.css). Er worden geen
-     display-regels meer geforceerd, dus Cookiebot kan de dialoog
-     en de underlay na een keuze gewoon zelf weghalen.
-
-     Vangnet: na een keuze zorgen we dat scrollen nooit geblokkeerd
-     blijft, en laten we Lenis de dialoog met rust.
-     ═══════════════════════════════════════════════════════════ */
-  function cookiebotDialoogKlaar() {
-    var dialoog = document.getElementById('CybotCookiebotDialog');
-    if (dialoog) dialoog.setAttribute('data-lenis-prevent', '');
-  }
-  function scrollVrijgeven() {
-    if (lenis && lenis.isStopped) lenis.start();
-  }
-  window.addEventListener('CookiebotOnDialogInit', cookiebotDialoogKlaar);
-  window.addEventListener('CookiebotOnDialogDisplay', cookiebotDialoogKlaar);
-  ['CookiebotOnAccept', 'CookiebotOnDecline', 'CookiebotOnConsentReady'].forEach(function (naam) {
-    window.addEventListener(naam, scrollVrijgeven);
-  });
-
 })();

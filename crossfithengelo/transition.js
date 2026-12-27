@@ -10,7 +10,7 @@
   var overlay = document.getElementById('page-overlay');
 
   /* Geen overlay (prefers-reduced-motion of injector mislukt):
-     niets te doen, Cookiebot vrijgeven. */
+     niets te doen, intro-klasse weghalen. */
   if (!overlay) {
     root.classList.remove('cfh-intro');
     return;

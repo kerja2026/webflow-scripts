@@ -173,7 +173,6 @@ html.lenis { height: auto; }
 }
 
 body.is-menu-open { overflow: hidden; }
-body.is-menu-open #CookiebotWidget { display: none; }
 
 /* ─── Marquee ──────────────────────────────────────────────── */
 .scrolling_text_section,
@@ -191,25 +190,6 @@ body.is-menu-open #CookiebotWidget { display: none; }
 }
 .scrolling-text,
 .marquee_text { white-space: nowrap; flex-shrink: 0; padding-right: 5rem; }
-
-/* ─── Cookiebot popup-formaat ──────────────────────────────────
-   Alleen maat en scrollgedrag. Nooit display, visibility of
-   opacity overschrijven: dat beheert Cookiebot zelf. Het
-   verbergen tijdens de pagina-overgang staat in transition.css.
-   -webkit-overflow-scrolling is weg (verouderd, kan op iOS
-   scroll-blokkades veroorzaken). */
-#CybotCookiebotDialog {
-  max-height: 90vh !important;
-  max-height: 90dvh !important;
-  overflow-y: auto !important;
-  overscroll-behavior: contain;
-}
-#CybotCookiebotDialogBody {
-  max-height: 70vh !important;
-  max-height: 70dvh !important;
-  overflow-y: auto !important;
-  overscroll-behavior: contain;
-}
 
 /* ─── Zwevende proefles-knop (alleen aanwezig op home) ─────────
    Maten in rem, zodat de knop meeschaalt met Osmo.
