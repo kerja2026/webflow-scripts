@@ -226,7 +226,10 @@
    Laden: tekst per willekeurig lettergroepje, video van 10x10px naar fullscreen, tekst en navbar naar licht.
    Daarna pas komen hamburgermenu, logo en abonnementenknop binnen, in die volgorde.
    De tekst achter de video (header_intro) wordt pas zichtbaar als de video fullscreen is.
-   Scrollen (pin 2 schermhoogtes): kader krimpt naar 50%, schuift omhoog tot 10% van het kader in beeld is, dan loslaten.
+   Scrollen (pin 2 schermhoogtes): kader krimpt tot het middelste van drie gelijke vlakken in 16:9,
+   met links en rechts een foto (data-hero-photo) die van buiten het beeld mee naar binnen schuift.
+   Tussen de buitenste vlakken en de browserrand 2rem, tussen de vlakken 1,5rem.
+   Daarna schuift alles omhoog, de foto's een fractie (8vh) sneller dan de video, en laat de pin los.
    De video pauzeert zodra 99% van het kader uit beeld is en speelt verder als hij terugkomt.
    (verplaatst uit de custom code van de Home-pagina)
    ═══════════════════════════════════════════════════════════ */
@@ -260,9 +263,34 @@ document.addEventListener('DOMContentLoaded',function(){
 
   var introDone=false;
   function light(on){if(nav)nav.classList.toggle('is-light',on)}
-  /* Videokader: c = inset per kant in procenten. Alleen na de intro, anders botst het met de groei-animatie */
-  var frame={c:0};
-  function clip(){if(introDone)video.style.clipPath='inset('+frame.c+'% '+frame.c+'%)'}
+  /* Videokader en foto's. frame.p = krimpen (0-1), frame.q = omhoog schuiven (0-1).
+     Alleen na de intro, anders botst het met de groei-animatie */
+  var frame={p:0,q:0,cx:0,cy:0};
+  var comp=video.parentElement;
+  var photoL=document.querySelector('[data-hero-photo="left"]'),photoR=document.querySelector('[data-hero-photo="right"]');
+  var RATIO=16/9,LEAD=.08;
+  function rem(){return parseFloat(getComputedStyle(document.documentElement).fontSize)||16}
+  function clip(){
+    if(!introDone)return;
+    var R=rem(),gap=1.5*R,avail=window.innerWidth-4*R;
+    var w=(avail-2*gap)/3,hEnd=w/RATIO;
+    var vw=video.offsetWidth,vh=video.offsetHeight;
+    frame.cx=Math.max(0,(vw-w)/2)*frame.p;frame.cy=Math.max(0,(vh-hEnd)/2)*frame.p;
+    video.style.clipPath='inset('+frame.cy+'px '+frame.cx+'px)';
+    if(!photoL||!photoR)return;
+    var show=frame.p>.001;
+    photoL.style.visibility=photoR.style.visibility=show?'visible':'hidden';
+    if(!show)return;
+    /* Posities ten opzichte van header_component, gemeten op het zichtbare kader */
+    var r=video.getBoundingClientRect(),c=comp.getBoundingClientRect();
+    var top=r.top-c.top+frame.cy,h=r.height-2*frame.cy,pw=h*RATIO;
+    var left=r.left-c.left+frame.cx,right=r.right-c.left-frame.cx;
+    var y=top-frame.q*LEAD*window.innerHeight;
+    photoL.style.width=photoR.style.width=pw+'px';
+    photoL.style.height=photoR.style.height=h+'px';
+    photoL.style.transform='translate('+(left-gap-pw)+'px,'+y+'px)';
+    photoR.style.transform='translate('+(right+gap)+'px,'+y+'px)';
+  }
   /* Video staat fullscreen: pas nu mag de tekst achter de video zichtbaar worden */
   function finish(){introDone=true;video.style.visibility='visible';clip();if(introText)introText.style.visibility='visible'}
   var hasGsap=typeof gsap!=='undefined';
@@ -288,8 +316,8 @@ document.addEventListener('DOMContentLoaded',function(){
   }
 
   /* ---- 2. scroll: krimpen, omhoog, loslaten ----
-     0    - 0.45 : kader krimpt naar het midden tot 50% (inset 25%), kop vervaagt
-     0.45 - 1    : kader schuift omhoog tot 10% ervan (5vh) in beeld is = 70vh
+     0    - 0.45 : kader krimpt naar het middelste vlak, foto's schuiven binnen, kop vervaagt
+     0.45 - 1    : kader en foto's schuiven omhoog (video 70%, foto's 8vh extra)
      daarna       : pin los, tekst en video scrollen mee met de pagina */
   if(hasGsap&&typeof ScrollTrigger!=='undefined'){
     gsap.registerPlugin(ScrollTrigger);
@@ -297,9 +325,13 @@ document.addEventListener('DOMContentLoaded',function(){
       onUpdate:function(s){if(introDone)light(s.progress<.08)},
       onLeave:function(){light(false)},
       onLeaveBack:function(){if(introDone)light(true)}}});
-    st.to(frame,{c:25,ease:'none',duration:.45,onUpdate:clip},0);
+    st.to(frame,{p:1,ease:'none',duration:.45},0);
     if(content)st.to(content,{opacity:0,ease:'none',duration:.2},0);
     st.to(video,{yPercent:-70,ease:'none',duration:.55},.45);
+    st.to(frame,{q:1,ease:'none',duration:.55},.45);
+    /* Per frame bijwerken: het kader verschuift ook door de pin en de scrub-naloop */
+    gsap.ticker.add(clip);
+    window.addEventListener('resize',clip);
   }
 
   /* ---- 3. video pauzeren als het kader voor 99% uit beeld is ----
@@ -307,7 +339,7 @@ document.addEventListener('DOMContentLoaded',function(){
      Weer in beeld: verder spelen waar hij stopte. Per frame, zodat ook de scrub-naloop meetelt. */
   var playing=true;
   function share(){
-    var r=video.getBoundingClientRect(),cx=r.width*frame.c/100,cy=r.height*frame.c/100;
+    var r=video.getBoundingClientRect(),cx=frame.cx,cy=frame.cy;
     var t=r.top+cy,b=r.bottom-cy,l=r.left+cx,rt=r.right-cx,a=(b-t)*(rt-l);
     if(a<=0)return 0;
     var vw=Math.max(0,Math.min(rt,window.innerWidth)-Math.max(l,0)),vh=Math.max(0,Math.min(b,window.innerHeight)-Math.max(t,0));
