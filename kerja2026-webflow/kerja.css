@@ -139,7 +139,7 @@ html.is-scrolling .kerja-scrollbar { opacity: 1; }
   transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .link-split_letter { text-decoration: inherit; }
-/* een spatie als losse letter (labels met meer woorden, zoals de keuzes op Connect 2) moet breedte houden */
+/* een spatie als losse letter (labels met meer woorden) moet breedte houden */
 .navbar_label-letter { white-space: pre; }
 
 /* Dots-lines groeien van links naar rechts zodra ze in beeld komen.
@@ -571,16 +571,6 @@ html.is-case-cursor .cursor-dot { visibility: hidden; }
 @media (hover: hover) and (pointer: fine) and (min-width: 768px) and (prefers-reduced-motion: reduce) {
   .work_list > .work_item { transition: none; }
 }
-
-/* Connect-formulier (kerja.js, pagina Connect 2): gekozen optie = gevulde bolletjes; veld met focus = gevulde
-   bolletjes op de lijn eronder; een stap die niet aan de beurt is, blijft weg (ook als een class display zet). */
-.navbar_cell.is-option[aria-pressed="true"] .navbar_cell-dot { background-color: var(--light); }
-.form_field:focus-within .dots-line_dot { background-color: var(--light); }
-/* toetsenbordfocus op een keuze of knop: stippellijn in de lichte kleur in plaats van de blauwe rand van de browser */
-.form_form :is(.navbar_cell, .form_back):focus { outline: 0; }
-.form_form :is(.navbar_cell, .form_back):focus-visible { outline: 1px dashed var(--light); outline-offset: 0.25em; }
-.form_form .form_back:focus-visible { outline-offset: 0.33333em; }
-[data-cf-step][hidden] { display: none !important; }
 
 /* Dots-lines (titels): 1px ruimte tussen bolletje en lijn (in Webflow 0.125em) */
 .dots-line_line { margin-left: 1px; margin-right: 1px; }
