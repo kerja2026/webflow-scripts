@@ -18,6 +18,17 @@ Antwoord in het Nederlands.
 Wijzig alleen bestanden in de map van de site waar de opdracht over gaat.
 Zet nooit bestanden van een andere site in die map, en niets in de hoofdmap.
 
+## Maten: em op 1512px
+
+- Peter ontwerpt in Figma op 1512px. Nieuwe elementen en stijlen altijd in em.
+- Omrekenen: px uit Figma gedeeld door de berekende font-size bij een venster van
+  1512px. Voor font-size: die van het bovenliggende element. Voor alle andere
+  maten: die van het element zelf.
+- Font-size van de body bij 1512px: Praktijk Trouw 16px, Kerja 2026 12px,
+  CrossFit Hengelo 14.7px.
+- Bestaande maten in rem blijven staan. Zet ze niet om naar em zonder opdracht.
+- Pas de bestaande schaling van een site niet aan.
+
 ## Praktijk Trouw
 
 - Webflow site-ID: `6a7990118653bed4eca8c876`
@@ -47,7 +58,8 @@ Zet nooit bestanden van een andere site in die map, en niets in de hoofdmap.
   `<script src="https://kerja-leadtracker.pwvanleijen.workers.dev/tracker.js" defer></script>`
   Bij het omzetten naar een nieuwe tag vervang je alleen de jsDelivr-links.
   Laat de leadtracker-regel staan en zet hem terug als hij ontbreekt.
-- Maten in rem (Osmo-schaling, designbreedte 1512), niet in px.
+- Nieuwe maten in em, niet in px (zie "Maten"). Bestaande maten staan in rem
+  (Osmo-schaling, root-variant, designbreedte 1512) en blijven zo.
 - Hero-halftones krijgen vanzelf parallax (kerja.js, "Hero-parallax"): `[data-connect-hands]`,
   `[data-halftone-video]` en elk vlak met `data-hero-parallax` in een `.section_hero`. Geef een nieuwe
   hero-halftone op een toekomstige pagina dus dat attribuut (snelheid eventueel met `data-parallax="0.3"`).
@@ -79,8 +91,9 @@ Zet nooit bestanden van een andere site in die map, en niets in de hoofdmap.
 - Alle drie verwijzen altijd naar dezelfde tag. GSAP, Lenis, het
   overlay-script en de Google-verificatie horen niet bij de repository: laat
   ze staan en zet ze terug als ze ontbreken.
-- Maten in rem (Osmo-schaling, root-variant, designbreedte 1440, alleen vanaf
-  992px; daaronder blijft de root 16px), niet in px. Randen van 1px blijven px.
+- Nieuwe maten in em, niet in px (zie "Maten"). Bestaande maten staan in rem en
+  blijven zo. De Osmo-schaling van deze site is gebouwd op 1440px (root-variant,
+  alleen vanaf 992px; daaronder blijft de root 16px). Randen van 1px blijven px.
 - Beweging die in px is ontworpen gaat door `rem()` in `crossfithengelo.js`,
   zodat hij meeschaalt met Osmo.
 
