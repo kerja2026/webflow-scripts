@@ -24,7 +24,7 @@ Zet nooit bestanden van een andere site in die map, en niets in de hoofdmap.
 - Omrekenen: px uit Figma gedeeld door de berekende font-size bij een venster van
   1512px. Voor font-size: die van het bovenliggende element. Voor alle andere
   maten: die van het element zelf.
-- Font-size van de body bij 1512px: Praktijk Trouw 16px, Kerja 2026 12px,
+- Font-size van de body bij 1512px: Praktijk Trouw 16px, Kerja 2026 16px,
   CrossFit Hengelo 14.7px.
 - Bestaande maten in rem blijven staan. Zet ze niet om naar em zonder opdracht.
 - Pas de bestaande schaling van een site niet aan.
@@ -59,8 +59,8 @@ Zet nooit bestanden van een andere site in die map, en niets in de hoofdmap.
 body { font-size: var(--size-font); }
 ```
 
-De drie sites hieronder zijn van voor deze standaard. Ze houden hun eigen
-schaling en classnamen.
+Praktijk Trouw en CrossFit Hengelo zijn van voor deze standaard. Ze houden hun
+eigen schaling en classnamen. Kerja 2026 staat sinds v1.94.0 op deze schaling.
 
 ## Praktijk Trouw
 
@@ -91,8 +91,9 @@ schaling en classnamen.
   `<script src="https://kerja-leadtracker.pwvanleijen.workers.dev/tracker.js" defer></script>`
   Bij het omzetten naar een nieuwe tag vervang je alleen de jsDelivr-links.
   Laat de leadtracker-regel staan en zet hem terug als hij ontbreekt.
-- Nieuwe maten in em, niet in px (zie "Maten"). Bestaande maten staan in rem
-  (Osmo-schaling, root-variant, designbreedte 1512) en blijven zo.
+- Alle maten in em, niet in rem of px (zie "Maten"). De Osmo-schaling staat op de
+  body (designbreedte 1512), niet op de root. Scripts lezen de schaal van
+  `document.body`; `rem()` in kerja.js geeft die waarde terug.
 - Hero-halftones krijgen vanzelf parallax (kerja.js, "Hero-parallax"): `[data-connect-hands]`,
   `[data-halftone-video]` en elk vlak met `data-hero-parallax` in een `.section_hero`. Geef een nieuwe
   hero-halftone op een toekomstige pagina dus dat attribuut (snelheid eventueel met `data-parallax="0.3"`).
