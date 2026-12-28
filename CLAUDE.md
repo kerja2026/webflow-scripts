@@ -146,7 +146,10 @@ eigen schaling en classnamen. Kerja 2026 staat sinds v1.94.0 op deze schaling.
 7. Tag en release:
    - patch (`X.Y.Z+1`): reparatie of kleine aanpassing
    - minor (`X.Y+1.0`): nieuw effect of nieuwe functie
-   - `gh release create <site>-vX.Y.Z --title "<site>-vX.Y.Z" --notes "..."`
+   - Peter maakt de tag. Claude geeft na de push een ingevulde link:
+     `https://github.com/kerja2026/webflow-scripts/releases/new?tag=<site>-vX.Y.Z&target=main&title=<site>-vX.Y.Z`
+   - Na "tag gemaakt" gaat Claude zonder nieuwe "proceed" verder. Zonder tag
+     geen scriptlinks omzetten en niets publiceren.
 8. Controleer de release: de bestanden in de tag zijn gelijk aan wat je
    wilde uitbrengen, en
    `https://cdn.jsdelivr.net/gh/kerja2026/webflow-scripts@<tag>/<map>/<bestand>`
