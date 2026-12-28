@@ -2132,7 +2132,10 @@
     M0 = M1; M1 = mx === null ? null : [mx, my];
     var u = rem(), g = 0.25 * u + 1, busy = false;
     frames.forEach(function (f) {
-      var r = f.el.getBoundingClientRect(), w = f.el.offsetWidth, h = f.el.offsetHeight;
+      var r = f.el.getBoundingClientRect(), h = f.el.offsetHeight;
+      /* offsetWidth rondt af op hele pixels; de knop View live site krijgt de echte breedte, zodat zijn rechterlijn
+         precies op de rechterlijn van de zigzag valt */
+      var w = menu.classList.contains('case-live_component') ? r.width : f.el.offsetWidth;
       if (!w || !h || !r.width) return;
       var kx = w / r.width, ky = h / r.height; // schaal (--menu-fit) terugrekenen naar het vakje
       var E = {
