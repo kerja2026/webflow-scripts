@@ -1,6 +1,6 @@
 /* Kerja 2026 — osmo.css
    Geladen: sitebreed, head (als eerste)
-   Osmo Scaling System, root-variant. Designbreedte 1512, tablet 834, mobiel liggend 550, mobiel 390. 1rem = 16px op de designbreedte.
+   Osmo Scaling System, schaling op de body. Designbreedte 1512, tablet 834, mobiel liggend 550, mobiel 390. 1em = 16px op de designbreedte.
    Bron: github.com/kerja2026/webflow-scripts, map kerja2026-webflow. Wijzig hier, niet in Webflow. */
 
 :root {
@@ -20,4 +20,4 @@
 @media screen and (max-width: 479px) {
   :root { --size-container-ideal: 390; --size-container-min: 320px; --size-container-max: 479px; }
 }
-html { font-size: var(--size-font); }
+body { font-size: var(--size-font); }

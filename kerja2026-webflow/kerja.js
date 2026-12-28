@@ -109,7 +109,7 @@
     liftQueued = false;
     if (!hasMenu || !bottomRow || scrolling) return;
     var cs = getComputedStyle(root);
-    var fs = parseFloat(cs.fontSize) || 16;
+    var fs = parseFloat(getComputedStyle(document.body).fontSize) || 16;
     var off = parseFloat(cs.getPropertyValue('--kerja-bottom-offset')) || 0;
     var need = window.innerHeight - bottomRow.getBoundingClientRect().top + LIFT_GAP * fs;
     var l = Math.max(0, Math.round(need - MENU_BOTTOM - off));
@@ -138,7 +138,7 @@
   function fit() {
     if (!hasMenu) return;
     var mask = list.closest('.menu_list-mask') || list.parentElement;
-    var rem = parseFloat(getComputedStyle(root).fontSize) || 16, gap = FIT_GAP * rem;
+    var rem = parseFloat(getComputedStyle(document.body).fontSize) || 16, gap = FIT_GAP * rem;
     var m = mask.getBoundingClientRect();
     var top = m.bottom - mask.offsetHeight; // bovenkant op ware grootte (de schaal begint onderaan)
     var s = Math.min(1, (m.bottom - gap) / (m.bottom - top), (window.innerWidth - m.left - gap) / mask.offsetWidth);
@@ -414,7 +414,7 @@
       while (points.length > 1 && k === last);
       last = k;
       letters.forEach(function (l, j) {
-        l.style.transform = j >= k ? 'translateX(' + SHIFT + 'rem)' : '';
+        l.style.transform = j >= k ? 'translateX(' + SHIFT * (parseFloat(getComputedStyle(document.body).fontSize) || 16) + 'px)' : '';
       });
     });
 
@@ -494,7 +494,7 @@
      tijdens het scrollen bewegen alleen de zigzags die in beeld zijn, en eerst wordt alles gemeten,
      daarna pas getekend, en alleen wat echt verandert. */
   var REM = 16;
-  function readRem() { REM = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; }
+  function readRem() { REM = parseFloat(getComputedStyle(document.body).fontSize) || 16; }
   readRem();
   function rem() { return REM; }
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -667,7 +667,7 @@
             if (j === i) amount = own;
             else if (j > i) amount = own + SHIFT;
           }
-          other.style.transform = amount ? 'translateX(' + amount + 'rem)' : '';
+          other.style.transform = amount ? 'translateX(' + amount * (parseFloat(getComputedStyle(document.body).fontSize) || 16) + 'px)' : '';
         });
       });
     });
@@ -727,8 +727,8 @@
   function frame(open) {
     var w = open ? W_ALL : W_K;
     svg.setAttribute('viewBox', '0 -.5 ' + w + ' ' + H);
-    svg.style.width = (w / H * h / 16) + 'rem';
-    svg.style.height = (h / 16) + 'rem';
+    svg.style.width = (w / H * h / 16) + 'em';
+    svg.style.height = (h / 16) + 'em';
     svg.style.overflow = 'visible';
   }
   dot.setAttribute('x', DOT_K);
@@ -1173,7 +1173,7 @@
 
   function resize() {
     dpr = window.devicePixelRatio || 1;
-    rem = parseFloat(getComputedStyle(root).fontSize) || 16;
+    rem = parseFloat(getComputedStyle(document.body).fontSize) || 16;
     S = 2 * Math.ceil(CURSOR * rem + 2);   // CSS-pixels (even): het bolletje plus een rand voor de lijn
     canvas.width = Math.round(S * dpr); canvas.height = Math.round(S * dpr);
     canvas.style.width = canvas.style.height = S + 'px';
@@ -1278,7 +1278,7 @@
     return;
   }
   document.body.appendChild(l);
-  function rem() { return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; }
+  function rem() { return parseFloat(getComputedStyle(document.body).fontSize) || 16; }
   a.addEventListener('pointermove', function (e) {
     if (e.pointerType !== 'mouse') return;
     var o = OFFSET * rem();
@@ -2052,7 +2052,7 @@
   var intro = comp.querySelector('.hero_intro');
   var MIN_TOP = 2, MIN_K = 0.72;
   var MQ = window.matchMedia('(min-width: 992px)');
-  function rem() { return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; }
+  function rem() { return parseFloat(getComputedStyle(document.body).fontSize) || 16; }
   function reset() { if (intro) intro.style.marginTop = ''; comp.style.removeProperty('--hero-k'); }
   /* de hero mag hoog zijn als de min-height (100svh min menu en marge); alles daarboven is te veel */
   function over() {
@@ -2097,7 +2097,7 @@
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   var PLUCK = 0.18, PLUCK_MAX = 0.625, PLUCK_PART = 0.06, PLUCK_HZ = 3.5, PLUCK_DAMP = 0.18;
   var NS = 'http://www.w3.org/2000/svg';
-  function rem() { return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; }
+  function rem() { return parseFloat(getComputedStyle(document.body).fontSize) || 16; }
   var frames = Array.prototype.map.call(menu.querySelectorAll('.menu_cell-frame'), function (el) {
     var svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('class', 'menu_lines'); svg.setAttribute('aria-hidden', 'true');
@@ -2364,7 +2364,7 @@
   /* grote labels: zachtere veer, zwaait rustiger uit */
   function springCard(k) { return k >= 1 ? 1 : 1 - Math.exp(-5.5 * k) * Math.cos(k * Math.PI * 2); }
   function bowAt(k) { return k >= 1 ? 0 : Math.exp(-5 * k) * Math.cos(k * Math.PI * 2.2); }
-  function rem() { return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; }
+  function rem() { return parseFloat(getComputedStyle(document.body).fontSize) || 16; }
   function clamp01(v) { return Math.min(1, Math.max(0, v)); }
   function grow(e) { return Math.max(0, 1 - (1 - e) * (e > 1 ? 0.35 : 1)); }
   function isSmall() { return window.innerWidth < 992; }
@@ -2753,9 +2753,9 @@
     if (inner) inner.style.transform = '';
     main.style.marginBottom = ''; main.style.paddingBottom = '';
     /* de ruimte uit Webflow naar de pagina verplaatsen */
-    var rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    var rem = parseFloat(getComputedStyle(document.body).fontSize) || 16;
     var gap = (parseFloat(getComputedStyle(footer).paddingTop) || 0) - FOOT_PAD * rem;
-    footer.style.paddingTop = FOOT_PAD + 'rem';
+    footer.style.paddingTop = FOOT_PAD + 'em';
     if (gap > 0) main.style.paddingBottom = ((parseFloat(getComputedStyle(main).paddingBottom) || 0) + gap) + 'px';
     fh = footer.offsetHeight;
     on = window.innerWidth >= MIN_W && fh <= window.innerHeight * FIT;
@@ -2878,7 +2878,7 @@
   var DOT_R = 0.21875;  // rem, straal (buitenkant) van het hoekbolletje
   var DOT_GAP = 1;      // px, ruimte tussen het bolletje en het begin van de lijn
   var NS = 'http://www.w3.org/2000/svg';
-  function remPx() { return parseFloat(getComputedStyle(root).fontSize) || 16; }
+  function remPx() { return parseFloat(getComputedStyle(document.body).fontSize) || 16; }
   function txt(el) { return el ? (el.textContent || '').replace(/\s+/g, ' ').trim() : ''; }
   function makeLabels(item, box) {
     var layer = document.createElement('div');
@@ -3724,7 +3724,7 @@
 
   /* vlakje dat met de cursor meebeweegt */
   if (label && fine) {
-    var rem = function () { return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; };
+    var rem = function () { return parseFloat(getComputedStyle(document.body).fontSize) || 16; };
     var lx = 0, ly = 0, on = false;
     var place = function () {
       var o = LABEL_OFFSET * rem();
@@ -3779,8 +3779,8 @@
     '.prc-grid.is-live .prc-item{position:absolute;transition:left ' + d + 'ms ' + ease + ',top ' + d + 'ms ' + ease + ',width ' + d + 'ms ' + ease + ',height ' + d + 'ms ' + ease + '}' +
     '.prc-item .prc-title{transition:max-width ' + d + 'ms ' + ease + '}' +
     '.prc-item .prc-title>.heading-style-h6{transition:font-size ' + d + 'ms ' + ease + ',line-height ' + d + 'ms ' + ease + '}' +
-    '.prc-item.is-active .prc-title{max-width:var(--prc-w,14rem)}' +
-    '.prc-item.is-active .prc-title>.heading-style-h6{font-size:var(--prc-fs,' + TITLE + 'rem);line-height:calc(var(--prc-fs,' + TITLE + 'rem) * ' + (TITLE_LH / TITLE) + ')}' +
+    '.prc-item.is-active .prc-title{max-width:var(--prc-w,14em)}' +
+    '.prc-item.is-active .prc-title>.heading-style-h6{font-size:var(--prc-fs,' + TITLE + 'em);line-height:' + (TITLE_LH / TITLE) + 'em}' +
     '}.prc-hide{visibility:hidden}' +
     '.prc-grid.is-drawn,.prc-grid.is-drawn .prc-item{border-color:transparent!important}' +
     '.process_frame{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible!important;pointer-events:none;z-index:2}' +
@@ -3855,7 +3855,7 @@
      vergrote vlak (breedte min padding), dan wordt hij voor dat vlak kleiner (--prc-fs), tot hij precies past. */
   var ctx = document.createElement('canvas').getContext('2d');
   function measure() {
-    var px = TITLE * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
+    var px = TITLE * (parseFloat(getComputedStyle(document.body).fontSize) || 16);
     items.forEach(function (it) {
       var h = it.querySelector('.prc-title > .heading-style-h6'); if (!h) return;
       var cs = getComputedStyle(h), txt = h.textContent.trim(), ics = getComputedStyle(it);
@@ -3887,7 +3887,7 @@
   var elastic = window.matchMedia('(hover: hover) and (pointer: fine)').matches && !reduce;
   var K = {}, mx = null, my = null, M0 = null, M1 = null, lastT = 0, busy = false;
   function draw(now) {
-    var b = box.getBoundingClientRect(), u = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16, g = GAP * u + 1, r = g - 1.5;
+    var b = box.getBoundingClientRect(), u = parseFloat(getComputedStyle(document.body).fontSize) || 16, g = GAP * u + 1, r = g - 1.5;
     var dt = lastT && now ? Math.min((now - lastT) / 1000, 1 / 30) : 1 / 60; lastT = now || 0;
     M0 = M1; M1 = mx === null ? null : [mx - b.left, my - b.top];
     var R = items.map(function (it) { var q = it.getBoundingClientRect(); return { l: q.left - b.left, t: q.top - b.top, r: q.right - b.left, b: q.bottom - b.top }; });
@@ -4021,7 +4021,7 @@
   items.forEach(function (it) { it.classList.add('wc-empty'); });
   if (getComputedStyle(list).position === 'static') list.style.position = 'relative';
   var lr = list.getBoundingClientRect(), r0 = vis[0].getBoundingClientRect();
-  var gap = 0.21875 * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) + 1; // straal bolletje + 1px
+  var gap = 0.21875 * (parseFloat(getComputedStyle(document.body).fontSize) || 16) + 1; // straal bolletje + 1px
   var dot = (gap - 1) - 0.5;
   var deck = document.createElementNS(NS, 'svg');
   deck.setAttribute('class', 'work-cases_deck'); deck.setAttribute('aria-hidden', 'true');
@@ -4140,7 +4140,7 @@
   var NS = 'http://www.w3.org/2000/svg', rows = window.matchMedia('(min-width: 768px)');
   /* naar binnen, per kant */
   var IN = { top: [0, 1], bottom: [0, -1], left: [1, 0], right: [-1, 0] };
-  function rem() { return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; }
+  function rem() { return parseFloat(getComputedStyle(document.body).fontSize) || 16; }
   var frames = Array.prototype.map.call(vis, function (v) {
     var item = v.closest('.work-cases_item'), list = item.parentElement;
     var svg = document.createElementNS(NS, 'svg');
@@ -4314,8 +4314,8 @@
     '.services_item.is-active{flex-grow:' + GROW + '}' +
     '.services_title{transition:max-width ' + (reduce ? 0 : DUR) + 'ms cubic-bezier(.22,1,.36,1)}' +
     '.services_title>.heading-style-h6{transition:font-size ' + (reduce ? 0 : DUR) + 'ms cubic-bezier(.22,1,.36,1),line-height ' + (reduce ? 0 : DUR) + 'ms cubic-bezier(.22,1,.36,1)}' +
-    '.services_item.is-active .services_title{max-width:var(--svc-w,14rem)}' +
-    '.services_item.is-active .services_title>.heading-style-h6{font-size:' + TITLE + 'rem;line-height:' + TITLE_LH + 'rem}' +
+    '.services_item.is-active .services_title{max-width:var(--svc-w,14em)}' +
+    '.services_item.is-active .services_title>.heading-style-h6{font-size:' + TITLE + 'em;line-height:' + (TITLE_LH / TITLE) + 'em}' +
     '}.svc-hide{visibility:hidden}' +
     '.svc-empty .services_title .dots-line_component,.svc-empty [data-services-text]{visibility:hidden}' +
     '.services_list.is-dealing .services_inner{overflow:visible}'; // titel op de eindplek mag tijdens het schuiven buiten het vlak vallen
@@ -4370,7 +4370,7 @@
   /* breedte van elke titel op de grote maat: daar groeit de lijn naartoe */
   var ctx = document.createElement('canvas').getContext('2d');
   function measure() {
-    var px = TITLE * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
+    var px = TITLE * (parseFloat(getComputedStyle(document.body).fontSize) || 16);
     items.forEach(function (it) {
       var h = it.querySelector('.services_title > .heading-style-h6');
       if (!h) return;
@@ -4415,7 +4415,7 @@
     /* stilstaande lijnen op de eindplek van elke naad (zie boven) */
     if (getComputedStyle(list).position === 'static') list.style.position = 'relative';
     var lr = list.getBoundingClientRect(), r0 = items[0].getBoundingClientRect();
-    var gap = 0.21875 * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) + 1; // straal bolletje + 1px
+    var gap = 0.21875 * (parseFloat(getComputedStyle(document.body).fontSize) || 16) + 1; // straal bolletje + 1px
     var deck = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     deck.setAttribute('class', 'services_frame services_deck'); deck.setAttribute('aria-hidden', 'true');
     deck.style.overflow = 'visible'; // anders snijdt Webflow (svg:not(:root) { overflow: hidden }) de bolletjes op de rand half af
@@ -4559,7 +4559,7 @@
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   var PLUCK = 0.18, PLUCK_MAX = 0.625, PLUCK_PART = 0.06, PLUCK_HZ = 3.5, PLUCK_DAMP = 0.18, GAP0 = 0.21875, GAP1 = 0.21875;
   var NS = 'http://www.w3.org/2000/svg';
-  function rem() { return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; }
+  function rem() { return parseFloat(getComputedStyle(document.body).fontSize) || 16; }
   var frames = items.map(function (it) {
     var svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('class', 'services_frame'); svg.setAttribute('aria-hidden', 'true');
@@ -4803,7 +4803,7 @@
   if (!loaded) window.addEventListener('load', function () { loaded = true; kick(); });
   if (!built) window.addEventListener('kerja-built', function () { built = true; kick(); }, { once: true });
 
-  function rem() { return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; }
+  function rem() { return parseFloat(getComputedStyle(document.body).fontSize) || 16; }
   /* 1 bovenaan, 0 na FOLLOW_SCROLL van de schermhoogte (zacht verloop) */
   function weight() {
     var p = Math.min(1, Math.max(0, window.scrollY / (FOLLOW_SCROLL * window.innerHeight)));
@@ -5354,7 +5354,7 @@
   var WAIT = .7, REACH = 25, FLOAT_X = .7, FLOAT_Y = .45, HZ = 2.2, DAMP = .42, FOLLOW_HZ = 3.2, FOLLOW_DAMP = .9;
   var BACK_AT = .02, BACK_HZ = 3, BACK_DAMP = .85, TOP_MIN = 9, GAP_ABOVE = 2.5, SIDE = 2.5;
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function rem() { return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; }
+  function rem() { return parseFloat(getComputedStyle(document.body).fontSize) || 16; }
   var lw = 0, lh = 0, dot = { x: 0, y: 0, k: 0 }, home = { x: 0, y: 0 }, p = { x: 0, y: 0 }, v = { x: 0, y: 0 };
   var tip = 0, fx = Math.random(), fy = Math.random(), seedX = Math.random() * 6, seedY = Math.random() * 6;
   /* plek van het vinger-bolletje, binnen de laag */
@@ -5462,7 +5462,7 @@
   /* Home: de tekst is een regel korter dan op Process. Om de bovenkant gelijk te houden met Process rekent het script
      met de hoogte van de tekst op Process (PROCESS_H rem, vijf regels); verandert die tekst, pas dit dan aan */
   var PROCESS_H = 15.05, HOME = intro.classList.contains('is-home');
-  function rem() { return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; }
+  function rem() { return parseFloat(getComputedStyle(document.body).fontSize) || 16; }
   function menuTop() {
     var menu = document.querySelector('.menu_component');
     if (!menu) return window.innerHeight;
@@ -5631,7 +5631,7 @@
     if (/^[0-9a-f]{6}$/i.test(hx)) return [parseInt(hx.slice(0, 2), 16) / 255, parseInt(hx.slice(2, 4), 16) / 255, parseInt(hx.slice(4, 6), 16) / 255];
     return fb;
   }
-  function remPx() { return parseFloat(getComputedStyle(root).fontSize) || 16; }
+  function remPx() { return parseFloat(getComputedStyle(document.body).fontSize) || 16; }
 
   var cv = document.createElement('canvas');
   cv.className = 'halftone-video_canvas';
