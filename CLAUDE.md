@@ -29,6 +29,39 @@ Zet nooit bestanden van een andere site in die map, en niets in de hoofdmap.
 - Bestaande maten in rem blijven staan. Zet ze niet om naar em zonder opdracht.
 - Pas de bestaande schaling van een site niet aan.
 
+## Standaard voor elke nieuwe site
+
+- Elke nieuwe site krijgt een eigen map met daarin deze `osmo.css`, letterlijk
+  overgenomen. De schaling staat op de body, zodat alles in em meeschaalt.
+- Laad `osmo.css` als eerste bestand in de site-head. Zet de body in het
+  Style-panel van Webflow op 16px.
+- Alle maten in em, body 16px bij 1512px. Geen rem.
+- Classnamen: de vaste lijst in de projectinstructies (Client-First V2, Engels).
+
+```css
+:root {
+  --size-unit: 16;
+  --size-container-ideal: 1512;
+  --size-container-min: 992px;
+  --size-container-max: 1920px;
+  --size-container: clamp(var(--size-container-min), 100vw, var(--size-container-max));
+  --size-font: calc(var(--size-container) / (var(--size-container-ideal) / var(--size-unit)));
+}
+@media screen and (max-width: 991px) {
+  :root { --size-container-ideal: 834; --size-container-min: 768px; --size-container-max: 991px; }
+}
+@media screen and (max-width: 767px) {
+  :root { --size-container-ideal: 550; --size-container-min: 480px; --size-container-max: 767px; }
+}
+@media screen and (max-width: 479px) {
+  :root { --size-container-ideal: 390; --size-container-min: 320px; --size-container-max: 479px; }
+}
+body { font-size: var(--size-font); }
+```
+
+De drie sites hieronder zijn van voor deze standaard. Ze houden hun eigen
+schaling en classnamen.
+
 ## Praktijk Trouw
 
 - Webflow site-ID: `6a7990118653bed4eca8c876`
@@ -99,8 +132,8 @@ Zet nooit bestanden van een andere site in die map, en niets in de hoofdmap.
 
 ## Proces bij elke wijziging
 
-1. `git pull` en controleer dat `main` gelijk is aan de nieuwste tag van de
-   site. Wijkt het af, meld dat eerst.
+1. `git pull` en controleer dat de map van de site op `main` gelijk is aan de
+   nieuwste tag van die site. Wijkt het af, meld dat eerst.
 2. Wijzig het bestand. Houd de commentaarblokken per sectie bij.
 3. Controleer: `node --check` op elk gewijzigd JS-bestand.
 4. Test waar mogelijk in een headless browser, ook op telefoonformaat
@@ -110,12 +143,12 @@ Zet nooit bestanden van een andere site in die map, en niets in de hoofdmap.
 7. Tag en release:
    - patch (`X.Y.Z+1`): reparatie of kleine aanpassing
    - minor (`X.Y+1.0`): nieuw effect of nieuwe functie
-   - `gh release create trouw-vX.Y.Z --title "trouw-vX.Y.Z" --notes "..."`
+   - `gh release create <site>-vX.Y.Z --title "<site>-vX.Y.Z" --notes "..."`
 8. Controleer de release: de bestanden in de tag zijn gelijk aan wat je
    wilde uitbrengen, en
-   `https://cdn.jsdelivr.net/gh/kerja2026/webflow-scripts@<tag>/trouw-webflow/trouw.js`
+   `https://cdn.jsdelivr.net/gh/kerja2026/webflow-scripts@<tag>/<map>/<bestand>`
    levert de nieuwe inhoud.
-9. Zet de vier scriptlinks in Webflow om naar de nieuwe tag.
+9. Zet alle scriptlinks van de site in Webflow om naar de nieuwe tag.
 10. Meld wat er veranderd is en wat Peter na publiceren moet nalopen.
     Publiceer zelf naar staging, nooit live zonder uitdrukkelijke opdracht.
 
