@@ -3,6 +3,8 @@
    Alleen op de homepage laden (page footer), NIET site-breed.
    Vereist: GSAP + ScrollTrigger + SplitText (site-breed in <head> geladen).
    Let op: video-autoplay staat al in crossfithengelo.js.
+   Onderaan: hero-intro (section_header), slider, strength en timer.
+   Stijlen voor deze pagina staan in home.css (page head).
    Bij prefers-reduced-motion beweegt er niets. De tekst, de marquee en
    de proefles-knop blijven gewoon zichtbaar.
    ═══════════════════════════════════════════════════════════ */
@@ -25,166 +27,9 @@
     return function () { clearTimeout(t); t = setTimeout(fn, ms); };
   };
 
-  /* Koppelingen: data-hero-line (hero-regel), data-marquee (sectie),
+  /* Koppelingen: data-marquee (sectie),
      data-marquee-track (bewegende band), data-marquee-item (tekst).
      De oude klassen staan erachter als terugval. */
-
-  /* ─── Hero text mask ───────────────────────────────────────── */
-  ready(function () {
-    if (!hasGsap || reduceMotion) return;
-    var lines = document.querySelectorAll('[data-hero-line], .header_line-mask .header_line, .line-mask .line-inner');
-    if (!lines.length) return;
-    gsap.from(lines, {
-      clipPath: 'inset(0 100% 0 0)',
-      duration: 1,
-      stagger: 0.2,
-      ease: 'power4.inOut',
-      delay: INTRO_DELAY,
-      onComplete: function () {
-        gsap.set(lines, { clipPath: 'none' });
-        /* Pas na de onthulling: anders knipt de clip-path de letters af */
-        initHeroScatter(lines);
-      }
-    });
-  });
-
-  /* ─── Hero: letters in groepjes omhoog bij scrollen ────────────
-     Alleen desktop (vanaf 992px). Elke regel wordt opgeknipt in willekeurige
-     groepjes van 1 tot 3 letters; de video-inzet is een eigen groepje.
-     Elk groepje krijgt een eigen snelheid, curve en startmoment.
-     Overlap kan niet: elk frame mag een groepje niet verder omhoog dan tot
-     MIN_GAP onder het groepje dat erboven staat (gemeten op de letterranden). */
-  function initHeroScatter(lines) {
-    if (typeof SplitText === 'undefined' || !hasScrollTrigger) return;
-    var header = document.querySelector('[data-hero], .header_component');
-    var video = document.querySelector('[data-hero-video], .header_video');
-    if (!header) return;
-    lines = Array.prototype.slice.call(lines);
-
-    var TRAVEL = 0.5;                                  /* deel van de headerhoogte bij snelheid 1 */
-    var BANDS = [[1.2, 2.4], [0.6, 2.0], [0.2, 1.6]];  /* snelheden per regel */
-    var EASES = ['none', 'power2.in', 'power2.out', 'power3.inOut', 'sine.inOut', 'expo.in'];
-    var MIN_GAP_REM = 0.375;                           /* 6px bij 16px root */
-    var SMOOTH = 0.09;                                 /* naloop van de scroll, per frame bij 60 fps */
-
-    var canvas = document.createElement('canvas').getContext('2d');
-    function inkBox(el) {
-      var r = el.getBoundingClientRect();
-      if (el.tagName === 'VIDEO') return [r.left, r.right, r.top, r.bottom];
-      var cs = getComputedStyle(el);
-      canvas.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
-      var m = canvas.measureText(el.textContent);
-      var base = r.top + (r.height - (m.fontBoundingBoxAscent + m.fontBoundingBoxDescent)) / 2 + m.fontBoundingBoxAscent;
-      return [r.left - m.actualBoundingBoxLeft, r.left + m.actualBoundingBoxRight,
-              base - m.actualBoundingBoxAscent, base + m.actualBoundingBoxDescent];
-    }
-
-    var mm = gsap.matchMedia();
-    mm.add('(min-width: 992px)', function () {
-      var groups = [];
-      var splits = [];
-      var pairs = [];
-      var H = 0;
-      var minGap = 0;
-      var p = 0;
-      var dirty = true;
-
-      lines.forEach(function (line, li) {
-        var split = SplitText.create(line, { type: 'chars', charsClass: 'hero-char' });
-        splits.push(split);
-        var chars = split.chars;
-        var band = BANDS[li] || BANDS[BANDS.length - 1];
-        var add = function (els) {
-          groups.push({
-            line: li,
-            els: els,
-            speed: gsap.utils.random(band[0], band[1]),
-            ease: gsap.parseEase(EASES[Math.floor(Math.random() * EASES.length)]),
-            delay: gsap.utils.random(0, 0.25),
-            y: 0
-          });
-        };
-        /* De video-inzet ([data-hero-inset]) staat op de plek van letters die
-           alleen voor schermlezers zijn. Die letters doen niet mee; de video
-           is een eigen groepje in zijn regel. */
-        var inset = line.querySelector('[data-hero-inset]');
-        var rest = chars.filter(function (c) { return !(inset && inset.contains(c)); });
-        var i = 0;
-        while (i < rest.length) {
-          var size = 1 + Math.floor(Math.random() * 3);
-          add(rest.slice(i, i + size));
-          i += size;
-        }
-        if (video && line.contains(video)) add([video]);
-      });
-
-      /* Rustpositie meten en vastleggen welke groepjes boven elkaar staan */
-      function measure() {
-        H = header.offsetHeight;
-        minGap = MIN_GAP_REM * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
-        groups.forEach(function (g) { gsap.set(g.els, { y: 0 }); });
-        groups.forEach(function (g) {
-          var boxes = g.els.map(inkBox);
-          g.box = [
-            Math.min.apply(null, boxes.map(function (b) { return b[0]; })),
-            Math.max.apply(null, boxes.map(function (b) { return b[1]; })),
-            Math.min.apply(null, boxes.map(function (b) { return b[2]; })),
-            Math.max.apply(null, boxes.map(function (b) { return b[3]; }))
-          ];
-        });
-        pairs = [];
-        groups.forEach(function (lo) {
-          groups.forEach(function (up) {
-            if (up.line >= lo.line) return;
-            if (up.box[1] <= lo.box[0] || lo.box[1] <= up.box[0]) return;
-            pairs.push({ up: up, lo: lo, gap: lo.box[2] - up.box[3] });
-          });
-        });
-        groups.forEach(function (g) { gsap.set(g.els, { y: g.y }); });
-        dirty = true;
-      }
-
-      var st = ScrollTrigger.create({ trigger: header, start: 0, end: 'bottom top' });
-
-      function tick(time, deltaTime) {
-        var f = Math.min(deltaTime, 100) / 16.667;
-        var target = st.progress;
-        if (p === target && !dirty) return;
-        dirty = false;
-        p += (target - p) * (1 - Math.pow(1 - SMOOTH, f));
-        if (Math.abs(target - p) < 0.0005) p = target;
-        groups.forEach(function (g) {
-          var q = Math.max(0, Math.min(1, (p - g.delay) / (1 - g.delay)));
-          g.y = -H * TRAVEL * g.speed * g.ease(q);
-        });
-        /* Van boven naar onder: nooit verder omhoog dan het groepje erboven toelaat */
-        for (var li = 1; li < lines.length; li++) {
-          for (var k = 0; k < pairs.length; k++) {
-            var pr = pairs[k];
-            if (pr.lo.line !== li) continue;
-            var limit = pr.up.y - pr.gap + minGap;
-            if (pr.lo.y < limit) pr.lo.y = limit;
-          }
-        }
-        groups.forEach(function (g) { gsap.set(g.els, { y: g.y }); });
-      }
-
-      var onResize = debounce(measure, 150);
-      measure();
-      if (document.fonts && document.fonts.ready) document.fonts.ready.then(measure);
-      window.addEventListener('resize', onResize);
-      gsap.ticker.add(tick);
-
-      /* Onder 992px of bij verlaten: alles terug naar de gewone tekst */
-      return function () {
-        gsap.ticker.remove(tick);
-        window.removeEventListener('resize', onResize);
-        st.kill();
-        groups.forEach(function (g) { gsap.set(g.els, { clearProps: 'transform' }); });
-        splits.forEach(function (s) { s.revert(); });
-      };
-    });
-  }
 
   /* ─── Marquee ──────────────────────────────────────────────── */
   ready(function () {
@@ -375,3 +220,192 @@
     }, 1500);
   });
 })();
+
+/* ═══════════════════════════════════════════════════════════
+   section_header: hero-intro en scroll-overgang.
+   Laden: tekst per willekeurig lettergroepje, video van 10x10px naar fullscreen, tekst en navbar naar licht.
+   Daarna pas komen hamburgermenu, logo en abonnementenknop binnen, in die volgorde.
+   De tekst achter de video (header_intro) wordt pas zichtbaar als de video fullscreen is.
+   Scrollen (pin 2 schermhoogtes): kader krimpt naar 50%, schuift omhoog tot 10% van het kader in beeld is, dan loslaten.
+   De video pauzeert zodra 99% van het kader uit beeld is en speelt verder als hij terugkomt.
+   (verplaatst uit de custom code van de Home-pagina)
+   ═══════════════════════════════════════════════════════════ */
+document.addEventListener('DOMContentLoaded',function(){
+  var h=document.querySelector('[data-hero-heading]'),video=document.querySelector('.header_video');
+  var header=document.querySelector('.section_header'),nav=document.querySelector('.navbar_wrapper');
+  var content=document.querySelector('.header_content'),introText=document.querySelector('.header_intro');
+  if(!h||!video||!header)return;
+  var DARK='#0c0c0b',LIGHT='#efe4d5';
+  var layout=document.querySelector('.navbar_layout');
+  var navItems=layout?[].slice.call(layout.children):[];
+  var text=h.textContent.trim();
+  h.setAttribute('aria-label',text);
+  var groups=[];h.innerHTML='';
+  text.split(' ').forEach(function(w){
+    var word=document.createElement('span');word.className='header_word';word.setAttribute('aria-hidden','true');
+    for(var i=0;i<w.length;){var n=1+Math.floor(Math.random()*3);var g=document.createElement('span');g.className='header_group';g.textContent=w.slice(i,i+n);word.appendChild(g);groups.push(g);i+=n;}
+    h.appendChild(word);
+  });
+  var words=[].slice.call(h.querySelectorAll('.header_word'));
+  function fit(){
+    h.style.fontSize='100px';
+    var p=h.parentElement,cs=getComputedStyle(p);
+    var avail=p.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);
+    var w=window.matchMedia('(max-width: 767px)').matches?Math.max.apply(null,words.map(function(x){return x.getBoundingClientRect().width})):h.scrollWidth;
+    h.style.fontSize=(100*avail/w)+'px';
+  }
+  fit();
+  if('ResizeObserver' in window)new ResizeObserver(fit).observe(h.parentElement);
+  if(document.fonts)document.fonts.ready.then(fit);
+
+  var introDone=false;
+  function light(on){if(nav)nav.classList.toggle('is-light',on)}
+  /* Videokader: c = inset per kant in procenten. Alleen na de intro, anders botst het met de groei-animatie */
+  var frame={c:0};
+  function clip(){if(introDone)video.style.clipPath='inset('+frame.c+'% '+frame.c+'%)'}
+  /* Video staat fullscreen: pas nu mag de tekst achter de video zichtbaar worden */
+  function finish(){introDone=true;video.style.visibility='visible';clip();if(introText)introText.style.visibility='visible'}
+  var hasGsap=typeof gsap!=='undefined';
+  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---- 1. intro bij laden ---- */
+  if(!hasGsap||reduce){
+    h.style.visibility='visible';groups.forEach(function(g){g.style.opacity=1;g.style.color=LIGHT});finish();light(window.scrollY<10);
+  }else{
+    var shuffle=function(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t}return a};
+    gsap.set(groups,{opacity:0,color:DARK});h.style.visibility='visible';
+    /* Navigatie verborgen tot de video fullscreen staat */
+    if(navItems.length)gsap.set(navItems,{autoAlpha:0,y:-16});
+    var box={x:0,y:0};
+    var tl=gsap.timeline({delay:0.7});
+    tl.to(shuffle(groups),{opacity:1,duration:.6,ease:'power3.out',stagger:.06});
+    tl.call(function(){box.x=(video.offsetWidth-10)/2;box.y=(video.offsetHeight-10)/2;video.style.clipPath='inset('+box.y+'px '+box.x+'px)';video.style.visibility='visible'},null,'+=.3');
+    tl.to(box,{x:0,y:0,duration:1.4,ease:'power4.inOut',onUpdate:function(){video.style.clipPath='inset('+box.y+'px '+box.x+'px)'},onComplete:finish},'+=.15');
+    tl.call(function(){if(window.scrollY<10)light(true)},null,'<.45');
+    tl.to(shuffle(groups),{color:LIGHT,duration:.35,ease:'power1.out',stagger:.05},'<');
+    /* Video fullscreen en tekst licht: hamburgermenu, logo, abonnementenknop */
+    if(navItems.length)tl.to(navItems,{autoAlpha:1,y:0,duration:.6,ease:'power3.out',stagger:.2,clearProps:'transform'},'>');
+  }
+
+  /* ---- 2. scroll: krimpen, omhoog, loslaten ----
+     0    - 0.45 : kader krimpt naar het midden tot 50% (inset 25%), kop vervaagt
+     0.45 - 1    : kader schuift omhoog tot 10% ervan (5vh) in beeld is = 70vh
+     daarna       : pin los, tekst en video scrollen mee met de pagina */
+  if(hasGsap&&typeof ScrollTrigger!=='undefined'){
+    gsap.registerPlugin(ScrollTrigger);
+    var st=gsap.timeline({scrollTrigger:{trigger:header,start:'top top',end:'+=200%',pin:true,scrub:1,
+      onUpdate:function(s){if(introDone)light(s.progress<.08)},
+      onLeave:function(){light(false)},
+      onLeaveBack:function(){if(introDone)light(true)}}});
+    st.to(frame,{c:25,ease:'none',duration:.45,onUpdate:clip},0);
+    if(content)st.to(content,{opacity:0,ease:'none',duration:.2},0);
+    st.to(video,{yPercent:-70,ease:'none',duration:.55},.45);
+  }
+
+  /* ---- 3. video pauzeren als het kader voor 99% uit beeld is ----
+     Gemeten op het zichtbare kader (na clip en verschuiving), niet op het hele element.
+     Weer in beeld: verder spelen waar hij stopte. Per frame, zodat ook de scrub-naloop meetelt. */
+  var playing=true;
+  function share(){
+    var r=video.getBoundingClientRect(),cx=r.width*frame.c/100,cy=r.height*frame.c/100;
+    var t=r.top+cy,b=r.bottom-cy,l=r.left+cx,rt=r.right-cx,a=(b-t)*(rt-l);
+    if(a<=0)return 0;
+    var vw=Math.max(0,Math.min(rt,window.innerWidth)-Math.max(l,0)),vh=Math.max(0,Math.min(b,window.innerHeight)-Math.max(t,0));
+    return vw*vh/a;
+  }
+  function checkVideo(){
+    if(!introDone)return;
+    var on=share()>.01;
+    if(on===playing)return;
+    playing=on;
+    if(on){var p=video.play();if(p&&p.catch)p.catch(function(){})}else video.pause();
+  }
+  if(hasGsap)gsap.ticker.add(checkVideo);else window.addEventListener('scroll',checkVideo,{passive:true});
+  window.addEventListener('resize',checkVideo);
+});
+
+/* ═══════════════════════════════════════════════════════════
+   section_slider: pint en scrolt horizontaal tot de laatste kaart
+   (verplaatst uit de custom code van de Home-pagina)
+   ═══════════════════════════════════════════════════════════ */
+document.addEventListener('DOMContentLoaded',function(){
+  if(typeof gsap==='undefined'||typeof ScrollTrigger==='undefined')return;
+  var s=document.querySelector('[data-slider]'),t=s&&s.querySelector('.slider_track');
+  if(!t)return;
+  gsap.registerPlugin(ScrollTrigger);
+  var d=function(){return Math.max(0,t.scrollWidth-s.clientWidth)};
+  gsap.to(t,{x:function(){return -d()},ease:'none',scrollTrigger:{trigger:s,start:'top top',end:function(){return '+='+d()},pin:true,scrub:1,anticipatePin:1,invalidateOnRefresh:true}});
+  ScrollTrigger.sort();
+  ScrollTrigger.refresh();
+  window.addEventListener('load',function(){ScrollTrigger.refresh()});
+});
+
+/* ═══════════════════════════════════════════════════════════
+   section_strength: binnenkomen met parallax, vastpinnen tot alle foto's links en rechts uit beeld zijn
+   (verplaatst uit de custom code van de Home-pagina)
+   ═══════════════════════════════════════════════════════════ */
+document.addEventListener('DOMContentLoaded',function(){
+  if(typeof gsap==='undefined'||typeof ScrollTrigger==='undefined')return;
+  var section=document.querySelector('[data-strength]');if(!section)return;
+  var imgs=[].slice.call(section.querySelectorAll('.strength_image'));if(!imgs.length)return;
+  gsap.registerPlugin(ScrollTrigger);
+  /* 1. Binnenkomen: elke foto loopt met eigen snelheid achter op de tekst (data-lag = deel van de schermhoogte) */
+  gsap.timeline({scrollTrigger:{trigger:section,start:'top bottom',end:'top top',scrub:1,invalidateOnRefresh:true}})
+    .fromTo(imgs,{y:function(i,el){return window.innerHeight*parseFloat(el.getAttribute('data-lag')||0)}},{y:0,ease:'none'},0);
+  /* 2. Vastgepind (1,5 schermhoogte): data-dir -1 = naar links, 1 = naar rechts. Daarna loopt de pagina verder */
+  function out(el){return function(){var r=el.getBoundingClientRect(),x=gsap.getProperty(el,'x'),dir=+el.getAttribute('data-dir');
+    return dir<0?-(r.right-x)-40:(window.innerWidth-(r.left-x))+40}}
+  var exit=gsap.timeline({scrollTrigger:{trigger:section,start:'top top',end:'+=150%',pin:true,scrub:1,invalidateOnRefresh:true}});
+  imgs.forEach(function(el,i){exit.to(el,{x:out(el),ease:'power1.in',duration:.8},i*.06)});
+  ScrollTrigger.sort();
+  ScrollTrigger.refresh();
+});
+
+/* ═══════════════════════════════════════════════════════════
+   section_timer: drie dia's op een timer. Balkje vult in 4s, dan titel, tekst (+0,3s) en foto (+0,6s) links uit beeld.
+   Zodra de foto schuift komt de volgende dia van rechts. Na dia 3 komt dia 1 terug en lopen de balkjes leeg. Pauzeert buiten beeld.
+   (verplaatst uit de custom code van de Home-pagina)
+   ═══════════════════════════════════════════════════════════ */
+document.addEventListener('DOMContentLoaded',function(){
+  if(typeof gsap==='undefined')return;
+  var sec=document.querySelector('[data-timer]');if(!sec)return;
+  var slides=[].slice.call(sec.querySelectorAll('[data-timer-slide]'));if(slides.length<2)return;
+  var pick=function(a){return slides.map(function(s){return s.querySelector(a)})};
+  var imgs=pick('[data-timer-image]'),titles=pick('[data-timer-title]'),texts=pick('[data-timer-text]');
+  var fills=[].slice.call(sec.querySelectorAll('[data-timer-fill]'));
+  var BAR=4,GAP=.3,OUT=.8,SLIDE=1.1,current=null,started=false;
+  var offLeft=function(el){return function(){return -(el.offsetLeft+el.offsetWidth+40)}};
+  var offRight=function(){return sec.offsetWidth};
+  gsap.set(fills,{scaleX:0,transformOrigin:'0% 50%'});
+  slides.forEach(function(s,i){
+    gsap.set(s,{zIndex:i===0?2:1});
+    if(i>0){gsap.set(imgs[i],{xPercent:100});gsap.set([titles[i],texts[i]],{x:offRight});}
+  });
+  function step(i){
+    var n=(i+1)%slides.length,at='out+='+GAP*2;
+    var tl=gsap.timeline({onComplete:function(){step(n)}});
+    tl.fromTo(fills[i],{scaleX:0},{scaleX:1,duration:BAR,ease:'none'});
+    tl.add('out');
+    tl.set(slides[n],{zIndex:2},'out').set(slides[i],{zIndex:1},'out')
+      .set(imgs[n],{xPercent:100},'out').set([titles[n],texts[n]],{x:offRight},'out');
+    tl.to(titles[i],{x:offLeft(titles[i]),duration:OUT,ease:'power2.in'},'out');
+    tl.to(texts[i],{x:offLeft(texts[i]),duration:OUT,ease:'power2.in'},'out+='+GAP);
+    tl.to(imgs[i],{xPercent:-100,duration:SLIDE,ease:'power3.inOut'},at);
+    tl.to(imgs[n],{xPercent:0,duration:SLIDE,ease:'power3.inOut'},at);
+    tl.to([titles[n],texts[n]],{x:0,duration:SLIDE,ease:'power3.inOut'},at);
+    if(n===0)tl.to(fills,{scaleX:0,duration:.5,ease:'power2.out'},at);
+    current=tl;
+  }
+  /* Vastplakken: de slider blijft een halve schermhoogte aan de bovenkant staan, daarna scrolt de pagina verder */
+  if(typeof ScrollTrigger!=='undefined'){
+    gsap.registerPlugin(ScrollTrigger);
+    ScrollTrigger.create({trigger:sec,start:'top top',end:'+=50%',pin:true,anticipatePin:1,invalidateOnRefresh:true});
+    ScrollTrigger.sort();
+    ScrollTrigger.refresh();
+  }
+  if(!('IntersectionObserver' in window)){step(0);return;}
+  new IntersectionObserver(function(e){
+    if(e[0].isIntersecting){if(!started){started=true;step(0)}else if(current)current.resume()}
+    else if(current)current.pause();
+  },{threshold:.25}).observe(sec);
+});

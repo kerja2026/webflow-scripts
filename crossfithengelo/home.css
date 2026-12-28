@@ -1,0 +1,49 @@
+/* ═══════════════════════════════════════════════════════════
+   CROSSFIT HENGELO — Home-pagina, stijlen
+   Alleen op de homepage laden (page head), NIET site-breed.
+   Alleen wat Webflow-styles niet kunnen (JS-standen, :has-hover, transities).
+   Alle layout van section_header, section_slider, section_coaching,
+   section_strength en section_timer staat in de Designer-classes.
+   ═══════════════════════════════════════════════════════════ */
+
+@supports (height:100svh){.section_header{height:100svh}}
+
+/* section_header: beginstand vóór de intro, alleen als JS draait */
+.w-mod-js .header_heading{visibility:hidden}
+.w-mod-js .header_video{visibility:hidden}
+/* Tekst achter de video pas zichtbaar als de video fullscreen is */
+.w-mod-js .header_intro{visibility:hidden}
+/* Lettergroepjes die het script maakt */
+.header_word{display:inline-block;white-space:nowrap}
+.header_word+.header_word{margin-left:.32em}
+.header_group{display:inline-block}
+@media (max-width:767px){
+.header_heading{white-space:normal;line-height:.92}
+.header_word{display:table;margin-inline:auto}
+.header_word+.header_word{margin-left:auto}
+}
+
+/* Navbar licht op de video (is-light zet het script) */
+.navbar_menu-line-top,.navbar_menu-line-middle,.navbar_menu-line-bottom{transition:background-color .5s ease}
+.navbar_logo{transition:filter .5s ease}
+.navbar_wrapper.is-light .navbar_menu-line-top,.navbar_wrapper.is-light .navbar_menu-line-middle,.navbar_wrapper.is-light .navbar_menu-line-bottom{background-color:#efe4d5}
+.navbar_wrapper.is-light .navbar_logo{filter:brightness(0) invert(1) sepia(1) saturate(.2) hue-rotate(350deg) brightness(1.02)}
+
+/* section_slider: harmonica bij hover. Kader +4em, de andere vijf elk -0,8em. Totale breedte blijft gelijk. */
+.slider_track{will-change:transform}
+.slider_card{transition:width .6s cubic-bezier(.65,0,.35,1)}
+@media (hover:hover){
+.slider_track:has(.slider_card:hover) .slider_card{width:calc(60vh - .8em)}
+.slider_track:has(.slider_card:hover) .slider_card:hover{width:calc(60vh + 4em)}
+}
+.slider_link:focus-visible{outline:3px solid #efe4d5;outline-offset:-6px}
+@media (prefers-reduced-motion:reduce){.slider_card{transition:none}}
+
+/* section_strength */
+.strength_image{will-change:transform}
+
+/* section_timer: balkjes starten leeg als JS draait */
+.w-mod-js .timer_fill{transform:scaleX(0)}
+/* altijd precies de zichtbare vensterhoogte */
+@supports (height:100svh){.timer_component{height:100svh}}
+.timer_image,.timer_title,.timer_text{will-change:transform}

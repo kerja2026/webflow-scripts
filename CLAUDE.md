@@ -68,12 +68,14 @@ Zet nooit bestanden van een andere site in die map, en niets in de hoofdmap.
 - Webflow site-ID: `6992c2e4dc3bd1aba93065c8`. Staging: crossfit-hengelo-049dbc.webflow.io.
   Live: crossfithengelo.nl en www.crossfithengelo.nl (alleen op uitdrukkelijke opdracht publiceren).
 - Bestanden: `osmo.css`, `crossfithengelo.css`, `transition.css`, `crossfithengelo.js`,
-  `transition.js`, `home.js`
+  `transition.js`, `home.js`, `home.css`
 - Scriptlinks in Webflow staan op drie plekken:
   1. Site, head: `osmo.css` (als eerste stylesheet), `crossfithengelo.css` en `transition.css`.
      Daarnaast GSAP, ScrollTrigger, SplitText en het overlay-script.
   2. Site, footer: Lenis, `crossfithengelo.js` en `transition.js`
-  3. Pagina Home (`699adae6a3e83586297153d1`), footer: `home.js`
+  3. Pagina Home (`699adae6a3e83586297153d1`): head `home.css`, footer `home.js`
+- Nieuwe en aangepaste scripts en stijlen altijd in deze repo, nooit inline in
+  de custom code van Webflow.
 - Alle drie verwijzen altijd naar dezelfde tag. GSAP, Lenis, het
   overlay-script en de Google-verificatie horen niet bij de repository: laat
   ze staan en zet ze terug als ze ontbreken.
