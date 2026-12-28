@@ -104,13 +104,13 @@ Zet nooit bestanden van een andere site in die map, en niets in de hoofdmap.
    levert de nieuwe inhoud.
 9. Zet de vier scriptlinks in Webflow om naar de nieuwe tag.
 10. Meld wat er veranderd is en wat Peter na publiceren moet nalopen.
-    Publiceer de Webflow-site niet zelf.
+    Publiceer zelf naar staging, nooit live zonder uitdrukkelijke opdracht.
 
 ## Niet doen
 
 - Geen tags verplaatsen of verwijderen; een fout herstel je met een nieuwe tag.
 - Geen `@main` of `@latest` in de scriptlinks.
 - Geen wachtwoorden, tokens of API-sleutels in bestanden of commits.
-- Niet publiceren in Webflow zonder expliciete opdracht.
+- Niet live publiceren in Webflow zonder uitdrukkelijke opdracht.
 - Bij Kerja 2026 de leadtracker-regel in de footer nooit verwijderen of
   overschrijven bij het omzetten naar een nieuwe tag.
