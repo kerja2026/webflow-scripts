@@ -224,3 +224,18 @@ body.is-menu-open { overflow: hidden; }
 @keyframes cfh-fade-in {
   to { opacity: 1; }
 }
+
+/* ═══════════════════════════════════════════════════════════
+   Scrollbalk: standaard balk verborgen. De eigen balk
+   (crossfithengelo.js) verschijnt alleen tijdens het scrollen.
+   (verplaatst uit de custom code van de site-head)
+   ═══════════════════════════════════════════════════════════ */
+html{scrollbar-width:none}
+html::-webkit-scrollbar{display:none}
+.scrollbar_track{position:fixed;top:0;right:0;bottom:0;width:14px;z-index:9998;opacity:0;transition:opacity .4s ease;pointer-events:none}
+.scrollbar_track.is-active{opacity:1;pointer-events:auto}
+.scrollbar_thumb{position:absolute;right:4px;top:0;width:4px;min-height:40px;border-radius:4px;background:#efe4d5;mix-blend-mode:difference;transition:width .2s ease;cursor:grab;touch-action:none}
+.scrollbar_track:hover .scrollbar_thumb,.scrollbar_thumb.is-dragging{width:6px}
+.scrollbar_thumb.is-dragging{cursor:grabbing}
+@media (hover:none){.scrollbar_track{pointer-events:none!important}}
+@media (prefers-reduced-motion:reduce){.scrollbar_track{transition:none}}

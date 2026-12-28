@@ -326,3 +326,42 @@
   });
 
 })();
+
+/* ═══════════════════════════════════════════════════════════
+   Scrollbalk: verschijnt bij scrollen, verdwijnt na 1 s stilstand.
+   Sleepbaar met muis. Werkt samen met Lenis (window.lenis).
+   Stijlen in crossfithengelo.css.
+   (verplaatst uit de custom code van de site-footer)
+   ═══════════════════════════════════════════════════════════ */
+document.addEventListener('DOMContentLoaded',function(){
+  var doc=document.documentElement;
+  var track=document.createElement('div');track.className='scrollbar_track';track.setAttribute('aria-hidden','true');
+  var thumb=document.createElement('div');thumb.className='scrollbar_thumb';track.appendChild(thumb);document.body.appendChild(track);
+  var hideTimer=null,hovering=false,dragging=false,startY=0,startScroll=0;
+  function sizes(){var vh=window.innerHeight,h=doc.scrollHeight,max=Math.max(1,h-vh),th=Math.max(40,vh*vh/h);return {max:max,th:th,room:vh-th}}
+  function update(){
+    var s=sizes();
+    if(s.max<=1){track.style.display='none';return}
+    track.style.display='';
+    thumb.style.height=s.th+'px';
+    thumb.style.transform='translateY('+(window.scrollY/s.max*s.room)+'px)';
+  }
+  function show(){
+    track.classList.add('is-active');clearTimeout(hideTimer);
+    if(!hovering&&!dragging)hideTimer=setTimeout(function(){track.classList.remove('is-active')},1000);
+  }
+  function go(y){if(window.lenis&&window.lenis.scrollTo)window.lenis.scrollTo(y,{immediate:true});else window.scrollTo(0,y)}
+  window.addEventListener('scroll',function(){update();show()},{passive:true});
+  window.addEventListener('resize',update);
+  if('ResizeObserver' in window)new ResizeObserver(update).observe(document.body);
+  track.addEventListener('pointerenter',function(){hovering=true;clearTimeout(hideTimer)});
+  track.addEventListener('pointerleave',function(){hovering=false;show()});
+  thumb.addEventListener('pointerdown',function(e){
+    dragging=true;startY=e.clientY;startScroll=window.scrollY;
+    thumb.classList.add('is-dragging');thumb.setPointerCapture(e.pointerId);e.preventDefault();
+  });
+  thumb.addEventListener('pointermove',function(e){if(!dragging)return;var s=sizes();go(startScroll+(e.clientY-startY)*s.max/s.room)});
+  function stop(){if(!dragging)return;dragging=false;thumb.classList.remove('is-dragging');show()}
+  thumb.addEventListener('pointerup',stop);thumb.addEventListener('pointercancel',stop);
+  update();
+});
