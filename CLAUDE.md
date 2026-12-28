@@ -94,6 +94,8 @@ eigen schaling en classnamen. Kerja 2026 staat sinds v1.94.0 op deze schaling.
 - Alle maten in em, niet in rem of px (zie "Maten"). De Osmo-schaling staat op de
   body (designbreedte 1512), niet op de root. Scripts lezen de schaal van
   `document.body`; `rem()` in kerja.js geeft die waarde terug.
+- Classnamen volgen sinds v1.95.0 de vaste lijst: `navbar_…` (menu), `work_…` (cases), `form_…`
+  (contactformulier) en `what-we-do_…` (diensten op Home).
 - Hero-halftones krijgen vanzelf parallax (kerja.js, "Hero-parallax"): `[data-connect-hands]`,
   `[data-halftone-video]` en elk vlak met `data-hero-parallax` in een `.section_hero`. Geef een nieuwe
   hero-halftone op een toekomstige pagina dus dat attribuut (snelheid eventueel met `data-parallax="0.3"`).

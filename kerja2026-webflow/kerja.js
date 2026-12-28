@@ -63,7 +63,7 @@
 
 /* Scrollstatus: html krijgt is-scrolling tijdens scrollen (scrollbar),
    het menu schuift uit beeld en komt terug bij stilstand.
-   Menu: is-open op .menu_component start de blok-voor-blok animatie (CSS in de head).
+   Menu: is-open op .navbar_component start de blok-voor-blok animatie (CSS in de head).
    Sluiten met de knop, buiten het menu klikken of Escape gaat in omgekeerde volgorde.
    Bij scrollen sluit alles tegelijk (is-instant).
    Automatisch sluiten: wordt er AUTO_CLOSE ms na het openen geen keuze gemaakt, dan klapt het menu
@@ -83,7 +83,7 @@
   var STOP_DELAY = 250; // ms zonder scroll = stilstand
   var AUTO_CLOSE = 5000; // ms zonder keuze, daarna klapt het menu vanzelf in
   var LIFT_GAP = 1.5; // rem tussen de onderkant van de menuknop en de legal-navigatie
-  var MENU_BOTTOM = 40; // px, gelijk aan bottom van .menu_component in Webflow
+  var MENU_BOTTOM = 40; // px, gelijk aan bottom van .navbar_component in Webflow
   var FIT_GAP = 0.75; // rem marge tussen het uitgeklapte menu en de rand van het venster
   var root = document.documentElement;
   var menu = document.querySelector('[data-menu]');
@@ -137,7 +137,7 @@
   /* verklein het cellenblok als het niet in het venster past */
   function fit() {
     if (!hasMenu) return;
-    var mask = list.closest('.menu_list-mask') || list.parentElement;
+    var mask = list.closest('.navbar_list-mask') || list.parentElement;
     var rem = parseFloat(getComputedStyle(document.body).fontSize) || 16, gap = FIT_GAP * rem;
     var m = mask.getBoundingClientRect();
     var top = m.bottom - mask.offsetHeight; // bovenkant op ware grootte (de schaal begint onderaan)
@@ -289,9 +289,9 @@
 (function () {
   if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
 
-  Array.prototype.forEach.call(document.querySelectorAll('.menu_cell'), function (cell) {
-    var label = cell.querySelector('.menu_label');
-    var frame = cell.querySelector('.menu_cell-frame');
+  Array.prototype.forEach.call(document.querySelectorAll('.navbar_cell'), function (cell) {
+    var label = cell.querySelector('.navbar_label');
+    var frame = cell.querySelector('.navbar_cell-frame');
     if (!label || !frame) return;
 
     var text = label.textContent.trim();
@@ -302,7 +302,7 @@
     label.setAttribute('aria-hidden', 'true');
     var letters = text.split('').map(function (ch) {
       var s = document.createElement('span');
-      s.className = 'menu_label-letter';
+      s.className = 'navbar_label-letter';
       s.textContent = ch;
       label.appendChild(s);
       return s;
@@ -354,7 +354,7 @@
   /* trigger = waar de muis op komt, text = de tekst die splitst */
   var targets = [];
   Array.prototype.forEach.call(document.querySelectorAll('a'), function (link) {
-    if (link.closest('.menu_cell') || link.closest('[data-word-hover]')) return;
+    if (link.closest('.navbar_cell') || link.closest('[data-word-hover]')) return;
     if (link.querySelector('img, svg, video, picture')) return;
     targets.push({ trigger: link, text: link });
   });
@@ -480,9 +480,9 @@
    Hoeken: op elke hoek een hol bolletje, zoals bij de kaders van de cases en het menu (DOT_R, ring van
    1px), en de lijnen stoppen op DOT_GAP voor de hoek. De SVG tekent daarom in echte pixels (viewBox =
    eigen maat, opnieuw bij resize), anders zouden de bolletjes mee uitrekken tot ovalen.
-   Classes: faq_visual (FAQ), work_visual en visual_image (Home, Connect), about-more_visual (About). */
+   Classes: faq_visual (FAQ), visual_image (Home, Connect), about-more_visual (About). */
 (function () {
-  var imgs = Array.prototype.slice.call(document.querySelectorAll('.faq_visual, .work_visual, .visual_image, .about-more_visual'));
+  var imgs = Array.prototype.slice.call(document.querySelectorAll('.faq_visual, .visual_image, .about-more_visual'));
   if (!imgs.length) return;
   var NS = 'http://www.w3.org/2000/svg';
   var END_AT = 0.3;   // bovenkant op 30% van het scherm = ruim 90% onderweg
@@ -821,8 +821,8 @@
   var root = document.documentElement;
   var KEY = 'kerja-pt';
   var THEME_KEY = 'kerja-theme-v2'; // blauw standaard; zie kerja-head.js
-  /* .work-cases_visual: de case als geheel (foto, halftone-canvas en kader), anders blijft de halftone staan */
-  var SEL = 'h1,h2,h3,h4,h5,h6,p,img,svg,a,.dots-line_component,.menu_component,.text-size-tiny,[data-greeting],.hero_payoff,.theme-switch_component,.work-cases_visual';
+  /* .work_visual: de case als geheel (foto, halftone-canvas en kader), anders blijft de halftone staan */
+  var SEL = 'h1,h2,h3,h4,h5,h6,p,img,svg,a,.dots-line_component,.navbar_component,.text-size-tiny,[data-greeting],.hero_payoff,.theme-switch_component,.work_visual';
   var STATEMENT = '[data-word-hover], .statement_heading, .footer_heading, .about_heading';
   var OUT = 1000, IN = 1000; // ms waarin alles in beeld verdwijnt of verschijnt
   var SPIN = 500; // ms dat de switch draait voordat de wissel begint (gelijk aan de transition in Webflow)
@@ -1269,8 +1269,8 @@
   var l = document.createElement('div');
   l.className = 'reviews_label';
   l.setAttribute('aria-hidden', 'true');
-  l.innerHTML = '<div class="menu_cell-frame"></div><div class="menu_cell-dot is-tl"></div><div class="menu_cell-dot is-tr"></div>' +
-    '<div class="menu_cell-dot is-bl"></div><div class="menu_cell-dot is-br"></div><span class="menu_label">coming soon</span>';
+  l.innerHTML = '<div class="navbar_cell-frame"></div><div class="navbar_cell-dot is-tl"></div><div class="navbar_cell-dot is-tr"></div>' +
+    '<div class="navbar_cell-dot is-bl"></div><div class="navbar_cell-dot is-br"></div><span class="navbar_label">coming soon</span>';
   // Zonder muis (telefoon, tablet): het vlakje staat vast onderin de knop en gaat mee met het menu.
   if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
     l.style.cssText = 'position:absolute;left:0;top:auto;bottom:0;z-index:2;opacity:1;transform:none';
@@ -1471,7 +1471,7 @@
     inHero('.hero_logo-wrap').forEach(function (el) { targets.push(el); });
     /* statements en teksten met woord-hover (zoals de korte beschrijving bovenaan Home): per woord */
     inHero('.statement_heading, [data-word-hover]').forEach(function (h) { targets = targets.concat(words(h)); });
-    inHero('[data-greeting], .case-hero_title, .heading-style-h6, .dots-line_component, .text-size-small, .email_link, p:not(.statement_heading)').forEach(function (el) {
+    inHero('[data-greeting], .case-hero_title, .heading-style-h6, .dots-line_component, .text-size-regular, .email_link, p:not(.statement_heading)').forEach(function (el) {
       if (targets.indexOf(el) < 0 && !el.querySelector('.pt-word, .word-hover_word')) targets.push(el);
     });
     targets.forEach(function (el) { el.classList.add('haze-target'); });
@@ -1734,7 +1734,7 @@
      van de gradient onder zijn midden (--menu-bg op het vakje; kerja.css gebruikt die voor het vlak en
      de bolletjes). Onder de hero lost de gradient op in de achtergrond, net als in de shader (FADE_FROM).
      Boven de footer (is-foot-dia) en tijdens de olievlek: de gewone --bright-blue. */
-  var menuEl = document.querySelector('.menu_component');
+  var menuEl = document.querySelector('.navbar_component');
   function colorAt(x, y, r, h) {
     var pb = flip > .5 ? 0 : .82, v = pb;
     if (x >= h.left && x <= h.right && y >= h.top && y <= h.bottom) {
@@ -1750,7 +1750,7 @@
      (applyMenuBg), en alleen als de kleur echt verandert */
   /* de vaste knop View live site op casepagina's (.case-live_component) doet mee */
   var liveEl = document.querySelector('.case-live_component');
-  var menuHosts = menuEl ? Array.prototype.map.call(document.querySelectorAll('.menu_component .menu_cell-frame, .case-live_component .menu_cell-frame'), function (f) { return f.parentElement; }) : [];
+  var menuHosts = menuEl ? Array.prototype.map.call(document.querySelectorAll('.navbar_component .navbar_cell-frame, .case-live_component .navbar_cell-frame'), function (f) { return f.parentElement; }) : [];
   var menuLast = [];
   function menuColors(r) {
     if (!menuEl || !pushStarted) return null;
@@ -2085,22 +2085,22 @@
   window.addEventListener('load', fit);
 })();
 
-/* Menu elastisch: met een muis zijn de lijnen van het hoofdmenu (.menu_cell-frame)
+/* Menu elastisch: met een muis zijn de lijnen van het hoofdmenu (.navbar_cell-frame)
    geen achtergrondlagen meer maar SVG-lijnen (is-elastic, kerja.css) die reageren op de cursor, net als het
    procesraster en het Dienstenraster: beweegt de cursor over een lijn, dan neemt die hem een klein stukje mee
    (PLUCK x de snelheid, hooguit PLUCK_MAX rem of PLUCK_PART van de lengte) en zwaait hij uit (PLUCK_HZ per seconde,
    demping PLUCK_DAMP). De lijnen stoppen zoals in kerja.css op --dot-gap (0.25rem + 1px) van de hoeken.
    Werkt ook als het menu geschaald is
    (--menu-fit) en voor de vaste knop View live site (.case-live_component). Zonder muis of bij 'reduced motion' blijven de CSS-lijnen staan. */
-[].forEach.call(document.querySelectorAll('.menu_component, .case-live_component'), function (menu) {
+[].forEach.call(document.querySelectorAll('.navbar_component, .case-live_component'), function (menu) {
   if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   var PLUCK = 0.18, PLUCK_MAX = 0.625, PLUCK_PART = 0.06, PLUCK_HZ = 3.5, PLUCK_DAMP = 0.18;
   var NS = 'http://www.w3.org/2000/svg';
   function rem() { return parseFloat(getComputedStyle(document.body).fontSize) || 16; }
-  var frames = Array.prototype.map.call(menu.querySelectorAll('.menu_cell-frame'), function (el) {
+  var frames = Array.prototype.map.call(menu.querySelectorAll('.navbar_cell-frame'), function (el) {
     var svg = document.createElementNS(NS, 'svg');
-    svg.setAttribute('class', 'menu_lines'); svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('class', 'navbar_lines'); svg.setAttribute('aria-hidden', 'true');
     svg.style.overflow = 'visible'; // anders snijdt Webflow (svg:not(:root)) de uitzwaai af
     var P = {};
     ['top', 'bottom', 'left', 'right'].forEach(function (side) {
@@ -2324,8 +2324,8 @@
   }).observe(wrap);
 })();
 
-/* What we do (.whatwedo_component, Home): een klein label in het midden (.whatwedo_hub, tekst in Webflow) met vier
-   grote labels (.whatwedo_card, kader met h3). De steekwoorden staan per groot label in data-whatwedo-labels (komma's
+/* What we do (.what-we-do_component, Home): een klein label in het midden (.what-we-do_hub, tekst in Webflow) met vier
+   grote labels (.what-we-do_card, kader met h3). De steekwoorden staan per groot label in data-whatwedo-labels (komma's
    ertussen), dus aanpassen in Webflow. Posities en maten staan in Webflow; kader, bolletjes en labels in kerja.css.
    - Zodra de sectie voor SHOW in beeld is springt eerst de hub (HUB_IN ms), daarna springen de grote labels uit de
      dichtstbijzijnde hoek van de hub naar hun plek, met een zachtere veer dan de kleine labels (CARD_IN ms,
@@ -2349,8 +2349,8 @@
      door geen ander label loopt, met MARGIN rem speling voor het zweven en volgen.
    - 'reduced motion': alles meteen op zijn plek, zonder veer, zweven en volgen. */
 (function () {
-  var comp = document.querySelector('.whatwedo_component');
-  var hub = comp && comp.querySelector('.whatwedo_hub');
+  var comp = document.querySelector('.what-we-do_component');
+  var hub = comp && comp.querySelector('.what-we-do_hub');
   if (!comp || !hub) return;
   var SHOW = 0.4, HUB_IN = 600, CARD_IN = 1100, CARD_STAGGER = 200, DRIFT = 5;
   var IN = 700, STAGGER = 45, STAGGER_TOUCH = 160, BACK = 160, FLOAT = 0.3, FOLLOW = 0.12;
@@ -2368,11 +2368,11 @@
   function clamp01(v) { return Math.min(1, Math.max(0, v)); }
   function grow(e) { return Math.max(0, 1 - (1 - e) * (e > 1 ? 0.35 : 1)); }
   function isSmall() { return window.innerWidth < 992; }
-  var FRAME = '<div class="menu_cell-frame"></div><div class="menu_cell-dot is-tl"></div><div class="menu_cell-dot is-tr"></div>' +
-    '<div class="menu_cell-dot is-bl"></div><div class="menu_cell-dot is-br"></div>';
+  var FRAME = '<div class="navbar_cell-frame"></div><div class="navbar_cell-dot is-tl"></div><div class="navbar_cell-dot is-tr"></div>' +
+    '<div class="navbar_cell-dot is-bl"></div><div class="navbar_cell-dot is-br"></div>';
 
   var svg = document.createElementNS(NS, 'svg');
-  svg.setAttribute('class', 'whatwedo_lines');
+  svg.setAttribute('class', 'what-we-do_lines');
   svg.setAttribute('aria-hidden', 'true');
   comp.insertBefore(svg, comp.firstChild);
   function newPath() { var p = document.createElementNS(NS, 'path'); p.setAttribute('visibility', 'hidden'); svg.appendChild(p); return p; }
@@ -2425,18 +2425,18 @@
 
   /* hub: de tekst uit Webflow in het labelkader */
   var hubText = hub.textContent.replace(/\s+/g, ' ').trim();
-  hub.classList.add('whatwedo_label');
-  hub.innerHTML = FRAME + '<span class="whatwedo_label-text"></span>';
+  hub.classList.add('what-we-do_label');
+  hub.innerHTML = FRAME + '<span class="what-we-do_label-text"></span>';
   hub.querySelector('span').textContent = hubText;
 
-  var cards = Array.prototype.map.call(comp.querySelectorAll('.whatwedo_card'), function (el, i) {
-    ['tl', 'tr', 'bl', 'br'].forEach(function (c) { var d = document.createElement('div'); d.className = 'whatwedo_card-dot is-' + c; el.appendChild(d); });
+  var cards = Array.prototype.map.call(comp.querySelectorAll('.what-we-do_card'), function (el, i) {
+    ['tl', 'tr', 'bl', 'br'].forEach(function (c) { var d = document.createElement('div'); d.className = 'what-we-do_card-dot is-' + c; el.appendChild(d); });
     var words = (el.getAttribute('data-whatwedo-labels') || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
     var L = words.map(function (t, j) {
       var lab = document.createElement('div');
-      lab.className = 'whatwedo_label';
+      lab.className = 'what-we-do_label';
       lab.setAttribute('aria-hidden', 'true');
-      lab.innerHTML = FRAME + '<span class="whatwedo_label-text"></span>';
+      lab.innerHTML = FRAME + '<span class="what-we-do_label-text"></span>';
       lab.querySelector('span').textContent = t;
       comp.appendChild(lab);
       return { el: lab, ln: newPath(), i: j, dir: 1, x: 0, y: 0, s: 0, tx: 0, ty: 0, ax: 0, ay: 0, ex: 0, ey: 0, w: 0, h: 0,
@@ -2445,7 +2445,7 @@
     /* voor schermlezers: de steekwoorden als gewone tekst bij het label */
     if (words.length) {
       var sr = document.createElement('span');
-      sr.className = 'whatwedo_sr';
+      sr.className = 'what-we-do_sr';
       sr.textContent = ': ' + words.join(', ');
       (el.querySelector('h1, h2, h3, h4, h5, h6') || el).appendChild(sr);
     }
@@ -2700,7 +2700,7 @@
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var inner = footer.querySelector('.padding-global');
   /* de menuknop en, op casepagina's, de vaste knop View live site */
-  var menus = [].slice.call(document.querySelectorAll('.menu_component, .case-live_component'));
+  var menus = [].slice.call(document.querySelectorAll('.navbar_component, .case-live_component'));
   var on = false, fh = 0, queued = false;
   /* Snelheid: de maten van footer en pagina worden één keer per beeld gemeten (measure, in update) en
      bewaard. at() en shows() worden heel vaak gevraagd (cursor, menu); die rekenen met de bewaarde maten. */
@@ -2776,7 +2776,7 @@
   window.addEventListener('load', setup);
 })();
 
-/* Work-cases (.work-cases_item met data-work-case, pagina Work): de foto (.work-cases_image) wordt getoond
+/* Work-cases (.work_item met data-work-case, pagina Work): de foto (.work_image) wordt getoond
    als halftone van ringen in var(--light) (in light mode dus blauw); tussen de ringen is de case
    doorzichtig, zodat de achtergrond van de pagina erdoor te zien is. Het raster wordt uit de foto zelf
    gemaakt en is voor elke case gelijk: WORK_PITCH ringen over de breedte van een case. Lichte delen
@@ -2800,7 +2800,7 @@
    Telefoon en tablet (geen muis): geen cursorspoor. Reduced motion: geen cursorspoor en geen scrolleffect.
    Lukt WebGL of het laden van de foto niet, dan blijft gewoon de foto staan. */
 (function () {
-  var items = document.querySelectorAll('.work-cases_item[data-work-case]');
+  var items = document.querySelectorAll('.work_item[data-work-case]');
   if (!items.length) return;
   var WORK_PITCH = 72;
   var WORK_EDGE = 0.06;   // deel van het vlak (per kant) waarover de ringen naar de rand uitlopen
@@ -2870,8 +2870,8 @@
      - Werkzaamheden: elke mouse-over op andere plekken in de case, met minstens LBL_GAP rem ruimte tussen
        de labels en LBL_EDGE rem tot de rand; daarna zweven ze licht (LBL_FLOAT rem uitslag).
      Mouse-out: de labels zijn meteen weg (geen fade) en het cursorbolletje is terug; de lijnen schieten in
-     LBL_BACK ms terug naar de muis. Tekst komt uit de case zelf (Section Title en .work-cases_services), dus aanpassen in
-     Webflow. Opmaak: .work-cases_label in kerja.css, kaders met de classes van de menuknop. */
+     LBL_BACK ms terug naar de muis. Tekst komt uit de case zelf (Section Title en .work_services), dus aanpassen in
+     Webflow. Opmaak: .work_label in kerja.css, kaders met de classes van de menuknop. */
   var LBL_PAD = 2.5, LBL_GAP = 1.25, LBL_EDGE = 1, LBL_FLOAT = 0.3;
   var LBL_IN = 420, LBL_STAGGER = 45, LBL_BACK = 160;
   var CUR_R = 0.3125;   // rem, straal van het cursorbolletje (gelijk aan de cursor)
@@ -2882,19 +2882,19 @@
   function txt(el) { return el ? (el.textContent || '').replace(/\s+/g, ' ').trim() : ''; }
   function makeLabels(item, box) {
     var layer = document.createElement('div');
-    layer.className = 'work-cases_labels';
+    layer.className = 'work_labels';
     layer.setAttribute('aria-hidden', 'true');
     var svg = document.createElementNS(NS, 'svg');
-    svg.setAttribute('class', 'work-cases_lines');
+    svg.setAttribute('class', 'work_lines');
     layer.appendChild(svg);
     box.appendChild(layer);
     var defs = [{ t: txt(item.querySelector('.section-title_component h1, .section-title_component h2, .section-title_component h3, .section-title_component .heading-style-h6')), name: true }];
-    Array.prototype.forEach.call(item.querySelectorAll('.work-cases_services li'), function (li) { defs.push({ t: txt(li) }); });
+    Array.prototype.forEach.call(item.querySelectorAll('.work_services li'), function (li) { defs.push({ t: txt(li) }); });
     var L = defs.filter(function (d) { return d.t; }).map(function (d, i) {
       var el = document.createElement('div');
-      el.className = 'work-cases_label' + (d.name ? ' is-name' : '');
-      el.innerHTML = '<div class="menu_cell-frame"></div><div class="menu_cell-dot is-tl"></div><div class="menu_cell-dot is-tr"></div>' +
-        '<div class="menu_cell-dot is-bl"></div><div class="menu_cell-dot is-br"></div><span class="work-cases_label-text"></span>';
+      el.className = 'work_label' + (d.name ? ' is-name' : '');
+      el.innerHTML = '<div class="navbar_cell-frame"></div><div class="navbar_cell-dot is-tl"></div><div class="navbar_cell-dot is-tr"></div>' +
+        '<div class="navbar_cell-dot is-bl"></div><div class="navbar_cell-dot is-br"></div><span class="work_label-text"></span>';
       el.querySelector('span').textContent = d.t;
       layer.appendChild(el);
       var ln = document.createElementNS(NS, 'line');
@@ -3030,7 +3030,7 @@
      Vangnet: na 12 s hoe dan ook (eerste bezoek met preloader kan lang duren). */
   if (window.kerjaOilIn) {
     Array.prototype.forEach.call(items, function (item) {
-      var im = item.querySelector('.work-cases_image');
+      var im = item.querySelector('.work_image');
       if (im) im.style.opacity = '0';
     });
     var started = false;
@@ -3048,15 +3048,15 @@
   }
   function setup() {
   Array.prototype.forEach.call(items, function (item, idx) {
-    var box = item.querySelector('.work-cases_visual');
-    var img = item.querySelector('.work-cases_image');
+    var box = item.querySelector('.work_visual');
+    var img = item.querySelector('.work_image');
     if (!box || !img) return;
     var seed = WORK_SEEDS[idx % WORK_SEEDS.length];
     var focus = (item.getAttribute('data-work-focus') || '.5 .5').split(/\s+/).map(parseFloat);
     if (!(focus[0] >= 0)) focus[0] = .5;
     if (!(focus[1] >= 0)) focus[1] = .5;
     var cv = document.createElement('canvas');
-    cv.className = 'work-cases_canvas';
+    cv.className = 'work_canvas';
     cv.setAttribute('aria-hidden', 'true');
     var gl = cv.getContext('webgl', { antialias: false, premultipliedAlpha: true });
     if (!gl) { img.style.opacity = ''; return; }
@@ -3539,7 +3539,7 @@
     all('.statement_heading', step).forEach(function (h) { if (!h.querySelector('.pt-word, .word-hover_word')) split(h); words = words.concat(all('.pt-word, .word-hover_word', h)); });
     for (var i = words.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = words[i]; words[i] = words[j]; words[j] = t; }
     for (var k = 0; k < words.length;) { var n = Math.random() < 0.5 ? 3 : 4; out.push(words.slice(k, k + n)); k += n; }
-    all('.connect-form_sub, .connect-form_field, [data-cf-option], .connect-form_actions > *', step).forEach(function (el) { out.push([el]); });
+    all('.form_sub, .form_field, [data-cf-option], .form_actions > *', step).forEach(function (el) { out.push([el]); });
     return out;
   }
   function scatter(step, hide, done) {
@@ -3632,7 +3632,7 @@
   var quote = box.querySelector('[data-reviews-quote]');
   var author = box.querySelector('[data-reviews-author]');
   var label = box.querySelector('[data-reviews-label]');
-  var labelText = label && label.querySelector('.menu_label');
+  var labelText = label && label.querySelector('.navbar_label');
   if (!quote || !author) return;
   var OUT = 600, IN = 600; // ms
   var LABEL_OFFSET = 0.75; // rem rechtsonder de cursor
@@ -3989,15 +3989,15 @@
   }
 })();
 
-/* Recent work als kaartendek (Home, .section_work-cases.is-home): dezelfde binnenkomst als de Services.
+/* Recent work als kaartendek (Home, .section_work.is-home): dezelfde binnenkomst als de Services.
    Alleen met een muis vanaf 768px (rij van drie), niet bij 'reduced motion'; eenmalig per paginabezoek.
-   - de cases (.work-cases_item) liggen leeg (zonder halftone of foto) op elkaar op de plek van de eerste case,
+   - de cases (.work_item) liggen leeg (zonder halftone of foto) op elkaar op de plek van de eerste case,
      de laatste bovenop. Zodra de lijst voor WD_AT (35%) in beeld is, schuiven ze naar rechts naar hun eindplek:
      het voorste (rechtse) eerst, elk WD_DEAL ms, de volgende WD_STAGGER ms later (per frame in het script,
      easing cubic-bezier(.22,1,.36,1)).
    - tijdens het schuiven geen lijnen tussen de cases en geen bolletjes op de naden (kerja.css, is-dealing). De
      rechterlijn van de voorste case laat op elke plek waar straks twee cases elkaar raken een stilstaande lijn met
-     twee bolletjes achter (SVG .work-cases_deck op de lijst). Boven- en onderlijn zijn één lijn van de eerste case
+     twee bolletjes achter (SVG .work_deck op de lijst). Boven- en onderlijn zijn één lijn van de eerste case
      tot de rechterlijn, onderbroken rond elk zichtbaar bolletje met dezelfde ruimte als in rust.
    - de halftone (of foto) verschijnt meteen zodra zijn case er is (de eerste bij de start, de andere zodra hun
      linkerlijn als naad staat), opbouwend vanuit het midden van de eigen case: de bolletjes groeien in WD_REVEAL ms
@@ -4006,16 +4006,16 @@
    - mouse-over (groeien, labels, uitwijkende bolletjes) pas als alles stilstaat (script work-cases kijkt naar
      is-dealing). Event kerja-work-dealt: de elastische kaders tekenen daarna weer gewoon. */
 (function () {
-  var list = document.querySelector('.section_work-cases.is-home .work-cases_list');
+  var list = document.querySelector('.section_work.is-home .work_list');
   if (!list) return;
   if (!window.matchMedia('(hover: hover) and (pointer: fine) and (min-width: 768px)').matches) return;
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   if (!('IntersectionObserver' in window)) return;
-  var items = Array.prototype.filter.call(list.children, function (c) { return c.classList.contains('work-cases_item'); });
+  var items = Array.prototype.filter.call(list.children, function (c) { return c.classList.contains('work_item'); });
   if (items.length < 2 || items.length > 3) return; // één rij
   var WD_DEAL = 1800, WD_STAGGER = 180, WD_AT = 0.35, WD_REVEAL = 1000; // ms: schuiven per case, na elkaar, halftone opbouwen
   var NS = 'http://www.w3.org/2000/svg';
-  var vis = items.map(function (it) { return it.querySelector('.work-cases_visual'); });
+  var vis = items.map(function (it) { return it.querySelector('.work_visual'); });
   if (vis.some(function (v) { return !v; })) return;
   list.classList.add('is-dealing');
   items.forEach(function (it) { it.classList.add('wc-empty'); });
@@ -4024,7 +4024,7 @@
   var gap = 0.21875 * (parseFloat(getComputedStyle(document.body).fontSize) || 16) + 1; // straal bolletje + 1px
   var dot = (gap - 1) - 0.5;
   var deck = document.createElementNS(NS, 'svg');
-  deck.setAttribute('class', 'work-cases_deck'); deck.setAttribute('aria-hidden', 'true');
+  deck.setAttribute('class', 'work_deck'); deck.setAttribute('aria-hidden', 'true');
   deck.style.overflow = 'visible'; // anders snijdt Webflow (svg:not(:root) { overflow: hidden }) de bolletjes op de rand half af
   var top = r0.top - lr.top, bot = r0.bottom - lr.top;
   var seams = vis.slice(1).map(function (v) {
@@ -4075,7 +4075,7 @@
     return bz(1, 1, u);
   }
   /* inhoud van een case (halftone-canvas of foto, ook als die pas later komt) */
-  function media(it) { return it.querySelectorAll('.work-cases_canvas, .work-cases_image'); }
+  function media(it) { return it.querySelectorAll('.work_canvas, .work_image'); }
   var io = new IntersectionObserver(function (es) {
     if (!es.some(function (e) { return e.isIntersecting; })) return;
     io.disconnect();
@@ -4122,7 +4122,7 @@
 })();
 
 /* Kaders van de Work-cases (Home en Work) elastisch: de lijnen tussen de hoekbolletjes zijn met een muis geen
-   CSS-achtergrond (.work-cases_visual::before) maar SVG-lijnen (.work-cases_frame), die net als de lijnen bij
+   CSS-achtergrond (.work_visual::before) maar SVG-lijnen (.work_frame), die net als de lijnen bij
    What we do reageren op de cursor, maar subtieler: beweegt de cursor over een lijn, dan neemt die hem een klein
    stukje mee (PLUCK x de snelheid, hooguit PLUCK_MAX rem of PLUCK_PART van de lengte) en zwaait hij uit
    (PLUCK_HZ per seconde, demping PLUCK_DAMP). Buigt een lijn een case in, dan wijkt de halftone van die case
@@ -4132,7 +4132,7 @@
    GAP rem + 1px voor de hoek (straal van het bolletje plus 1px), de hoekbolletjes (::after) blijven uit kerja.css. Zonder muis of bij 'reduced motion'
    blijven de CSS-lijnen staan. */
 (function () {
-  var vis = document.querySelectorAll('.work-cases_item[data-work-case] .work-cases_visual');
+  var vis = document.querySelectorAll('.work_item[data-work-case] .work_visual');
   if (!vis.length) return;
   if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -4142,9 +4142,9 @@
   var IN = { top: [0, 1], bottom: [0, -1], left: [1, 0], right: [-1, 0] };
   function rem() { return parseFloat(getComputedStyle(document.body).fontSize) || 16; }
   var frames = Array.prototype.map.call(vis, function (v) {
-    var item = v.closest('.work-cases_item'), list = item.parentElement;
+    var item = v.closest('.work_item'), list = item.parentElement;
     var svg = document.createElementNS(NS, 'svg');
-    svg.setAttribute('class', 'work-cases_frame'); svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('class', 'work_frame'); svg.setAttribute('aria-hidden', 'true');
     var P = {};
     ['top', 'bottom', 'left', 'right'].forEach(function (side) {
       var p = document.createElementNS(NS, 'path'); svg.appendChild(p);
@@ -4154,10 +4154,10 @@
     return { v: v, item: item, list: list, P: P, clip: false };
   });
   /* Recent work als kaartendek (Home): tijdens het schuiven alleen links van de eerste en rechts van de laatste case
-     een lijn; de rest tekent dat script (.work-cases_deck). Daarna weer gewoon. */
+     een lijn; de rest tekent dat script (.work_deck). Daarna weer gewoon. */
   frames.forEach(function (f) {
     if (!f.list.classList.contains('is-dealing')) return;
-    var its = Array.prototype.filter.call(f.list.children, function (c) { return c.classList.contains('work-cases_item'); });
+    var its = Array.prototype.filter.call(f.list.children, function (c) { return c.classList.contains('work_item'); });
     f.deck = { first: its[0] === f.item, last: its[its.length - 1] === f.item };
   });
   window.addEventListener('kerja-work-dealt', function () { frames.forEach(function (f) { f.deck = null; }); kick(); });
@@ -4244,7 +4244,7 @@
       if (f.off) return;
       var K = { top: f.P.top, bottom: f.P.bottom, left: f.P.left, right: f.P.right.on ? f.P.right : f.next && f.next.P.left.on ? f.next.P.left : null };
       var moved = Object.keys(K).some(function (s) { return K[s] && K[s].on && K[s].f; });
-      var cv = f.v.querySelector('.work-cases_canvas');
+      var cv = f.v.querySelector('.work_canvas');
       if (!cv) return;
       if (!moved) { if (f.clip) { cv.style.clipPath = ''; f.clip = false; } return; }
       var r = f.r, m = CLEAR * u, pts = [];
@@ -4764,7 +4764,7 @@
      boven of onder: het dichtstbijzijnde bolletje. Elastisch zoals de andere lijnen op de site: gaat de cursor
      door een lijn, dan buigt die door en zwaait uit (PLUCK)
    - volgt het vlakje niet meer (terug naar zijn plek), dan zijn de labels meteen weg en schieten de lijnen in
-     LBL_BACK ms terug naar het vlakje. Opmaak: .work-cases_label in kerja.css, laag .hero-latest_labels
+     LBL_BACK ms terug naar het vlakje. Opmaak: .work_label in kerja.css, laag .hero-latest_labels
    Binnenkomst (eerste bezoek en terug naar Home via de pagina-overgang): het vlakje staat op zijn eigen plek en
    volgt pas als de pagina helemaal geladen en opgebouwd is (load + kerja-built). Het beweegt dan met een ease naar
    de cursor; de labels schieten pas uit als het vlakje de cursor heeft bereikt (binnen ARRIVE rem), en zo opnieuw
@@ -4781,7 +4781,7 @@
   var EDGE = 1, GAP = 12.5;                 // rem (GAP: 200px bij 1512 breed)
   var FOLLOW_SCROLL = 0.3;                  // deel van de schermhoogte waarover het volgen afneemt
   var EASE = 0.12, EASE_STOP = 0.06;        // hoe snel het vlakje bijbeweegt per frame: volgen, afremmen bij de grens
-  var AVOID = '.hero_logo-link, .hero_logo-wrap, .menu_component, .menu_component.is-open .menu_list';
+  var AVOID = '.hero_logo-link, .hero_logo-wrap, .navbar_component, .navbar_component.is-open .navbar_list';
   var LBL_R_MIN = 15, LBL_R_MAX = 21, LBL_GAP = 1.25, LBL_FLOAT = 0.3; // rem
   var LBL_IN = 560, LBL_STAGGER = 80, LBL_BACK = 160;                 // ms
   var ARRIVE = 1.5;                         // rem: zo dicht moet het vlakje bij zijn doel zijn voor de labels uitschieten
@@ -4834,9 +4834,9 @@
     document.body.appendChild(layer);
     L = words.map(function (t, i) {
       var lb = document.createElement('div');
-      lb.className = 'work-cases_label';
-      lb.innerHTML = '<div class="menu_cell-frame"></div><div class="menu_cell-dot is-tl"></div><div class="menu_cell-dot is-tr"></div>' +
-        '<div class="menu_cell-dot is-bl"></div><div class="menu_cell-dot is-br"></div><span class="work-cases_label-text"></span>';
+      lb.className = 'work_label';
+      lb.innerHTML = '<div class="navbar_cell-frame"></div><div class="navbar_cell-dot is-tl"></div><div class="navbar_cell-dot is-tr"></div>' +
+        '<div class="navbar_cell-dot is-bl"></div><div class="navbar_cell-dot is-br"></div><span class="work_label-text"></span>';
       lb.querySelector('span').textContent = t;
       layer.appendChild(lb);
       var path = document.createElementNS(NS, 'path');
@@ -5348,8 +5348,8 @@
   var line = document.createElementNS(NS, 'line');
   svg.appendChild(line); layer.insertBefore(svg, layer.firstChild);
   var txt = label.textContent;
-  label.innerHTML = '<div class="menu_cell-frame"></div><div class="menu_cell-dot is-tl"></div><div class="menu_cell-dot is-tr"></div>' +
-    '<div class="menu_cell-dot is-bl"></div><div class="menu_cell-dot is-br"></div><span class="connect-mail_text"></span>';
+  label.innerHTML = '<div class="navbar_cell-frame"></div><div class="navbar_cell-dot is-tl"></div><div class="navbar_cell-dot is-tr"></div>' +
+    '<div class="navbar_cell-dot is-bl"></div><div class="navbar_cell-dot is-br"></div><span class="connect-mail_text"></span>';
   label.querySelector('.connect-mail_text').textContent = txt;
   var WAIT = .7, REACH = 25, FLOAT_X = .7, FLOAT_Y = .45, HZ = 2.2, DAMP = .42, FOLLOW_HZ = 3.2, FOLLOW_DAMP = .9;
   var BACK_AT = .02, BACK_HZ = 3, BACK_DAMP = .85, TOP_MIN = 9, GAP_ABOVE = 2.5, SIDE = 2.5;
@@ -5464,10 +5464,10 @@
   var PROCESS_H = 15.05, HOME = intro.classList.contains('is-home');
   function rem() { return parseFloat(getComputedStyle(document.body).fontSize) || 16; }
   function menuTop() {
-    var menu = document.querySelector('.menu_component');
+    var menu = document.querySelector('.navbar_component');
     if (!menu) return window.innerHeight;
     var best = null;
-    Array.prototype.forEach.call(menu.querySelectorAll('.menu_cell-frame'), function (f) {
+    Array.prototype.forEach.call(menu.querySelectorAll('.navbar_cell-frame'), function (f) {
       var r = (f.parentElement || f).getBoundingClientRect();
       if (r.height && (!best || r.bottom > best.bottom)) best = r;
     });

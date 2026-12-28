@@ -40,7 +40,7 @@ html.theme-light img.hero_logo { opacity: 0; }
 /* Standen die alleen het script aanzet. Ze staan hier en niet als combo class in Webflow,
    omdat Webflow combo classes die op geen enkel element staan opruimt.
    is-hidden = menu uit beeld tijdens scrollen. is-open = FAQ-antwoord uitgeklapt. */
-.menu_component.is-hidden { transform: translate(0, calc(100% + 40px + var(--kerja-bottom-offset, 0px) + var(--menu-lift, 0px))); }
+.navbar_component.is-hidden { transform: translate(0, calc(100% + 40px + var(--kerja-bottom-offset, 0px) + var(--menu-lift, 0px))); }
 .faq_answer.is-open { grid-template-rows: 1fr; }
 
 /* Hoogte van de menuknop (in Webflow: bottom 40px), aangevuld met twee waarden uit de scripts:
@@ -48,7 +48,7 @@ html.theme-light img.hero_logo { opacity: 0; }
      (nieuwere iPhones). Het script hieronder meet dat; overal waar dat niet zo is, is het 0.
    --menu-lift = onderaan de pagina: de knop schuift mee omhoog zodat hij altijd 1.5em boven
      de legal-navigatie van de footer (.footer_bottom) staat. Het menuscript in de footer zet dit. */
-.menu_component { bottom: calc(40px + var(--kerja-bottom-offset, 0px) + var(--menu-lift, 0px)); }
+.navbar_component { bottom: calc(40px + var(--kerja-bottom-offset, 0px) + var(--menu-lift, 0px)); }
 /* de vaste knop View live site (casepagina's) schuift even ver mee, zodat hij op één lijn met de menuknop blijft */
 .case-live_component { bottom: calc(40px + var(--kerja-bottom-offset, 0px) + var(--menu-lift, 0px)); }
 
@@ -78,61 +78,61 @@ html.is-scrolling .kerja-scrollbar { opacity: 1; }
    --menu-dur = duur per blok, --menu-step = tijd tussen de starts.
    step kleiner dan dur = overlap (nu 0.04s). Gelijk = geen overlap.
    --menu-pitch = afstand tussen twee cellen (cel 6.875em min overlap 0.4375em).
-   Script zet is-open en is-instant op .menu_component. */
-.menu_component {
+   Script zet is-open en is-instant op .navbar_component. */
+.navbar_component {
   --menu-dur: 0.15s;
   --menu-step: 0.08s;
   --menu-ease: cubic-bezier(0.65, 0, 0.35, 1);
   --menu-pitch: 6.4375em;
 }
-.menu_faq {
+.navbar_faq {
   transform: translate(calc(-100% - 0.25em), 0);
   transition: transform var(--menu-dur) var(--menu-ease) calc(var(--menu-step) * 6);
 }
-.menu_component.is-open .menu_faq {
+.navbar_component.is-open .navbar_faq {
   transform: translate(0, 0);
   transition-delay: 0s;
 }
-.menu_list .menu_cell {
+.navbar_list .navbar_cell {
   visibility: hidden;
   transition:
     transform var(--menu-dur) var(--menu-ease) calc(var(--menu-step) * var(--close)),
     visibility 0s linear calc(var(--menu-step) * var(--close) + var(--menu-dur));
 }
-.menu_component.is-open .menu_list .menu_cell {
+.navbar_component.is-open .navbar_list .navbar_cell {
   visibility: visible;
   transform: translate(0, 0);
   transition:
     transform var(--menu-dur) var(--menu-ease) calc(var(--menu-step) * var(--open)),
     visibility 0s linear calc(var(--menu-step) * var(--open));
 }
-.menu_component.is-instant .menu_faq { transition-delay: 0s; }
-.menu_component.is-instant .menu_list .menu_cell {
+.navbar_component.is-instant .navbar_faq { transition-delay: 0s; }
+.navbar_component.is-instant .navbar_list .navbar_cell {
   transition:
     transform var(--menu-dur) var(--menu-ease) 0s,
     visibility 0s linear var(--menu-dur);
 }
 /* volgorde in de DOM: 1 work, 2 about, 3 expertise, 4 connect, 5 instagram, 6 linkedin */
-.menu_list .menu_cell:nth-child(5) { --open: 1; --close: 5; z-index: 6; transform: translate(0, calc(100% + 0.25em)); }
-.menu_list .menu_cell:nth-child(6) { --open: 2; --close: 4; z-index: 5; transform: translate(calc(var(--menu-pitch) * -1), 0); }
-.menu_list .menu_cell:nth-child(3) { --open: 3; --close: 3; z-index: 4; transform: translate(0, var(--menu-pitch)); }
-.menu_list .menu_cell:nth-child(4) { --open: 4; --close: 2; z-index: 3; transform: translate(calc(var(--menu-pitch) * -1), 0); }
-.menu_list .menu_cell:nth-child(1) { --open: 5; --close: 1; z-index: 2; transform: translate(0, var(--menu-pitch)); }
-.menu_list .menu_cell:nth-child(2) { --open: 6; --close: 0; z-index: 1; transform: translate(calc(var(--menu-pitch) * -1), 0); }
+.navbar_list .navbar_cell:nth-child(5) { --open: 1; --close: 5; z-index: 6; transform: translate(0, calc(100% + 0.25em)); }
+.navbar_list .navbar_cell:nth-child(6) { --open: 2; --close: 4; z-index: 5; transform: translate(calc(var(--menu-pitch) * -1), 0); }
+.navbar_list .navbar_cell:nth-child(3) { --open: 3; --close: 3; z-index: 4; transform: translate(0, var(--menu-pitch)); }
+.navbar_list .navbar_cell:nth-child(4) { --open: 4; --close: 2; z-index: 3; transform: translate(calc(var(--menu-pitch) * -1), 0); }
+.navbar_list .navbar_cell:nth-child(1) { --open: 5; --close: 1; z-index: 2; transform: translate(0, var(--menu-pitch)); }
+.navbar_list .navbar_cell:nth-child(2) { --open: 6; --close: 0; z-index: 1; transform: translate(calc(var(--menu-pitch) * -1), 0); }
 /* Work verborgen in Webflow (staat dan niet in de HTML): 5 cellen. About staat linksboven, de plek rechtsboven blijft leeg,
    de rest staat op zijn plek. Volgorde in de DOM: 1 about, 2 expertise, 3 connect, 4 instagram, 5 linkedin.
    About schuift als laatste omhoog uit Connect. Work weer tonen: zet hem zichtbaar, dan geldt de 6-cellenversie. */
-.menu_list:where(:has(> .menu_cell:nth-child(5):last-child)) .menu_cell:nth-child(1) { margin-right: var(--menu-pitch); --open: 5; --close: 0; z-index: 2; transform: translate(0, var(--menu-pitch)); }
-.menu_list:where(:has(> .menu_cell:nth-child(5):last-child)) .menu_cell:nth-child(2) { --open: 3; --close: 2; z-index: 4; transform: translate(0, var(--menu-pitch)); }
-.menu_list:where(:has(> .menu_cell:nth-child(5):last-child)) .menu_cell:nth-child(3) { --open: 4; --close: 1; z-index: 3; transform: translate(calc(var(--menu-pitch) * -1), 0); }
-.menu_list:where(:has(> .menu_cell:nth-child(5):last-child)) .menu_cell:nth-child(4) { --open: 1; --close: 4; z-index: 6; transform: translate(0, calc(100% + 0.25em)); }
-.menu_list:where(:has(> .menu_cell:nth-child(5):last-child)) .menu_cell:nth-child(5) { --open: 2; --close: 3; z-index: 5; transform: translate(calc(var(--menu-pitch) * -1), 0); }
+.navbar_list:where(:has(> .navbar_cell:nth-child(5):last-child)) .navbar_cell:nth-child(1) { margin-right: var(--menu-pitch); --open: 5; --close: 0; z-index: 2; transform: translate(0, var(--menu-pitch)); }
+.navbar_list:where(:has(> .navbar_cell:nth-child(5):last-child)) .navbar_cell:nth-child(2) { --open: 3; --close: 2; z-index: 4; transform: translate(0, var(--menu-pitch)); }
+.navbar_list:where(:has(> .navbar_cell:nth-child(5):last-child)) .navbar_cell:nth-child(3) { --open: 4; --close: 1; z-index: 3; transform: translate(calc(var(--menu-pitch) * -1), 0); }
+.navbar_list:where(:has(> .navbar_cell:nth-child(5):last-child)) .navbar_cell:nth-child(4) { --open: 1; --close: 4; z-index: 6; transform: translate(0, calc(100% + 0.25em)); }
+.navbar_list:where(:has(> .navbar_cell:nth-child(5):last-child)) .navbar_cell:nth-child(5) { --open: 2; --close: 3; z-index: 5; transform: translate(calc(var(--menu-pitch) * -1), 0); }
 
 /* Split-hover: letters worden door het script gemaakt en schuiven via transform.
-   menu_label-letter = menulabels, link-split_letter = overige links.
+   navbar_label-letter = menulabels, link-split_letter = overige links.
    text-decoration: inherit houdt een eventuele onderstreping per letter zichtbaar.
    text-indent: 0 is nodig, anders erft elke letter de inspringing van een statement (16em). */
-.menu_label-letter,
+.navbar_label-letter,
 .link-split_letter {
   display: inline-block;
   text-indent: 0;
@@ -140,7 +140,7 @@ html.is-scrolling .kerja-scrollbar { opacity: 1; }
 }
 .link-split_letter { text-decoration: inherit; }
 /* een spatie als losse letter (labels met meer woorden, zoals de keuzes op Connect 2) moet breedte houden */
-.menu_label-letter { white-space: pre; }
+.navbar_label-letter { white-space: pre; }
 
 /* Dots-lines groeien van links naar rechts zodra ze in beeld komen.
    De lijn groeit via flex-grow, zodat het rechter bolletje vanzelf meeschuift.
@@ -165,7 +165,7 @@ html.dl-anim .dots-line_component.is-in .dots-line_line { flex-grow: 1; }
    zodat er geen flits is voordat de onderdelen een voor een verschijnen.
    [data-greeting] = begroeting op Home, doet ook mee. */
 .pt-hide { visibility: hidden !important; }
-html.pt-enter :is(h1, h2, h3, h4, h5, h6, p, img, svg, a, .dots-line_component, .menu_component, .text-size-tiny, [data-greeting], .hero_payoff, .theme-switch_component, .work-cases_visual) { visibility: hidden !important; }
+html.pt-enter :is(h1, h2, h3, h4, h5, h6, p, img, svg, a, .dots-line_component, .navbar_component, .text-size-tiny, [data-greeting], .hero_payoff, .theme-switch_component, .work_visual) { visibility: hidden !important; }
 
 /* Begroeting en afscheid in een ander schrift: Articulat CF heeft geen Japanse, Arabische of Cyrillische tekens.
    Het script zet lang (en dir voor Arabisch) op [data-greeting]. Fonts: Noto Sans via Google Fonts,
@@ -202,7 +202,7 @@ html.theme-light .is-haze-dia { --light: #eae3da; --bright-blue: var(--kerja-tin
    Lijnen: geen rand maar vier losse lijnstukken (achtergrondlagen) die op --dot-gap van de hoeken van het
    vlak stoppen: het bolletje (midden 0.03125em buiten die hoek, straal 0.21875em) plus 1px ruimte. De bolletjes zijn daardoor alleen een ring, zonder vulling: overal schijnt de
    echte achtergrond door, ook op de gradient. */
-.menu_cell-frame {
+.navbar_cell-frame {
   --menu-glass: color-mix(in srgb, #1b08a6 45%, transparent);
   --dot-gap: calc(0.25em + 1px);
   --ln: linear-gradient(var(--light), var(--light));
@@ -213,55 +213,55 @@ html.theme-light .is-haze-dia { --light: #eae3da; --bright-blue: var(--kerja-tin
   backdrop-filter: blur(0.75em);
 }
 /* vakje: lijn boven, onder, links, rechts */
-.menu_cell-frame {
+.navbar_cell-frame {
   background-image: var(--ln), var(--ln), var(--ln), var(--ln), var(--kerja-grain, none);
   background-size:
     calc(100% - 2 * var(--dot-gap)) 1px, calc(100% - 2 * var(--dot-gap)) 1px,
     1px calc(100% - 2 * var(--dot-gap)), 1px calc(100% - 2 * var(--dot-gap)), 192px 192px;
   background-position: var(--dot-gap) 0, var(--dot-gap) 100%, 0 var(--dot-gap), 100% var(--dot-gap), 0 0;
 }
-html.theme-light .menu_cell-frame { --menu-glass: color-mix(in srgb, var(--bright-blue) 55%, transparent); }
+html.theme-light .navbar_cell-frame { --menu-glass: color-mix(in srgb, var(--bright-blue) 55%, transparent); }
 /* casepagina met een eigen kleur (kerja-head.js, KERJA_TINTS): glas in een donkere tint van die kleur */
-html.is-tinted:not(.theme-light) .menu_cell-frame { --menu-glass: color-mix(in srgb, color-mix(in srgb, var(--kerja-tint) 55%, #000) 45%, transparent); }
+html.is-tinted:not(.theme-light) .navbar_cell-frame { --menu-glass: color-mix(in srgb, color-mix(in srgb, var(--kerja-tint) 55%, #000) 45%, transparent); }
 /* hoofdmenu (menuknop en de uitgeklapte cellen): geen glas maar een solide achtergrond in
    de kleur van de gradient eronder (--menu-bg), anders --bright-blue (#2e0cf2). In light mode en boven de footer is dat de omgekeerde kleur, zodat de lijnen
    en tekst (--light) leesbaar blijven. De korrel blijft erover liggen. */
 /* --menu-bg: de kleur van de gradient onder het vakje (script hero-gradient); zonder gradient --bright-blue */
-html:root :is(.menu_component, .case-live_component) .menu_cell-frame { --menu-glass: var(--menu-bg, var(--bright-blue)); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html:root :is(.navbar_component, .case-live_component) .navbar_cell-frame { --menu-glass: var(--menu-bg, var(--bright-blue)); -webkit-backdrop-filter: none; backdrop-filter: none; }
 /* tekst van het menu in --light van het menu zelf: zo wisselt hij mee boven de footer (is-foot-dia);
    anders erft hij de kleur van de pagina en valt hij weg tegen de achtergrond */
-.menu_component, .case-live_component { color: var(--light); }
+.navbar_component, .case-live_component { color: var(--light); }
 /* bolletjes: alleen de ring, boven het glas van een vakje ernaast */
-.menu_cell-dot { background-color: transparent; outline: 0; z-index: 2; }
-/* Menu elastisch (script, alleen met een muis): de lijnen tekent een SVG (.menu_lines) in het vakje; de vier
+.navbar_cell-dot { background-color: transparent; outline: 0; z-index: 2; }
+/* Menu elastisch (script, alleen met een muis): de lijnen tekent een SVG (.navbar_lines) in het vakje; de vier
    achtergrondlagen met lijnen vallen weg, glas en korrel blijven */
-:is(.menu_component, .case-live_component) .menu_cell-frame.is-elastic {
+:is(.navbar_component, .case-live_component) .navbar_cell-frame.is-elastic {
   background-image: var(--kerja-grain, none); background-repeat: repeat; background-size: 192px 192px; background-position: 0 0;
 }
-.menu_lines { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-.menu_lines path { fill: none; stroke: var(--light); stroke-width: 1; }
+.navbar_lines { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.navbar_lines path { fill: none; stroke: var(--light); stroke-width: 1; }
 /* Binnenkomen met een subtiele bounce (--menu-bounce schiet een fractie door en veert terug):
    - de menuknop als hij na het scrollen terugkomt; weggaan blijft zoals het was
    - het uitgeklapte menu: de cellen schuiven zoals altijd uit elkaar, en het blok met cellen veert als geheel op
      vanuit de hoek bij de menuknop (schaal 0.92, door tot 1.025, terug via 0.995 naar 1). Bewust niet per cel: een cel die
      doorschiet komt los van de cel waar hij uit schuift, en dan staan er even twee lijnen naast elkaar. Als
      geheel blijven alle lijnen op elkaar liggen. */
-.menu_component { --menu-bounce: cubic-bezier(0.34, 1.35, 0.64, 1); transition: transform 0.6s var(--menu-bounce); }
-.menu_component.is-hidden { transition: transform 0.5s cubic-bezier(0.65, 0, 0.35, 1); }
-.menu_list { transform-origin: 0 100%; }
-.menu_component.is-open:not(.is-instant) .menu_list { animation: kerja-menu-bounce 0.75s both; }
+.navbar_component { --menu-bounce: cubic-bezier(0.34, 1.35, 0.64, 1); transition: transform 0.6s var(--menu-bounce); }
+.navbar_component.is-hidden { transition: transform 0.5s cubic-bezier(0.65, 0, 0.35, 1); }
+.navbar_list { transform-origin: 0 100%; }
+.navbar_component.is-open:not(.is-instant) .navbar_list { animation: kerja-menu-bounce 0.75s both; }
 @keyframes kerja-menu-bounce {
   0% { transform: scale(0.92); animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
   50% { transform: scale(1.025); animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1); }
   78% { transform: scale(0.995); animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1); }
   100% { transform: scale(1); }
 }
-@media (prefers-reduced-motion: reduce) { .menu_component.is-open .menu_list { animation: none; } }
-@media (prefers-reduced-motion: reduce) { .menu_component { --menu-bounce: var(--menu-ease); } }
+@media (prefers-reduced-motion: reduce) { .navbar_component.is-open .navbar_list { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .navbar_component { --menu-bounce: var(--menu-ease); } }
 /* menu over lijnen van de pagina (het menu staat vast): een lijn eronder mag niet door het bolletje heen te zien zijn.
    Het bolletje krijgt daarom de kleur van het vakje (--menu-bg, anders --bright-blue) als vulling en als 1px rand
    eromheen: het blijft een ring, met 1px ruimte tot een lijn eronder. */
-:is(.menu_component, .case-live_component) .menu_cell-dot { background-color: var(--menu-bg, var(--bright-blue)); box-shadow: 0 0 0 1px var(--menu-bg, var(--bright-blue)); }
+:is(.navbar_component, .case-live_component) .navbar_cell-dot { background-color: var(--menu-bg, var(--bright-blue)); box-shadow: 0 0 0 1px var(--menu-bg, var(--bright-blue)); }
 
 /* Dienstenraster (.services_list, Home en Expertise): zelfde aanpak als het menu. Geen randen, maar
    lijnstukken die voor de bolletjes stoppen, en bolletjes als lege ring.
@@ -303,7 +303,7 @@ html:root :is(.menu_component, .case-live_component) .menu_cell-frame { --menu-g
 
 /* Menu past altijd in het venster: het script zet --menu-fit (1 = ware grootte) als er boven of
    naast de knop te weinig ruimte is. Het blok met cellen krimpt vanuit de knop. */
-.menu_list-mask { scale: var(--menu-fit, 1); transform-origin: 0 100%; }
+.navbar_list-mask { scale: var(--menu-fit, 1); transform-origin: 0 100%; }
 
 /* Telefoon liggend (liggend, hooguit 479px hoog, touchscherm; een laag desktopvenster valt er niet onder).
    Webflow-breakpoints gaan op breedte: een liggende iPhone is 844 tot 932px breed en valt daarmee
@@ -324,26 +324,26 @@ html:root :is(.menu_component, .case-live_component) .menu_cell-frame { --menu-g
     padding-left: calc(1.25em + env(safe-area-inset-left, 0px));
     padding-right: calc(1.25em + env(safe-area-inset-right, 0px));
   }
-  .menu_component { left: calc(1.25em + env(safe-area-inset-left, 0px)); }
+  .navbar_component { left: calc(1.25em + env(safe-area-inset-left, 0px)); }
   .kerja-scrollbar { right: calc(2px + env(safe-area-inset-right, 0px)); }
   .statement_heading { margin-top: 1em; font-size: 1.5em; line-height: 1.5; text-indent: 0; }
 
   /* menu 3 x 2: volgorde in de DOM 1 work, 2 about, 3 expertise (boven), 4 connect, 5 instagram, 6 linkedin (onder).
      Open: 4 schuift uit de knop omhoog, 5 en 6 naar rechts, 3 omhoog, 2 en 1 naar links. */
-  .menu_list-mask { width: 20.1875em; height: 13.75em; }
-  .menu_list { width: 19.75em; }
-  .menu_list .menu_cell:nth-child(4) { --open: 1; --close: 5; z-index: 6; transform: translate(0, calc(100% + 0.25em)); }
-  .menu_list .menu_cell:nth-child(5) { --open: 2; --close: 4; z-index: 5; transform: translate(calc(var(--menu-pitch) * -1), 0); }
-  .menu_list .menu_cell:nth-child(6) { --open: 3; --close: 3; z-index: 4; transform: translate(calc(var(--menu-pitch) * -1), 0); }
-  .menu_list .menu_cell:nth-child(3) { --open: 4; --close: 2; z-index: 3; transform: translate(0, var(--menu-pitch)); }
-  .menu_list .menu_cell:nth-child(2) { --open: 5; --close: 1; z-index: 2; transform: translate(var(--menu-pitch), 0); }
-  .menu_list .menu_cell:nth-child(1) { --open: 6; --close: 0; z-index: 1; transform: translate(var(--menu-pitch), 0); }
+  .navbar_list-mask { width: 20.1875em; height: 13.75em; }
+  .navbar_list { width: 19.75em; }
+  .navbar_list .navbar_cell:nth-child(4) { --open: 1; --close: 5; z-index: 6; transform: translate(0, calc(100% + 0.25em)); }
+  .navbar_list .navbar_cell:nth-child(5) { --open: 2; --close: 4; z-index: 5; transform: translate(calc(var(--menu-pitch) * -1), 0); }
+  .navbar_list .navbar_cell:nth-child(6) { --open: 3; --close: 3; z-index: 4; transform: translate(calc(var(--menu-pitch) * -1), 0); }
+  .navbar_list .navbar_cell:nth-child(3) { --open: 4; --close: 2; z-index: 3; transform: translate(0, var(--menu-pitch)); }
+  .navbar_list .navbar_cell:nth-child(2) { --open: 5; --close: 1; z-index: 2; transform: translate(var(--menu-pitch), 0); }
+  .navbar_list .navbar_cell:nth-child(1) { --open: 6; --close: 0; z-index: 1; transform: translate(var(--menu-pitch), 0); }
   /* Work verborgen (5 cellen): plek rechtsboven leeg. Boven 1 about, 2 expertise; onder 3 connect, 4 instagram, 5 linkedin. */
-  .menu_list:where(:has(> .menu_cell:nth-child(5):last-child)) .menu_cell:nth-child(1) { margin-right: -0.4375em; --open: 5; --close: 0; z-index: 1; transform: translate(var(--menu-pitch), 0); }
-  .menu_list:where(:has(> .menu_cell:nth-child(5):last-child)) .menu_cell:nth-child(2) { margin-right: var(--menu-pitch); --open: 4; --close: 1; z-index: 3; transform: translate(0, var(--menu-pitch)); }
-  .menu_list:where(:has(> .menu_cell:nth-child(5):last-child)) .menu_cell:nth-child(3) { --open: 1; --close: 4; z-index: 6; transform: translate(0, calc(100% + 0.25em)); }
-  .menu_list:where(:has(> .menu_cell:nth-child(5):last-child)) .menu_cell:nth-child(4) { --open: 2; --close: 3; z-index: 5; transform: translate(calc(var(--menu-pitch) * -1), 0); }
-  .menu_list:where(:has(> .menu_cell:nth-child(5):last-child)) .menu_cell:nth-child(5) { --open: 3; --close: 2; z-index: 4; transform: translate(calc(var(--menu-pitch) * -1), 0); }
+  .navbar_list:where(:has(> .navbar_cell:nth-child(5):last-child)) .navbar_cell:nth-child(1) { margin-right: -0.4375em; --open: 5; --close: 0; z-index: 1; transform: translate(var(--menu-pitch), 0); }
+  .navbar_list:where(:has(> .navbar_cell:nth-child(5):last-child)) .navbar_cell:nth-child(2) { margin-right: var(--menu-pitch); --open: 4; --close: 1; z-index: 3; transform: translate(0, var(--menu-pitch)); }
+  .navbar_list:where(:has(> .navbar_cell:nth-child(5):last-child)) .navbar_cell:nth-child(3) { --open: 1; --close: 4; z-index: 6; transform: translate(0, calc(100% + 0.25em)); }
+  .navbar_list:where(:has(> .navbar_cell:nth-child(5):last-child)) .navbar_cell:nth-child(4) { --open: 2; --close: 3; z-index: 5; transform: translate(calc(var(--menu-pitch) * -1), 0); }
+  .navbar_list:where(:has(> .navbar_cell:nth-child(5):last-child)) .navbar_cell:nth-child(5) { --open: 3; --close: 2; z-index: 4; transform: translate(calc(var(--menu-pitch) * -1), 0); }
 }
 
 /* Preloader (eerste bezoek in de sessie, script hero-gradient: kerjaHaze.preload).
@@ -383,51 +383,51 @@ html:root :is(.menu_component, .case-live_component) .menu_cell-frame { --menu-g
 .footer_haze { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
 /* Footer vast onderin (script: footer vast onderin): omgekeerde kleuren van de pagina. Dark mode: licht
    met blauwe tekst; light mode: blauw met lichte tekst. De menuknop boven de footer wisselt mee. */
-.section_footer, :is(.menu_component, .case-live_component).is-foot-dia { --light: var(--kerja-tint); --bright-blue: #eae3da; --white: var(--kerja-tint); }
-html.theme-light .section_footer, html.theme-light :is(.menu_component, .case-live_component).is-foot-dia { --light: #eae3da; --bright-blue: var(--kerja-tint); --white: #eae3da; }
+.section_footer, :is(.navbar_component, .case-live_component).is-foot-dia { --light: var(--kerja-tint); --bright-blue: #eae3da; --white: var(--kerja-tint); }
+html.theme-light .section_footer, html.theme-light :is(.navbar_component, .case-live_component).is-foot-dia { --light: #eae3da; --bright-blue: var(--kerja-tint); --white: #eae3da; }
 .section_footer { background-color: var(--bright-blue); color: var(--light); }
 .section_footer.is-fixed { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1; }
 
-/* What we do (Home, script: what we do). Layout en tekst in Webflow (.whatwedo_component, .whatwedo_hub,
-   .whatwedo_card met combo's is-identity, is-digital, is-strategy, is-experience). Hier wat het script nodig heeft:
+/* What we do (Home, script: what we do). Layout en tekst in Webflow (.what-we-do_component, .what-we-do_hub,
+   .what-we-do_card met combo's is-identity, is-digital, is-strategy, is-experience). Hier wat het script nodig heeft:
    - de grote labels: kader en hoekbolletjes van 1px in --light. Het kader is geen rand maar vier lijnstukken
      (achtergrondlagen) die --wwd-gap voor de bolletjes stoppen: straal van het bolletje plus 1px. Bolletjes hol.
      Tekst horizontaal in het midden (vanaf 992px; daaronder bepaalt Webflow de padding)
-   - de hub en de kleine labels: zelfde opbouw als de labels op Work (.menu_cell-frame, .menu_cell-dot), maar
+   - de hub en de kleine labels: zelfde opbouw als de labels op Work (.navbar_cell-frame, .navbar_cell-dot), maar
      zonder vlak: alleen lijnen, bolletjes en tekst
    - alles is verborgen tot de sectie in beeld komt (is-in); kleine labels tot ze verschijnen (is-on)
-   - lijnen van 1px als svg-paden (boog die rechttrekt). svg.whatwedo_lines: Webflow zet svg:not(:root) op
+   - lijnen van 1px als svg-paden (boog die rechttrekt). svg.what-we-do_lines: Webflow zet svg:not(:root) op
      overflow hidden; zonder deze specificiteit worden lijnen buiten het blok afgeknipt */
-.whatwedo_card { --wwd-gap: calc(0.21875em + 1.5px); --ln: linear-gradient(var(--light), var(--light));
+.what-we-do_card { --wwd-gap: calc(0.21875em + 1.5px); --ln: linear-gradient(var(--light), var(--light));
   box-sizing: border-box; border: 0; cursor: default; visibility: hidden; transform-origin: 50% 50%; will-change: transform;
   background-image: var(--ln), var(--ln), var(--ln), var(--ln); background-repeat: no-repeat;
   background-size: calc(100% - 2 * var(--wwd-gap)) 1px, calc(100% - 2 * var(--wwd-gap)) 1px, 1px calc(100% - 2 * var(--wwd-gap)), 1px calc(100% - 2 * var(--wwd-gap));
   background-position: var(--wwd-gap) 0, var(--wwd-gap) 100%, 0 var(--wwd-gap), 100% var(--wwd-gap); }
-@media (min-width: 992px) { .whatwedo_component .whatwedo_card { justify-content: center; padding-left: 0; padding-right: 0; } }
-.whatwedo_card.is-in { visibility: visible; }
-.whatwedo_card-dot { position: absolute; width: 0.4375em; height: 0.4375em; border: 1px solid var(--light); border-radius: 50%; box-sizing: border-box; background-color: transparent; pointer-events: none; }
+@media (min-width: 992px) { .what-we-do_component .what-we-do_card { justify-content: center; padding-left: 0; padding-right: 0; } }
+.what-we-do_card.is-in { visibility: visible; }
+.what-we-do_card-dot { position: absolute; width: 0.4375em; height: 0.4375em; border: 1px solid var(--light); border-radius: 50%; box-sizing: border-box; background-color: transparent; pointer-events: none; }
 /* midden van het bolletje op het midden van de lijn (0.5px van de buitenrand) */
-.whatwedo_card-dot.is-tl { left: calc(0.5px - 0.21875em); top: calc(0.5px - 0.21875em); }
-.whatwedo_card-dot.is-tr { right: calc(0.5px - 0.21875em); top: calc(0.5px - 0.21875em); }
-.whatwedo_card-dot.is-bl { left: calc(0.5px - 0.21875em); bottom: calc(0.5px - 0.21875em); }
-.whatwedo_card-dot.is-br { right: calc(0.5px - 0.21875em); bottom: calc(0.5px - 0.21875em); }
-.whatwedo_component svg.whatwedo_lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 1; }
-.whatwedo_lines path { stroke: var(--light); stroke-width: 1; fill: none; }
-/* de hub krijgt ook whatwedo_label, maar zijn plek staat in Webflow (.whatwedo_hub): daarom :not(.whatwedo_hub) */
-.whatwedo_label:not(.whatwedo_hub) { position: absolute; left: 0; top: 0; z-index: 3; }
-.whatwedo_label { display: flex; align-items: center; min-width: 8.8em; height: 3.06667em;
+.what-we-do_card-dot.is-tl { left: calc(0.5px - 0.21875em); top: calc(0.5px - 0.21875em); }
+.what-we-do_card-dot.is-tr { right: calc(0.5px - 0.21875em); top: calc(0.5px - 0.21875em); }
+.what-we-do_card-dot.is-bl { left: calc(0.5px - 0.21875em); bottom: calc(0.5px - 0.21875em); }
+.what-we-do_card-dot.is-br { right: calc(0.5px - 0.21875em); bottom: calc(0.5px - 0.21875em); }
+.what-we-do_component svg.what-we-do_lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 1; }
+.what-we-do_lines path { stroke: var(--light); stroke-width: 1; fill: none; }
+/* de hub krijgt ook what-we-do_label, maar zijn plek staat in Webflow (.what-we-do_hub): daarom :not(.what-we-do_hub) */
+.what-we-do_label:not(.what-we-do_hub) { position: absolute; left: 0; top: 0; z-index: 3; }
+.what-we-do_label { display: flex; align-items: center; min-width: 8.8em; height: 3.06667em;
   padding: 0 1.73333em 0 1em; color: var(--light); font-size: 0.9375em; line-height: 1;
   white-space: nowrap; visibility: hidden; transform-origin: 50% 50%; will-change: transform; }
-.whatwedo_label .menu_cell-frame { background-color: transparent; background-image: var(--ln), var(--ln), var(--ln), var(--ln);
+.what-we-do_label .navbar_cell-frame { background-color: transparent; background-image: var(--ln), var(--ln), var(--ln), var(--ln);
   -webkit-backdrop-filter: none; backdrop-filter: none; }
-.whatwedo_label.is-on, .whatwedo_label.is-in { visibility: visible; }
-.whatwedo_label-text { position: relative; z-index: 1; }
-.whatwedo_sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.what-we-do_label.is-on, .what-we-do_label.is-in { visibility: visible; }
+.what-we-do_label-text { position: relative; z-index: 1; }
+.what-we-do_sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 @media (max-width: 991px) {
-  .whatwedo_label { min-width: 8.61538em; height: 3.07692em; padding: 0 1.53846em 0 1em; font-size: 0.8125em; }
-  .whatwedo_card { transition: margin-bottom 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .what-we-do_label { min-width: 8.61538em; height: 3.07692em; padding: 0 1.53846em 0 1em; font-size: 0.8125em; }
+  .what-we-do_card { transition: margin-bottom 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
 }
-@media (prefers-reduced-motion: reduce) { .whatwedo_card { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .what-we-do_card { transition: none; } }
 
 /* Logo in de hero (.hero_logo-wrap, script: hero-logo). Plek en breedte staan in Webflow. Kleur: var(--light).
    Verschijnen per lettergroep, abrupt zoals de woorden: is-appear verbergt de letters, is-in toont een groep. */
@@ -438,11 +438,11 @@ html.theme-light .section_footer, html.theme-light :is(.menu_component, .case-li
    hoeken, zoals de lijnen van het menu (stoppen voor de bolletjes). De canvas met de halftone ligt over
    de foto, het kader daar weer boven. Rijen van drie: de laatste case van elke rij (en de allerlaatste) krijgt
    ook de rechterlijn. Op telefoon staan de cases onder elkaar en heeft elk een eigen kader. */
-.work-cases_canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; }
+.work_canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; }
 /* --g: afstand van een hoek tot het begin van een lijn = straal van het bolletje (0.21875em) + 1px ruimte */
-.work-cases_visual, .case-media { --g: calc(0.21875em + 1px); }
-.work-cases_visual::before, .work-cases_visual::after { content: ""; position: absolute; pointer-events: none; z-index: 2; }
-.work-cases_visual::before {
+.work_visual, .case-media { --g: calc(0.21875em + 1px); }
+.work_visual::before, .work_visual::after { content: ""; position: absolute; pointer-events: none; z-index: 2; }
+.work_visual::before {
   inset: 0;
   background:
     linear-gradient(var(--light), var(--light)) var(--g) 0 / calc(100% - 2 * var(--g)) 0.0625em no-repeat,
@@ -451,48 +451,48 @@ html.theme-light .section_footer, html.theme-light :is(.menu_component, .case-li
 }
 /* hoekbolletjes: alleen een ring in var(--light), zonder vulling. De lijnen stoppen --g voor het midden van
    de hoek: straal van het bolletje plus 1px ruimte. Boven alle lijnen (z-index 3). */
-.work-cases_visual::after {
+.work_visual::after {
   inset: -0.34375em; z-index: 3;
   --ring: radial-gradient(circle, transparent 0 0.15625em, var(--light) 0.15625em 0.21875em, transparent 0.21875em);
   background: var(--ring) left top / 0.6875em 0.6875em no-repeat, var(--ring) left bottom / 0.6875em 0.6875em no-repeat;
 }
-.work-cases_item:is(:nth-child(3n), :last-child) .work-cases_visual::before { background:
+.work_item:is(:nth-child(3n), :last-child) .work_visual::before { background:
     linear-gradient(var(--light), var(--light)) var(--g) 0 / calc(100% - 2 * var(--g)) 0.0625em no-repeat,
     linear-gradient(var(--light), var(--light)) var(--g) 100% / calc(100% - 2 * var(--g)) 0.0625em no-repeat,
     linear-gradient(var(--light), var(--light)) 0 var(--g) / 0.0625em calc(100% - 2 * var(--g)) no-repeat,
     linear-gradient(var(--light), var(--light)) 100% var(--g) / 0.0625em calc(100% - 2 * var(--g)) no-repeat; }
-.work-cases_item:is(:nth-child(3n), :last-child) .work-cases_visual::after { background:
+.work_item:is(:nth-child(3n), :last-child) .work_visual::after { background:
     var(--ring) left top / 0.6875em 0.6875em no-repeat, var(--ring) left bottom / 0.6875em 0.6875em no-repeat,
     var(--ring) right top / 0.6875em 0.6875em no-repeat, var(--ring) right bottom / 0.6875em 0.6875em no-repeat; }
 @media screen and (max-width: 767px) {
-  .work-cases_item .work-cases_visual::before { background:
+  .work_item .work_visual::before { background:
     linear-gradient(var(--light), var(--light)) var(--g) 0 / calc(100% - 2 * var(--g)) 0.0625em no-repeat,
     linear-gradient(var(--light), var(--light)) var(--g) 100% / calc(100% - 2 * var(--g)) 0.0625em no-repeat,
     linear-gradient(var(--light), var(--light)) 0 var(--g) / 0.0625em calc(100% - 2 * var(--g)) no-repeat,
     linear-gradient(var(--light), var(--light)) 100% var(--g) / 0.0625em calc(100% - 2 * var(--g)) no-repeat; }
-  .work-cases_item .work-cases_visual::after { background:
+  .work_item .work_visual::after { background:
     var(--ring) left top / 0.6875em 0.6875em no-repeat, var(--ring) left bottom / 0.6875em 0.6875em no-repeat,
     var(--ring) right top / 0.6875em 0.6875em no-repeat, var(--ring) right bottom / 0.6875em 0.6875em no-repeat; }
 }
 /* Elastische kaders (script: kaders van de Work-cases): met een muis tekent het script de lijnen als SVG
-   (.work-cases_frame); de CSS-lijnen (::before) vallen dan weg. De hoekbolletjes (::after) blijven. */
-.work-cases_visual.is-elastic::before { display: none; }
-.work-cases_frame { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 2; }
-.work-cases_frame path { fill: none; stroke: var(--light); stroke-width: 1; }
+   (.work_frame); de CSS-lijnen (::before) vallen dan weg. De hoekbolletjes (::after) blijven. */
+.work_visual.is-elastic::before { display: none; }
+.work_frame { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 2; }
+.work_frame path { fill: none; stroke: var(--light); stroke-width: 1; }
 /* Recent work als kaartendek (Home, script: Recent work als kaartendek zet is-dealing en wc-empty): tijdens het
    schuiven geen eigen lijnen tussen de cases en geen bolletjes op de naden; alleen links van de eerste en rechts van
-   de laatste case. Het script tekent de rest (.work-cases_deck). Een case is leeg tot hij er is (wc-empty). */
-.work-cases_list.is-dealing .work-cases_visual::before { display: none; }
-.work-cases_list.is-dealing > .work-cases_item:not(:first-of-type):not(:last-of-type) .work-cases_visual::after { visibility: hidden; }
-.work-cases_list.is-dealing > .work-cases_item:last-of-type:not(:first-of-type) .work-cases_visual::after { background:
+   de laatste case. Het script tekent de rest (.work_deck). Een case is leeg tot hij er is (wc-empty). */
+.work_list.is-dealing .work_visual::before { display: none; }
+.work_list.is-dealing > .work_item:not(:first-of-type):not(:last-of-type) .work_visual::after { visibility: hidden; }
+.work_list.is-dealing > .work_item:last-of-type:not(:first-of-type) .work_visual::after { background:
     var(--ring) right top / 0.6875em 0.6875em no-repeat, var(--ring) right bottom / 0.6875em 0.6875em no-repeat; }
-.work-cases_list.is-dealing > .work-cases_item:first-of-type .work-cases_visual::after { background:
+.work_list.is-dealing > .work_item:first-of-type .work_visual::after { background:
     var(--ring) left top / 0.6875em 0.6875em no-repeat, var(--ring) left bottom / 0.6875em 0.6875em no-repeat; }
-.work-cases_list.is-dealing .work-cases_visual { overflow: visible; }
-.work-cases_item.wc-empty :is(.work-cases_canvas, .work-cases_image) { visibility: hidden; }
-.work-cases_deck { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 20; }
-.work-cases_deck path { fill: none; stroke: var(--light); stroke-width: 1; }
-.work-cases_deck circle { fill: none; stroke: var(--light); stroke-width: 1; }
+.work_list.is-dealing .work_visual { overflow: visible; }
+.work_item.wc-empty :is(.work_canvas, .work_image) { visibility: hidden; }
+.work_deck { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 20; }
+.work_deck path { fill: none; stroke: var(--light); stroke-width: 1; }
+.work_deck circle { fill: none; stroke: var(--light); stroke-width: 1; }
 /* Casepagina, hero: de halftone (.case-hero_halftone) ligt achter de tekst en loopt rechts buiten beeld door;
    de hero knipt hem daar af, zodat de pagina niet breder wordt. De vaste knop View live site
    (.case-live_component) gebruikt het kader, de bolletjes en de hover van het menu. */
@@ -518,33 +518,33 @@ html.theme-light .section_footer, html.theme-light :is(.menu_component, .case-li
 /* Work-cases, labels: met een muis staan titel en werkzaamheden niet onder de cases maar in labels die
    bij mouse-over uit het cursorbolletje springen, aan lijnen van 1px (script: work-cases, makeLabels).
    Zonder muis (telefoon, tablet) blijven ze gewoon onder de cases staan.
-   Label: kader met de classes van de menuknop (.menu_cell-frame, .menu_cell-dot), effen achtergrond in de
+   Label: kader met de classes van de menuknop (.navbar_cell-frame, .navbar_cell-dot), effen achtergrond in de
    paginakleur binnen de lijnen van het kader. Projectnaam 1em, werkzaamheden 0.7em. */
 @media (hover: hover) and (pointer: fine) {
-  .work-cases_item > .section-title_component, .work-cases_item > .work-cases_services { display: none; }
+  .work_item > .section-title_component, .work_item > .work_services { display: none; }
 }
-.work-cases_labels { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
-.work-cases_lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.work-cases_lines line { stroke: var(--light); stroke-width: 1; }
-.work-cases_label { position: absolute; left: 0; top: 0; display: flex; align-items: center; min-width: 6.5em; height: 2em;
+.work_labels { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.work_lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.work_lines line { stroke: var(--light); stroke-width: 1; }
+.work_label { position: absolute; left: 0; top: 0; display: flex; align-items: center; min-width: 6.5em; height: 2em;
   padding: 0 1.5em 0 0.5625em; color: var(--light); line-height: 1;
   white-space: nowrap; visibility: hidden; transform-origin: 50% 50%; will-change: transform; }
 /* tekstmaat op de tekst zelf, zodat kader en bolletjes in em met de pagina meeschalen */
-.work-cases_label-text { font-size: 0.7em; }
-/* de achtergrond loopt tot de lijnen van het kader (.menu_cell-frame staat 0.1875em binnen de rand), niet eroverheen */
+.work_label-text { font-size: 0.7em; }
+/* de achtergrond loopt tot de lijnen van het kader (.navbar_cell-frame staat 0.1875em binnen de rand), niet eroverheen */
 /* effen vlak: de wazige achtergrond (backdrop-filter) is daar onzichtbaar maar kost wel rekenwerk bij elke
    beweging van het label; daarom uit */
-.work-cases_label .menu_cell-frame { background-color: var(--bright-blue); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.work_label .navbar_cell-frame { background-color: var(--bright-blue); -webkit-backdrop-filter: none; backdrop-filter: none; }
 /* projectnaam: iets groter label met meer ruimte rond de tekst */
-.work-cases_label.is-name { height: 2.5em; min-width: 8em; padding: 0 1.875em 0 0.875em; }
-.work-cases_label.is-name .work-cases_label-text { font-size: 1em; }
-.work-cases_label.is-on { visibility: visible; }
-.work-cases_label-text { position: relative; z-index: 1; }
+.work_label.is-name { height: 2.5em; min-width: 8em; padding: 0 1.875em 0 0.875em; }
+.work_label.is-name .work_label-text { font-size: 1em; }
+.work_label.is-on { visibility: visible; }
+.work_label-text { position: relative; z-index: 1; }
 /* boven een case is de projectnaam de cursor: het cursorbolletje is dan weg */
 html.is-case-cursor .cursor-dot { visibility: hidden; }
 /* de werkzaamheden liggen boven de projectnaam: ook als ze eruit springen, zitten ze er nooit achter */
-.work-cases_label { z-index: 2; }
-.work-cases_label.is-name { z-index: 1; }
+.work_label { z-index: 2; }
+.work_label.is-name { z-index: 1; }
 /* Work-cases, groeien (alleen met een muis, vanaf 768px): rijen van drie (flex-wrap). De case onder de cursor
    (is-active, script: work-cases) wordt 3.125em (50px op 1512) breder, de andere cases op dezelfde rij
    (is-shrink) elk 1.5625em smaller; staat een case alleen op een rij, dan groeit hij gewoon naar rechts.
@@ -553,33 +553,33 @@ html.is-case-cursor .cursor-dot { visibility: hidden; }
 @media (hover: hover) and (pointer: fine) and (min-width: 768px) {
   /* rijen sluiten op elkaar aan: de onderlijn van de ene rij is de bovenlijn van de volgende (tekst staat
      met een muis in de labels, dus er hoeft niets tussen) */
-  .work-cases_list { display: flex; flex-wrap: wrap; row-gap: 0; container-type: inline-size; }
-  .work-cases_list .work-cases_visual { margin-bottom: 0; }
+  .work_list { display: flex; flex-wrap: wrap; row-gap: 0; container-type: inline-size; }
+  .work_list .work_visual { margin-bottom: 0; }
   /* één lijn tussen de rijen: vanaf de tweede rij geen eigen bovenlijn, de onderlijn van de rij erboven telt */
-  .work-cases_list > .work-cases_item:nth-child(n+4) .work-cases_visual::before { background:
+  .work_list > .work_item:nth-child(n+4) .work_visual::before { background:
     linear-gradient(var(--light), var(--light)) var(--g) 100% / calc(100% - 2 * var(--g)) 0.0625em no-repeat,
     linear-gradient(var(--light), var(--light)) 0 var(--g) / 0.0625em calc(100% - 2 * var(--g)) no-repeat; }
-  .work-cases_list > .work-cases_item:nth-child(n+4):is(:nth-child(3n), :last-child) .work-cases_visual::before { background:
+  .work_list > .work_item:nth-child(n+4):is(:nth-child(3n), :last-child) .work_visual::before { background:
     linear-gradient(var(--light), var(--light)) var(--g) 100% / calc(100% - 2 * var(--g)) 0.0625em no-repeat,
     linear-gradient(var(--light), var(--light)) 0 var(--g) / 0.0625em calc(100% - 2 * var(--g)) no-repeat,
     linear-gradient(var(--light), var(--light)) 100% var(--g) / 0.0625em calc(100% - 2 * var(--g)) no-repeat; }
-  .work-cases_list > .work-cases_item { flex: 0 0 calc(100% / 3); min-width: 0; transition: flex-basis 0.6s cubic-bezier(0.22, 1, 0.36, 1); }
-  .work-cases_list > .work-cases_item.is-shrink { flex-basis: calc(100% / 3 - 1.5625em); }
-  .work-cases_list > .work-cases_item.is-active { flex-basis: calc(100% / 3 + 3.125em); }
-  .work-cases_visual { aspect-ratio: auto; height: calc(100cqw / 3 * 470 / 463); }
+  .work_list > .work_item { flex: 0 0 calc(100% / 3); min-width: 0; transition: flex-basis 0.6s cubic-bezier(0.22, 1, 0.36, 1); }
+  .work_list > .work_item.is-shrink { flex-basis: calc(100% / 3 - 1.5625em); }
+  .work_list > .work_item.is-active { flex-basis: calc(100% / 3 + 3.125em); }
+  .work_visual { aspect-ratio: auto; height: calc(100cqw / 3 * 470 / 463); }
 }
 @media (hover: hover) and (pointer: fine) and (min-width: 768px) and (prefers-reduced-motion: reduce) {
-  .work-cases_list > .work-cases_item { transition: none; }
+  .work_list > .work_item { transition: none; }
 }
 
 /* Connect-formulier (kerja.js, pagina Connect 2): gekozen optie = gevulde bolletjes; veld met focus = gevulde
    bolletjes op de lijn eronder; een stap die niet aan de beurt is, blijft weg (ook als een class display zet). */
-.menu_cell.is-option[aria-pressed="true"] .menu_cell-dot { background-color: var(--light); }
-.connect-form_field:focus-within .dots-line_dot { background-color: var(--light); }
+.navbar_cell.is-option[aria-pressed="true"] .navbar_cell-dot { background-color: var(--light); }
+.form_field:focus-within .dots-line_dot { background-color: var(--light); }
 /* toetsenbordfocus op een keuze of knop: stippellijn in de lichte kleur in plaats van de blauwe rand van de browser */
-.connect-form_form :is(.menu_cell, .connect-form_back):focus { outline: 0; }
-.connect-form_form :is(.menu_cell, .connect-form_back):focus-visible { outline: 1px dashed var(--light); outline-offset: 0.25em; }
-.connect-form_form .connect-form_back:focus-visible { outline-offset: 0.33333em; }
+.form_form :is(.navbar_cell, .form_back):focus { outline: 0; }
+.form_form :is(.navbar_cell, .form_back):focus-visible { outline: 1px dashed var(--light); outline-offset: 0.25em; }
+.form_form .form_back:focus-visible { outline-offset: 0.33333em; }
 [data-cf-step][hidden] { display: none !important; }
 
 /* Dots-lines (titels): 1px ruimte tussen bolletje en lijn (in Webflow 0.125em) */
@@ -597,26 +597,26 @@ html.is-case-cursor .cursor-dot { visibility: hidden; }
 
 /* Laatste werk volgt de cursor op Home (script): het vlakje ligt altijd onder het (uitgeklapte) menu (z-index 100) */
 .section_hero .hero_latest { position: relative; z-index: 1; }
-.menu_component { z-index: 100; }
+.navbar_component { z-index: 100; }
 /* labels rond het laatste werk (script): laag over het scherm, onder het menu (z-index 100) */
 .hero-latest_labels { position: fixed; inset: 0; z-index: 50; pointer-events: none; }
 .hero-latest_lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .hero-latest_lines path { fill: none; stroke: var(--light); stroke-width: 1; }
 /* de kleine labels rond het laatste werk: alleen kader, bolletjes en tekst, geen achtergrond */
-.hero-latest_labels .work-cases_label .menu_cell-frame { background-color: transparent; }
+.hero-latest_labels .work_label .navbar_cell-frame { background-color: transparent; }
 
 /* Recent work op Home: twee cases naast elkaar over de volle breedte in plaats van drie. Zelfde hoogte als
    een case op de pagina Work (een derde van de breedte x 470/463), dus breder: de foto toont meer aan de
    zijkanten (script). Met een muis groeit de case onder de cursor 3.125em en krimpt de andere evenveel. */
 @media (min-width: 768px) {
-  .section_work-cases.is-home .work-cases_list { grid-template-columns: 1fr 1fr; }
-  .section_work-cases.is-home .work-cases_visual { aspect-ratio: 1389 / 940; }
+  .section_work.is-home .work_list { grid-template-columns: 1fr 1fr; }
+  .section_work.is-home .work_visual { aspect-ratio: 1389 / 940; }
 }
 @media (hover: hover) and (pointer: fine) and (min-width: 768px) {
-  .section_work-cases.is-home .work-cases_list > .work-cases_item { flex-basis: 50%; }
-  .section_work-cases.is-home .work-cases_list > .work-cases_item.is-shrink { flex-basis: calc(50% - 3.125em); }
-  .section_work-cases.is-home .work-cases_list > .work-cases_item.is-active { flex-basis: calc(50% + 3.125em); }
-  .section_work-cases.is-home .work-cases_visual { aspect-ratio: auto; }
+  .section_work.is-home .work_list > .work_item { flex-basis: 50%; }
+  .section_work.is-home .work_list > .work_item.is-shrink { flex-basis: calc(50% - 3.125em); }
+  .section_work.is-home .work_list > .work_item.is-active { flex-basis: calc(50% + 3.125em); }
+  .section_work.is-home .work_visual { aspect-ratio: auto; }
 }
 
 /* What we do op Home als raster van 2 x 2 ([data-services-grid] op .services_list, script: Proces-raster), net als
@@ -634,7 +634,7 @@ html.is-case-cursor .cursor-dot { visibility: hidden; }
 }
 
 /* Connect, e-maillabel (script: e-maillabel op Connect): het label schiet uit een halftone-bolletje aan een vingertop,
-   aan een lijn van 1px. Kader met de classes van de menuknop (.menu_cell-frame, .menu_cell-dot), effen
+   aan een lijn van 1px. Kader met de classes van de menuknop (.navbar_cell-frame, .navbar_cell-dot), effen
    achtergrond in de paginakleur binnen de lijnen. */
 .connect-mail_layer { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
 .connect-mail_lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
@@ -642,7 +642,7 @@ html.is-case-cursor .cursor-dot { visibility: hidden; }
 .connect-mail_label { position: absolute; left: 0; top: 0; display: flex; align-items: center; justify-content: center; height: 2.625em;
   padding: 0 1.375em; color: var(--light); font-size: 1em; line-height: 1; white-space: nowrap; text-decoration: none;
   pointer-events: auto; opacity: 0; transform-origin: 50% 50%; will-change: transform; }
-.connect-mail_label .menu_cell-frame { background-color: var(--bright-blue); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.connect-mail_label .navbar_cell-frame { background-color: var(--bright-blue); -webkit-backdrop-filter: none; backdrop-filter: none; }
 /* tekst precies in het midden: alleen de hoofdletterhoogte telt mee (text-box), zodat boven en onder gelijk zijn */
 .connect-mail_text { position: relative; z-index: 1; display: block; line-height: 1; text-box: trim-both cap alphabetic; }
 @media (max-width: 991px) { .connect-mail_label { height: 2.5em; padding: 0 1.125em; } }
