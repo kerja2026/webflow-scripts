@@ -351,8 +351,8 @@ document.addEventListener('DOMContentLoaded',function(){
    section_strength: 1. tijdens het inscrollen liggen de foto's als een dek kaarten in het midden en worden ze een voor een uitgedeeld tot een collage.
    2. raakt de collage de bovenkant van het venster, dan pint de sectie (3 schermhoogtes). Daarna, na elkaar:
       a. alle collagefoto's schuiven links en rechts helemaal uit beeld;
-      b. de groepsfoto ([data-strength-group]) opent in zes horizontale lagen, elk met een eigen willekeurige richting, moment en duur;
-      c. pas als de groepsfoto helemaal open is, verschijnt elke tekstregel achter een eigen masker. De knop verschijnt samen met de laatste regel.
+      b. als de collage voor 90% weg is, opent de groepsfoto ([data-strength-group]) in zes horizontale lagen, elk met een eigen willekeurige richting, moment en duur;
+      c. net voor de groepsfoto helemaal open is, verschijnt elke tekstregel achter een eigen masker. De knop verschijnt samen met de laatste regel.
    (verplaatst uit de custom code van de Home-pagina, 29-12-2026)
    ═══════════════════════════════════════════════════════════ */
 document.addEventListener('DOMContentLoaded',function(){
@@ -393,8 +393,9 @@ document.addEventListener('DOMContentLoaded',function(){
   var exit=gsap.timeline({scrollTrigger:{trigger:section,start:'top top',end:'+=300%',pin:true,scrub:1.2,invalidateOnRefresh:true}});
   imgs.forEach(function(el,i){exit.fromTo(el,{xPercent:0},{xPercent:out(el),ease:'power2.inOut',duration:.9,immediateRender:false},i*.05)});
   function rnd(a,b){return a+Math.random()*(b-a)}
-  /* a. collage weg: laatste foto is uit beeld op GROUP_AT */
-  var GROUP_AT=imgs.length*.05+.9+.05,groupEnd=GROUP_AT;
+  /* a. collage weg. De groepsfoto begint als de collage voor ongeveer 90% uit beeld is:
+     dat is op 60% van de collage-animatie, omdat de foto's tot voorbij de schermrand doorschuiven */
+  var COLLAGE_END=(imgs.length-1)*.05+.9,GROUP_AT=COLLAGE_END*.6,groupEnd=GROUP_AT;
   /* b. groepsfoto in lagen: kopieën van de foto, elk geknipt tot een eigen baan over het zichtbare deel van de foto */
   if(group){
     var photo=group.querySelector('img'),N=6,layers=[photo];
@@ -412,7 +413,7 @@ document.addEventListener('DOMContentLoaded',function(){
   }
   /* c. tekst: elke regel een eigen masker. Per bezoek willekeurig: volgorde, moment en richting (midden, links of rechts).
      De knop opent samen met de laatste regel, met hetzelfde masker */
-  var TEXT_AT=groupEnd+.1;
+  var TEXT_AT=groupEnd-.1; /* een fractie voor de laatste laag helemaal open is */
   var SHUT=['inset(0% 50% 0% 50%)','inset(0% 100% 0% 0%)','inset(0% 0% 0% 100%)'];
   var order=lines.slice().sort(function(){return Math.random()-.5});
   order.forEach(function(el,k){
