@@ -350,6 +350,7 @@ document.addEventListener('DOMContentLoaded',function(){
 /* ═══════════════════════════════════════════════════════════
    section_strength: 1. tijdens het inscrollen liggen de foto's als een dek kaarten in het midden en worden ze een voor een uitgedeeld tot een collage.
    2. raakt de collage de bovenkant van het venster, dan pint de sectie (1,5 schermhoogte): foto's schuiven links en rechts weg, elke tekstregel verschijnt achter een eigen masker.
+   3. tegelijk met de tekst opent de groepsfoto ([data-strength-group]) achter de tekst, met een masker vanuit het midden.
    (verplaatst uit de custom code van de Home-pagina, 29-12-2026)
    ═══════════════════════════════════════════════════════════ */
 document.addEventListener('DOMContentLoaded',function(){
@@ -357,6 +358,7 @@ document.addEventListener('DOMContentLoaded',function(){
   var section=document.querySelector('[data-strength]');if(!section)return;
   var imgs=[].slice.call(section.querySelectorAll('.strength_image'));if(!imgs.length)return;
   var lines=[].slice.call(section.querySelectorAll('.strength_line'));
+  var group=section.querySelector('[data-strength-group]');
   gsap.registerPlugin(ScrollTrigger);
   var TILT=[-3,2,-1.5,3,-2,1,-3,2.5,-1,2,-2.5,1.5];
   function deckW(){return Math.min(window.innerWidth*.2,320)}
@@ -391,6 +393,8 @@ document.addEventListener('DOMContentLoaded',function(){
   lines.slice().sort(function(){return Math.random()-.5}).forEach(function(el,k){
     exit.fromTo(el,{clipPath:SHUT[Math.floor(Math.random()*SHUT.length)]},{clipPath:'inset(0% 0% 0% 0%)',ease:'power2.inOut',duration:rnd(.45,.65)},.15+k*rnd(.15,.25));
   });
+  /* groepsfoto: opent vanuit het midden, begint met de eerste regel en is open met de laatste */
+  if(group)exit.fromTo(group,{clipPath:'inset(0% 50% 0% 50%)'},{clipPath:'inset(0% 0% 0% 0%)',ease:'power2.inOut',duration:.9},.15);
   ScrollTrigger.sort();
   ScrollTrigger.refresh();
 });
