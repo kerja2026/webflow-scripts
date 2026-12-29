@@ -1,11 +1,6 @@
-/* ═══════════════════════════════════════════════════════════
-   CROSSFIT HENGELO — Home-pagina, stijlen
-   Alleen op de homepage laden (page head), NIET site-breed.
-   Alleen wat Webflow-styles niet kunnen (JS-standen, :has-hover, transities).
-   Alle layout van section_header, section_slider, section_coaching,
-   section_strength en section_timer staat in de Designer-classes.
-   ═══════════════════════════════════════════════════════════ */
-
+/* Home: alleen wat Webflow-styles niet kunnen (JS-standen, :has-hover, transities).
+   Alle layout van section_header, section_slider, section_coaching, section_strength en section_timer staat in de Designer-classes.
+   (verplaatst uit de custom code van de Home-pagina, 29-12-2026) */
 @supports (height:100svh){.section_header{height:100svh}}
 
 /* section_header: beginstand vóór de intro, alleen als JS draait */
@@ -13,15 +8,9 @@
 .w-mod-js .header_video{visibility:hidden}
 /* Tekst achter de video pas zichtbaar als de video fullscreen is */
 .w-mod-js .header_intro{visibility:hidden}
-/* Lettergroepjes die het script maakt */
-.header_word{display:inline-block;white-space:nowrap}
-.header_word+.header_word{margin-left:.32em}
+/* Kop: elk woord een eigen zwart kader onder elkaar (het script maakt de woorden en lettergroepjes) */
+.header_word{display:table;margin:0 auto .08em;padding:.04em .14em 0;background:#0c0c0b;white-space:nowrap}
 .header_group{display:inline-block}
-@media (max-width:767px){
-.header_heading{white-space:normal;line-height:.92}
-.header_word{display:table;margin-inline:auto}
-.header_word+.header_word{margin-left:auto}
-}
 
 /* Navbar licht op de video (is-light zet het script) */
 .navbar_menu-line-top,.navbar_menu-line-middle,.navbar_menu-line-bottom{transition:background-color .5s ease}
@@ -37,13 +26,28 @@
 .slider_track:has(.slider_card:hover) .slider_card:hover{width:calc(60vh + 4em)}
 }
 .slider_link:focus-visible{outline:3px solid #efe4d5;outline-offset:-6px}
-@media (prefers-reduced-motion:reduce){.slider_card{transition:none}}
+/* slider_line: zwart kader per titelregel bij hover, eerst de eerste regel, dan de tweede.
+   Het kader is een laag achter de tekst, zodat de letters altijd zichtbaar blijven */
+.slider_line{isolation:isolate}
+.slider_line::before{content:"";position:absolute;inset:0;z-index:-1;background:#0c0c0b;transform:scaleX(0);transform-origin:0 50%;transition:transform .35s cubic-bezier(.65,0,.35,1)}
+.slider_line+.slider_line{margin-top:.06em}
+.slider_line:first-child::before{transition-delay:.12s}
+.slider_card:hover .slider_line::before,.slider_link:focus-visible .slider_line::before{transform:scaleX(1)}
+.slider_card:hover .slider_line:first-child::before,.slider_link:focus-visible .slider_line:first-child::before{transition-delay:0s}
+.slider_card:hover .slider_line+.slider_line::before,.slider_link:focus-visible .slider_line+.slider_line::before{transition-delay:.18s}
+@media (prefers-reduced-motion:reduce){.slider_card{transition:none}.slider_line::before{transition:none}}
 
-/* section_strength */
+/* section_strength: elke tekstregel zit achter een eigen masker tot de foto's wegschuiven (alleen als JS draait) */
 .strength_image{will-change:transform}
+.w-mod-js .strength_line{clip-path:inset(0% 50% 0% 50%)}
+/* subtiele kantelingen, los van transform zodat GSAP x/y/scale vrij blijft */
+.strength_image.is-2{rotate:2.5deg}.strength_image.is-4{rotate:-3deg}.strength_image.is-8{rotate:-1.5deg}
 
 /* section_timer: balkjes starten leeg als JS draait */
 .w-mod-js .timer_fill{transform:scaleX(0)}
 /* altijd precies de zichtbare vensterhoogte */
 @supports (height:100svh){.timer_component{height:100svh}}
 .timer_image,.timer_title,.timer_text{will-change:transform}
+
+/* heading_box: elke regel een eigen zwart kader als de kop afbreekt */
+.heading_box{-webkit-box-decoration-break:clone;box-decoration-break:clone}

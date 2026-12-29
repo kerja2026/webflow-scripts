@@ -221,26 +221,21 @@
   });
 })();
 
+
 /* ═══════════════════════════════════════════════════════════
    section_header: hero-intro en scroll-overgang.
-   Laden: tekst per willekeurig lettergroepje, video van 10x10px naar fullscreen, tekst en navbar naar licht.
-   Daarna pas komen hamburgermenu, logo en abonnementenknop binnen, in die volgorde.
+   Laden: drie kaders openen elk achter een eigen masker, letters per willekeurig groepje, video van 10x10px naar fullscreen, navbar naar licht.
    De tekst achter de video (header_intro) wordt pas zichtbaar als de video fullscreen is.
-   Scrollen (pin 2 schermhoogtes): kader krimpt tot het middelste van drie gelijke vlakken in 16:9,
-   met links en rechts een foto (data-hero-photo) die van buiten het beeld mee naar binnen schuift.
-   Tussen de buitenste vlakken en de browserrand 2rem, tussen de vlakken 1,5rem.
-   Daarna schuift alles omhoog, de foto's een fractie (8vh) sneller dan de video, en laat de pin los.
+   Scrollen (pin 2 schermhoogtes): kader krimpt naar 50%, schuift omhoog tot 10% van het kader in beeld is, dan loslaten.
    De video pauzeert zodra 99% van het kader uit beeld is en speelt verder als hij terugkomt.
-   (verplaatst uit de custom code van de Home-pagina)
+   De video speelt tot 45,8 s en begint dan opnieuw, zodat het logo aan het eind nooit in beeld komt. Geen fades: kop opent en sluit met maskers.
+   (verplaatst uit de custom code van de Home-pagina, 29-12-2026)
    ═══════════════════════════════════════════════════════════ */
 document.addEventListener('DOMContentLoaded',function(){
   var h=document.querySelector('[data-hero-heading]'),video=document.querySelector('.header_video');
   var header=document.querySelector('.section_header'),nav=document.querySelector('.navbar_wrapper');
   var content=document.querySelector('.header_content'),introText=document.querySelector('.header_intro');
   if(!h||!video||!header)return;
-  var DARK='#0c0c0b',LIGHT='#efe4d5';
-  var layout=document.querySelector('.navbar_layout');
-  var navItems=layout?[].slice.call(layout.children):[];
   var text=h.textContent.trim();
   h.setAttribute('aria-label',text);
   var groups=[];h.innerHTML='';
@@ -250,47 +245,22 @@ document.addEventListener('DOMContentLoaded',function(){
     h.appendChild(word);
   });
   var words=[].slice.call(h.querySelectorAll('.header_word'));
-  function fit(){
-    h.style.fontSize='100px';
-    var p=h.parentElement,cs=getComputedStyle(p);
-    var avail=p.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);
-    var w=window.matchMedia('(max-width: 767px)').matches?Math.max.apply(null,words.map(function(x){return x.getBoundingClientRect().width})):h.scrollWidth;
-    h.style.fontSize=(100*avail/w)+'px';
-  }
-  fit();
-  if('ResizeObserver' in window)new ResizeObserver(fit).observe(h.parentElement);
-  if(document.fonts)document.fonts.ready.then(fit);
+  /* Maskers per kader: twee losse waarden die elkaar niet overschrijven, zodat herladen halverwege de pagina
+     en terugscrollen altijd kloppen. open = hoe ver de intro het kader opende (0-1), shut = hoe ver scrollen het sloot (0-1).
+     Elk heeft een eigen willekeurige richting (c = naar/vanuit het midden, l = links, r = rechts). Per zijde telt de grootste afdekking. */
+  var DIRS=['c','l','r'];
+  function pickDir(){return DIRS[Math.floor(Math.random()*DIRS.length)]}
+  var mask=words.map(function(){return {open:0,shut:0,inDir:pickDir(),outDir:pickDir()}});
+  function cover(f,d){return d==='c'?[f*50,f*50]:d==='l'?[0,f*100]:[f*100,0]}
+  function paint(){words.forEach(function(w,i){var m=mask[i],a=cover(1-m.open,m.inDir),b=cover(m.shut,m.outDir);
+    w.style.clipPath='inset(0% '+Math.max(a[1],b[1])+'% 0% '+Math.max(a[0],b[0])+'%)'})}
+  /* lettergrootte staat in de Designer (header_heading: min(12vw, 21vh)), zodat de drie kaders altijd passen */
 
   var introDone=false;
   function light(on){if(nav)nav.classList.toggle('is-light',on)}
-  /* Videokader en foto's. frame.p = krimpen (0-1), frame.q = omhoog schuiven (0-1).
-     Alleen na de intro, anders botst het met de groei-animatie */
-  var frame={p:0,q:0,cx:0,cy:0};
-  var comp=video.parentElement;
-  var photoL=document.querySelector('[data-hero-photo="left"]'),photoR=document.querySelector('[data-hero-photo="right"]');
-  var RATIO=16/9,LEAD=.08;
-  function rem(){return parseFloat(getComputedStyle(document.documentElement).fontSize)||16}
-  function clip(){
-    if(!introDone)return;
-    var R=rem(),gap=1.5*R,avail=window.innerWidth-4*R;
-    var w=(avail-2*gap)/3,hEnd=w/RATIO;
-    var vw=video.offsetWidth,vh=video.offsetHeight;
-    frame.cx=Math.max(0,(vw-w)/2)*frame.p;frame.cy=Math.max(0,(vh-hEnd)/2)*frame.p;
-    video.style.clipPath='inset('+frame.cy+'px '+frame.cx+'px)';
-    if(!photoL||!photoR)return;
-    var show=frame.p>.001;
-    photoL.style.visibility=photoR.style.visibility=show?'visible':'hidden';
-    if(!show)return;
-    /* Posities ten opzichte van header_component, gemeten op het zichtbare kader */
-    var r=video.getBoundingClientRect(),c=comp.getBoundingClientRect();
-    var top=r.top-c.top+frame.cy,h=r.height-2*frame.cy,pw=h*RATIO;
-    var left=r.left-c.left+frame.cx,right=r.right-c.left-frame.cx;
-    var y=top-frame.q*LEAD*window.innerHeight;
-    photoL.style.width=photoR.style.width=pw+'px';
-    photoL.style.height=photoR.style.height=h+'px';
-    photoL.style.transform='translate('+(left-gap-pw)+'px,'+y+'px)';
-    photoR.style.transform='translate('+(right+gap)+'px,'+y+'px)';
-  }
+  /* Videokader: c = inset per kant in procenten. Alleen na de intro, anders botst het met de groei-animatie */
+  var frame={c:0};
+  function clip(){if(introDone)video.style.clipPath='inset('+frame.c+'% '+frame.c+'%)'}
   /* Video staat fullscreen: pas nu mag de tekst achter de video zichtbaar worden */
   function finish(){introDone=true;video.style.visibility='visible';clip();if(introText)introText.style.visibility='visible'}
   var hasGsap=typeof gsap!=='undefined';
@@ -298,26 +268,25 @@ document.addEventListener('DOMContentLoaded',function(){
 
   /* ---- 1. intro bij laden ---- */
   if(!hasGsap||reduce){
-    h.style.visibility='visible';groups.forEach(function(g){g.style.opacity=1;g.style.color=LIGHT});finish();light(window.scrollY<10);
+    mask.forEach(function(m){m.open=1});paint();
+    h.style.visibility='visible';groups.forEach(function(g){g.style.opacity=1});finish();light(window.scrollY<10);
   }else{
     var shuffle=function(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t}return a};
-    gsap.set(groups,{opacity:0,color:DARK});h.style.visibility='visible';
-    /* Navigatie verborgen tot de video fullscreen staat */
-    if(navItems.length)gsap.set(navItems,{autoAlpha:0,y:-16});
+    /* elk kader opent achter een eigen masker, in willekeurige volgorde en richting; letters in willekeurige groepjes */
+    gsap.set(groups,{opacity:0});paint();h.style.visibility='visible';
     var box={x:0,y:0};
     var tl=gsap.timeline({delay:0.7});
-    tl.to(shuffle(groups),{opacity:1,duration:.6,ease:'power3.out',stagger:.06});
+    shuffle(mask).forEach(function(m,k){tl.fromTo(m,{open:0},{open:1,duration:.55,ease:'power3.inOut',onUpdate:paint},k*.18)});
+    /* letters zonder fade: elk groepje springt in willekeurige volgorde aan */
+    shuffle(groups).forEach(function(g,k){tl.set(g,{opacity:1},.25+k*.05)});
     tl.call(function(){box.x=(video.offsetWidth-10)/2;box.y=(video.offsetHeight-10)/2;video.style.clipPath='inset('+box.y+'px '+box.x+'px)';video.style.visibility='visible'},null,'+=.3');
     tl.to(box,{x:0,y:0,duration:1.4,ease:'power4.inOut',onUpdate:function(){video.style.clipPath='inset('+box.y+'px '+box.x+'px)'},onComplete:finish},'+=.15');
     tl.call(function(){if(window.scrollY<10)light(true)},null,'<.45');
-    tl.to(shuffle(groups),{color:LIGHT,duration:.35,ease:'power1.out',stagger:.05},'<');
-    /* Video fullscreen en tekst licht: hamburgermenu, logo, abonnementenknop */
-    if(navItems.length)tl.to(navItems,{autoAlpha:1,y:0,duration:.6,ease:'power3.out',stagger:.2,clearProps:'transform'},'>');
   }
 
   /* ---- 2. scroll: krimpen, omhoog, loslaten ----
-     0    - 0.45 : kader krimpt naar het middelste vlak, foto's schuiven binnen, kop vervaagt
-     0.45 - 1    : kader en foto's schuiven omhoog (video 70%, foto's 8vh extra)
+     0    - 0.45 : kader krimpt naar het midden tot 50% (inset 25%), kaders van de kop sluiten
+     0.45 - 1    : kader schuift omhoog tot 10% ervan (5vh) in beeld is = 70vh
      daarna       : pin los, tekst en video scrollen mee met de pagina */
   if(hasGsap&&typeof ScrollTrigger!=='undefined'){
     gsap.registerPlugin(ScrollTrigger);
@@ -325,13 +294,12 @@ document.addEventListener('DOMContentLoaded',function(){
       onUpdate:function(s){if(introDone)light(s.progress<.08)},
       onLeave:function(){light(false)},
       onLeaveBack:function(){if(introDone)light(true)}}});
-    st.to(frame,{p:1,ease:'none',duration:.45},0);
-    if(content)st.to(content,{opacity:0,ease:'none',duration:.2},0);
+    st.to(frame,{c:25,ease:'none',duration:.45,onUpdate:clip},0);
+    /* kop verdwijnt zonder fade: elk kader sluit achter een eigen masker, in willekeurige volgorde en richting */
+    mask.slice().sort(function(){return Math.random()-.5}).forEach(function(m,k){
+      st.fromTo(m,{shut:0},{shut:1,ease:'power2.in',duration:.14,immediateRender:false,onUpdate:paint},k*.04);
+    });
     st.to(video,{yPercent:-70,ease:'none',duration:.55},.45);
-    st.to(frame,{q:1,ease:'none',duration:.55},.45);
-    /* Per frame bijwerken: het kader verschuift ook door de pin en de scrub-naloop */
-    gsap.ticker.add(clip);
-    window.addEventListener('resize',clip);
   }
 
   /* ---- 3. video pauzeren als het kader voor 99% uit beeld is ----
@@ -339,7 +307,7 @@ document.addEventListener('DOMContentLoaded',function(){
      Weer in beeld: verder spelen waar hij stopte. Per frame, zodat ook de scrub-naloop meetelt. */
   var playing=true;
   function share(){
-    var r=video.getBoundingClientRect(),cx=frame.cx,cy=frame.cy;
+    var r=video.getBoundingClientRect(),cx=r.width*frame.c/100,cy=r.height*frame.c/100;
     var t=r.top+cy,b=r.bottom-cy,l=r.left+cx,rt=r.right-cx,a=(b-t)*(rt-l);
     if(a<=0)return 0;
     var vw=Math.max(0,Math.min(rt,window.innerWidth)-Math.max(l,0)),vh=Math.max(0,Math.min(b,window.innerHeight)-Math.max(t,0));
@@ -352,13 +320,19 @@ document.addEventListener('DOMContentLoaded',function(){
     playing=on;
     if(on){var p=video.play();if(p&&p.catch)p.catch(function(){})}else video.pause();
   }
-  if(hasGsap)gsap.ticker.add(checkVideo);else window.addEventListener('scroll',checkVideo,{passive:true});
+  /* ---- 4. video speelt alleen de eerste 46 seconden: vlak voor het logo terug naar het begin ----
+     Elk beeld gecontroleerd, met marge, zodat er nooit een frame van het logo zichtbaar wordt. */
+  var LOOP_END=45.8;
+  function loopVideo(){if(video.currentTime>=LOOP_END){video.currentTime=0;if(playing){var p=video.play();if(p&&p.catch)p.catch(function(){})}}}
+  video.addEventListener('timeupdate',loopVideo);
+  if(hasGsap)gsap.ticker.add(function(){checkVideo();loopVideo()});else window.addEventListener('scroll',checkVideo,{passive:true});
   window.addEventListener('resize',checkVideo);
 });
 
+
 /* ═══════════════════════════════════════════════════════════
    section_slider: pint en scrolt horizontaal tot de laatste kaart
-   (verplaatst uit de custom code van de Home-pagina)
+   (verplaatst uit de custom code van de Home-pagina, 29-12-2026)
    ═══════════════════════════════════════════════════════════ */
 document.addEventListener('DOMContentLoaded',function(){
   if(typeof gsap==='undefined'||typeof ScrollTrigger==='undefined')return;
@@ -372,31 +346,60 @@ document.addEventListener('DOMContentLoaded',function(){
   window.addEventListener('load',function(){ScrollTrigger.refresh()});
 });
 
+
 /* ═══════════════════════════════════════════════════════════
-   section_strength: binnenkomen met parallax, vastpinnen tot alle foto's links en rechts uit beeld zijn
-   (verplaatst uit de custom code van de Home-pagina)
+   section_strength: 1. tijdens het inscrollen liggen de foto's als een dek kaarten in het midden en worden ze een voor een uitgedeeld tot een collage.
+   2. raakt de collage de bovenkant van het venster, dan pint de sectie (1,5 schermhoogte): foto's schuiven links en rechts weg, elke tekstregel verschijnt achter een eigen masker.
+   (verplaatst uit de custom code van de Home-pagina, 29-12-2026)
    ═══════════════════════════════════════════════════════════ */
 document.addEventListener('DOMContentLoaded',function(){
   if(typeof gsap==='undefined'||typeof ScrollTrigger==='undefined')return;
   var section=document.querySelector('[data-strength]');if(!section)return;
   var imgs=[].slice.call(section.querySelectorAll('.strength_image'));if(!imgs.length)return;
+  var lines=[].slice.call(section.querySelectorAll('.strength_line'));
   gsap.registerPlugin(ScrollTrigger);
-  /* 1. Binnenkomen: elke foto loopt met eigen snelheid achter op de tekst (data-lag = deel van de schermhoogte) */
-  gsap.timeline({scrollTrigger:{trigger:section,start:'top bottom',end:'top top',scrub:1,invalidateOnRefresh:true}})
-    .fromTo(imgs,{y:function(i,el){return window.innerHeight*parseFloat(el.getAttribute('data-lag')||0)}},{y:0,ease:'none'},0);
-  /* 2. Vastgepind (1,5 schermhoogte): data-dir -1 = naar links, 1 = naar rechts. Daarna loopt de pagina verder */
-  function out(el){return function(){var r=el.getBoundingClientRect(),x=gsap.getProperty(el,'x'),dir=+el.getAttribute('data-dir');
-    return dir<0?-(r.right-x)-40:(window.innerWidth-(r.left-x))+40}}
-  var exit=gsap.timeline({scrollTrigger:{trigger:section,start:'top top',end:'+=150%',pin:true,scrub:1,invalidateOnRefresh:true}});
-  imgs.forEach(function(el,i){exit.to(el,{x:out(el),ease:'power1.in',duration:.8},i*.06)});
+  var TILT=[-3,2,-1.5,3,-2,1,-3,2.5,-1,2,-2.5,1.5];
+  function deckW(){return Math.min(window.innerWidth*.2,320)}
+  /* positie zonder de huidige verschuiving, zodat het ook na resize klopt */
+  function base(el){var r=el.getBoundingClientRect(),s=section.getBoundingClientRect();
+    return {cx:r.left+r.width/2-gsap.getProperty(el,'x')-s.left,cy:r.top+r.height/2-gsap.getProperty(el,'y')-s.top,w:s.width}}
+  function cssRot(el){return parseFloat(getComputedStyle(el).rotate)||0}
+  function dir(el){return +el.getAttribute('data-dir')||1}
+  /* bij de start van het inscrollen valt de bovenrand van de sectie samen met de onderrand van het venster */
+  /* Binnenkomen gebruikt x/y/scale/rotation, wegschuiven alleen xPercent: zo zitten de twee animaties elkaar nooit in de weg,
+     ook niet als je snel scrolt en de ene nog naloopt terwijl de andere begint */
+  gsap.set(imgs,{force3D:true,transformOrigin:'50% 50%'});
+  var enter=gsap.timeline({scrollTrigger:{trigger:section,start:'top bottom',end:'top top',scrub:1.2,invalidateOnRefresh:true}});
+  imgs.slice().reverse().forEach(function(el,k){
+    var i=imgs.indexOf(el);
+    enter.fromTo(el,{
+      x:function(){var b=base(el);return b.w/2-b.cx+(i-imgs.length/2)*.6},
+      y:function(){var b=base(el);return -b.cy+deckW()*.6-i},
+      scale:function(){return deckW()/el.offsetWidth},
+      rotation:function(){return TILT[i%TILT.length]-cssRot(el)}
+    },{x:0,y:0,scale:1,rotation:0,ease:'power2.inOut',duration:.75},.2+k*.06);
+  });
+  /* afstand naar buiten beeld in procenten van de eigen breedte, gemeten op de rustpositie (zonder x en xPercent) */
+  function out(el){return function(){var r=el.getBoundingClientRect(),s=section.getBoundingClientRect(),
+      w=el.offsetWidth||1,x=gsap.getProperty(el,'x')+gsap.getProperty(el,'xPercent')*w/100,left=r.left-x-s.left,right=r.right-x-s.left;
+    return (dir(el)<0?-(right+60):(s.width-left+60))/w*100}}
+  var exit=gsap.timeline({scrollTrigger:{trigger:section,start:'top top',end:'+=150%',pin:true,scrub:1.2,invalidateOnRefresh:true}});
+  imgs.forEach(function(el,i){exit.fromTo(el,{xPercent:0},{xPercent:out(el),ease:'power2.inOut',duration:.9,immediateRender:false},i*.05)});
+  /* elke regel een eigen masker. Per bezoek willekeurig: volgorde, moment en richting (midden, links of rechts) */
+  var SHUT=['inset(0% 50% 0% 50%)','inset(0% 100% 0% 0%)','inset(0% 0% 0% 100%)'];
+  function rnd(a,b){return a+Math.random()*(b-a)}
+  lines.slice().sort(function(){return Math.random()-.5}).forEach(function(el,k){
+    exit.fromTo(el,{clipPath:SHUT[Math.floor(Math.random()*SHUT.length)]},{clipPath:'inset(0% 0% 0% 0%)',ease:'power2.inOut',duration:rnd(.45,.65)},.15+k*rnd(.15,.25));
+  });
   ScrollTrigger.sort();
   ScrollTrigger.refresh();
 });
 
+
 /* ═══════════════════════════════════════════════════════════
    section_timer: drie dia's op een timer. Balkje vult in 4s, dan titel, tekst (+0,3s) en foto (+0,6s) links uit beeld.
    Zodra de foto schuift komt de volgende dia van rechts. Na dia 3 komt dia 1 terug en lopen de balkjes leeg. Pauzeert buiten beeld.
-   (verplaatst uit de custom code van de Home-pagina)
+   (verplaatst uit de custom code van de Home-pagina, 29-12-2026)
    ═══════════════════════════════════════════════════════════ */
 document.addEventListener('DOMContentLoaded',function(){
   if(typeof gsap==='undefined')return;
