@@ -384,10 +384,12 @@ document.addEventListener('DOMContentLoaded',function(){
       rotation:function(){return TILT[i%TILT.length]-cssRot(el)}
     },{x:0,y:0,scale:1,rotation:0,ease:'power2.inOut',duration:.75},.2+k*.06);
   });
-  /* afstand naar buiten beeld in procenten van de eigen breedte, gemeten op de rustpositie (zonder x en xPercent) */
-  function out(el){return function(){var r=el.getBoundingClientRect(),s=section.getBoundingClientRect(),
-      w=el.offsetWidth||1,x=gsap.getProperty(el,'x')+gsap.getProperty(el,'xPercent')*w/100,left=r.left-x-s.left,right=r.right-x-s.left;
-    return (dir(el)<0?-(right+60):(s.width-left+60))/w*100}}
+  /* afstand naar buiten beeld in procenten van de eigen breedte, gemeten op de rustpositie in de layout
+     (offsetLeft/offsetWidth: los van x, scale en rotatie van het binnenkomen, ook als de pagina bovenaan ververst wordt).
+     Marge: 60px plus 15% van de breedte voor de kanteling */
+  function out(el){return function(){var s=section.getBoundingClientRect(),p=el.offsetParent||section,
+      w=el.offsetWidth||1,left=p.getBoundingClientRect().left-s.left-gsap.getProperty(p,'x')+el.offsetLeft,right=left+w,m=60+w*.15;
+    return (dir(el)<0?-(right+m):(s.width-left+m))/w*100}}
   var exit=gsap.timeline({scrollTrigger:{trigger:section,start:'top top',end:'+=300%',pin:true,scrub:1.2,invalidateOnRefresh:true}});
   imgs.forEach(function(el,i){exit.fromTo(el,{xPercent:0},{xPercent:out(el),ease:'power2.inOut',duration:.9,immediateRender:false},i*.05)});
   function rnd(a,b){return a+Math.random()*(b-a)}
