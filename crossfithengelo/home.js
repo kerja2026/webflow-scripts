@@ -349,8 +349,10 @@ document.addEventListener('DOMContentLoaded',function(){
 
 /* ═══════════════════════════════════════════════════════════
    section_strength: 1. tijdens het inscrollen liggen de foto's als een dek kaarten in het midden en worden ze een voor een uitgedeeld tot een collage.
-   2. raakt de collage de bovenkant van het venster, dan pint de sectie (1,5 schermhoogte): foto's schuiven links en rechts weg, elke tekstregel verschijnt achter een eigen masker.
-   3. tegelijk met de tekst opent de groepsfoto ([data-strength-group]) achter de tekst, met een masker vanuit het midden.
+   2. raakt de collage de bovenkant van het venster, dan pint de sectie (3 schermhoogtes). Daarna, na elkaar:
+      a. alle collagefoto's schuiven links en rechts helemaal uit beeld;
+      b. de groepsfoto ([data-strength-group]) opent in zes horizontale lagen, elk met een eigen willekeurige richting, moment en duur;
+      c. pas als de groepsfoto helemaal open is, verschijnt elke tekstregel achter een eigen masker. De knop verschijnt samen met de laatste regel.
    (verplaatst uit de custom code van de Home-pagina, 29-12-2026)
    ═══════════════════════════════════════════════════════════ */
 document.addEventListener('DOMContentLoaded',function(){
@@ -359,6 +361,7 @@ document.addEventListener('DOMContentLoaded',function(){
   var imgs=[].slice.call(section.querySelectorAll('.strength_image'));if(!imgs.length)return;
   var lines=[].slice.call(section.querySelectorAll('.strength_line'));
   var group=section.querySelector('[data-strength-group]');
+  var button=section.querySelector('.strength_button-wrapper');
   gsap.registerPlugin(ScrollTrigger);
   var TILT=[-3,2,-1.5,3,-2,1,-3,2.5,-1,2,-2.5,1.5];
   function deckW(){return Math.min(window.innerWidth*.2,320)}
@@ -385,16 +388,36 @@ document.addEventListener('DOMContentLoaded',function(){
   function out(el){return function(){var r=el.getBoundingClientRect(),s=section.getBoundingClientRect(),
       w=el.offsetWidth||1,x=gsap.getProperty(el,'x')+gsap.getProperty(el,'xPercent')*w/100,left=r.left-x-s.left,right=r.right-x-s.left;
     return (dir(el)<0?-(right+60):(s.width-left+60))/w*100}}
-  var exit=gsap.timeline({scrollTrigger:{trigger:section,start:'top top',end:'+=150%',pin:true,scrub:1.2,invalidateOnRefresh:true}});
+  var exit=gsap.timeline({scrollTrigger:{trigger:section,start:'top top',end:'+=300%',pin:true,scrub:1.2,invalidateOnRefresh:true}});
   imgs.forEach(function(el,i){exit.fromTo(el,{xPercent:0},{xPercent:out(el),ease:'power2.inOut',duration:.9,immediateRender:false},i*.05)});
-  /* elke regel een eigen masker. Per bezoek willekeurig: volgorde, moment en richting (midden, links of rechts) */
-  var SHUT=['inset(0% 50% 0% 50%)','inset(0% 100% 0% 0%)','inset(0% 0% 0% 100%)'];
   function rnd(a,b){return a+Math.random()*(b-a)}
-  lines.slice().sort(function(){return Math.random()-.5}).forEach(function(el,k){
-    exit.fromTo(el,{clipPath:SHUT[Math.floor(Math.random()*SHUT.length)]},{clipPath:'inset(0% 0% 0% 0%)',ease:'power2.inOut',duration:rnd(.45,.65)},.15+k*rnd(.15,.25));
+  /* a. collage weg: laatste foto is uit beeld op GROUP_AT */
+  var GROUP_AT=imgs.length*.05+.9+.05,groupEnd=GROUP_AT;
+  /* b. groepsfoto in lagen: kopieën van de foto, elk geknipt tot een eigen baan over het zichtbare deel van de foto */
+  if(group){
+    var photo=group.querySelector('img'),N=6,layers=[photo];
+    for(var n=1;n<N;n++){var c=photo.cloneNode(true);c.alt='';c.setAttribute('aria-hidden','true');group.appendChild(c);layers.push(c)}
+    var area=function(){var w=group.offsetWidth,h=group.offsetHeight||1,ir=(photo.naturalWidth/photo.naturalHeight)||2.02,ih=Math.min(w,h*ir)/ir;return {top:(h-ih)/2/h*100,h:ih/h*100}};
+    layers.forEach(function(el,i){
+      var d=Math.floor(Math.random()*3);
+      var clip=function(open){var a=area(),t=i?a.top+a.h*i/N-.1:0,b=i<N-1?100-(a.top+a.h*(i+1)/N):0,l=0,r=0;
+        if(!open){if(d===0){l=r=50}else if(d===1){r=100}else{l=100}}
+        return 'inset('+t+'% '+r+'% '+b+'% '+l+'%)'};
+      var at=GROUP_AT+rnd(0,.35),du=rnd(.4,.6);groupEnd=Math.max(groupEnd,at+du);
+      exit.fromTo(el,{clipPath:function(){return clip(false)}},{clipPath:function(){return clip(true)},ease:'power2.inOut',duration:du},at);
+    });
+    if(!photo.complete)photo.addEventListener('load',function(){ScrollTrigger.refresh()},{once:true});
+  }
+  /* c. tekst: elke regel een eigen masker. Per bezoek willekeurig: volgorde, moment en richting (midden, links of rechts).
+     De knop opent samen met de laatste regel, met hetzelfde masker */
+  var TEXT_AT=groupEnd+.1;
+  var SHUT=['inset(0% 50% 0% 50%)','inset(0% 100% 0% 0%)','inset(0% 0% 0% 100%)'];
+  var order=lines.slice().sort(function(){return Math.random()-.5});
+  order.forEach(function(el,k){
+    var from=SHUT[Math.floor(Math.random()*SHUT.length)],at=TEXT_AT+k*rnd(.15,.25),du=rnd(.45,.65);
+    exit.fromTo(el,{clipPath:from},{clipPath:'inset(0% 0% 0% 0%)',ease:'power2.inOut',duration:du},at);
+    if(button&&k===order.length-1)exit.fromTo(button,{clipPath:from},{clipPath:'inset(0% 0% 0% 0%)',ease:'power2.inOut',duration:du},at);
   });
-  /* groepsfoto: opent vanuit het midden, begint met de eerste regel en is open met de laatste */
-  if(group)exit.fromTo(group,{clipPath:'inset(0% 50% 0% 50%)'},{clipPath:'inset(0% 0% 0% 0%)',ease:'power2.inOut',duration:.9},.15);
   ScrollTrigger.sort();
   ScrollTrigger.refresh();
 });
