@@ -494,3 +494,21 @@ document.addEventListener('DOMContentLoaded',function(){
     else if(current)current.pause();
   },{threshold:.25}).observe(sec);
 });
+
+
+/* ═══════════════════════════════════════════════════════════
+   footer: komt onder de groene section_form vandaan (parallax).
+   De inhoud van de footer start 60% hoger, verstopt onder section_form (z-index 2 in Webflow),
+   en schuift naar zijn eigen plek terwijl de footer in beeld scrolt tot het einde van de pagina.
+   Alleen op Home, en alleen als de footer direct onder section_form staat.
+   ═══════════════════════════════════════════════════════════ */
+document.addEventListener('DOMContentLoaded',function(){
+  if(typeof gsap==='undefined'||typeof ScrollTrigger==='undefined')return;
+  if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  var footer=document.querySelector('.footer_component'),form=document.querySelector('.section_form');
+  if(!footer||!form||!footer.firstElementChild)return;
+  var main=form.closest('main');if(main&&main.lastElementChild!==form)return;
+  gsap.registerPlugin(ScrollTrigger);
+  gsap.fromTo(footer.firstElementChild,{yPercent:-60},{yPercent:0,ease:'none',
+    scrollTrigger:{trigger:footer,start:'top bottom',end:'bottom bottom',scrub:true,invalidateOnRefresh:true}});
+});
