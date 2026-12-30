@@ -351,7 +351,7 @@ document.addEventListener('DOMContentLoaded',function(){
    section_strength: 1. tijdens het inscrollen liggen de foto's als een dek kaarten in het midden en worden ze een voor een uitgedeeld tot een collage.
    2. raakt de collage de bovenkant van het venster, dan pint de sectie (3 schermhoogtes). Daarna, na elkaar:
       a. alle collagefoto's schuiven links en rechts helemaal uit beeld;
-      b. als de collage voor 90% weg is, opent de groepsfoto ([data-strength-group]) in zes horizontale lagen, elk met een eigen willekeurige richting, moment en duur;
+      b. als de collage voor 90% weg is, scheurt de groepsfoto ([data-strength-group]) open in twee lagen met papierscheurranden, elk met een eigen willekeurige richting, moment en duur;
       c. net voor de groepsfoto helemaal open is, verschijnt elke tekstregel achter een eigen masker. De knop verschijnt samen met de laatste regel.
    (verplaatst uit de custom code van de Home-pagina, 29-12-2026)
    ═══════════════════════════════════════════════════════════ */
@@ -397,20 +397,37 @@ document.addEventListener('DOMContentLoaded',function(){
   /* a. collage weg. De groepsfoto begint als de collage voor ongeveer 90% uit beeld is:
      dat is op 60% van de collage-animatie, omdat de foto's tot voorbij de schermrand doorschuiven */
   var COLLAGE_END=(imgs.length-1)*.05+.9,GROUP_AT=COLLAGE_END*.6,groupEnd=GROUP_AT;
-  /* b. groepsfoto in lagen: kopieën van de foto, elk geknipt tot een eigen baan over het zichtbare deel van de foto */
+  /* b. groepsfoto in twee lagen die openscheuren. De scheurranden zijn gemeten uit een papierfoto
+     (300 punten, in duizendsten van de breedte): T = bovenrand van het papier, de grens tussen de lagen;
+     B = onderrand, verticaal gelegd als de scheurrand waarmee elke laag openschuift. Beide op ware verhouding. */
   if(group){
-    var photo=group.querySelector('img'),N=6,layers=[photo];
-    /* de foto zelf bepaalt de maat van de wrapper; de kopieën liggen er precies bovenop */
-    for(var n=1;n<N;n++){var c=photo.cloneNode(true);c.alt='';c.setAttribute('aria-hidden','true');
-      c.style.cssText='position:absolute;top:0;left:0;width:100%;height:100%';group.appendChild(c);layers.push(c)}
-    var area=function(){var w=group.offsetWidth,h=group.offsetHeight||1,ir=(photo.naturalWidth/photo.naturalHeight)||2.02,ih=Math.min(w,h*ir)/ir;return {top:(h-ih)/2/h*100,h:ih/h*100}};
-    layers.forEach(function(el,i){
-      var d=Math.floor(Math.random()*3);
-      var clip=function(open){var a=area(),t=i?a.top+a.h*i/N-.1:0,b=i<N-1?100-(a.top+a.h*(i+1)/N):0,l=0,r=0;
-        if(!open){if(d===0){l=r=50}else if(d===1){r=100}else{l=100}}
-        return 'inset('+t+'% '+r+'% '+b+'% '+l+'%)'};
-      var at=GROUP_AT+rnd(0,.35),du=rnd(.4,.6);groupEnd=Math.max(groupEnd,at+du);
-      exit.fromTo(el,{clipPath:function(){return clip(false)}},{clipPath:function(){return clip(true)},ease:'power2.inOut',duration:du},at);
+    var EDGE={"T":[41,42,43,43,44,42,43,44,44,44,45,51,52,52,55,58,59,62,62,60,55,51,51,49,48,48,47,47,46,46,45,47,45,43,41,34,33,32,25,24,24,20,18,17,11,9,4,0,-5,-6,-7,-8,-11,-12,-11,-13,-14,-14,-16,-14,-15,-19,-16,-16,-18,-21,-21,-20,-19,-18,-17,-18,-20,-20,-20,-20,-21,-21,-21,-19,-16,-16,-16,-15,-14,-11,-11,-9,-9,-6,-4,-3,-3,-3,-2,-1,2,2,0,-2,-2,0,1,1,3,1,1,3,3,5,9,10,13,18,20,21,28,30,31,31,29,29,35,34,34,35,34,35,34,38,38,37,36,36,36,36,36,38,39,37,34,33,34,33,31,30,22,18,16,8,6,3,2,1,1,1,2,4,4,3,1,0,0,-3,-1,-1,0,-1,0,1,0,-1,-1,-4,-3,-5,-3,-3,-6,-7,-7,-10,-14,-15,-16,-17,-17,-18,-18,-18,-18,-18,-17,-18,-16,-15,-15,-8,-7,-8,-9,-8,-6,-7,-7,-7,-9,-10,-10,-9,-10,-12,-12,-13,-14,-16,-16,-15,-16,-16,-13,-15,-19,-21,-20,-22,-22,-23,-23,-21,-21,-21,-20,-19,-19,-19,-19,-18,-18,-17,-17,-16,-17,-23,-22,-24,-25,-28,-28,-28,-31,-31,-30,-32,-30,-32,-32,-33,-34,-36,-37,-37,-36,-36,-35,-33,-36,-36,-38,-36,-36,-38,-38,-38,-34,-33,-33,-32,-31,-31,-28,-28,-26,-24,-22,-19,-19,-20,-20,-19,-17,-15,-15,-17,-19,-18,-16,-16,-14,-14],"B":[-54,-54,-53,-52,-50,-49,-47,-45,-41,-40,-40,-42,-42,-42,-40,-39,-40,-41,-42,-42,-42,-42,-43,-42,-41,-40,-38,-38,-38,-39,-40,-40,-40,-39,-38,-38,-39,-38,-37,-37,-37,-37,-37,-37,-38,-38,-37,-36,-37,-38,-40,-39,-40,-43,-44,-45,-46,-46,-46,-47,-47,-47,-49,-50,-51,-50,-50,-50,-50,-50,-50,-51,-51,-51,-52,-53,-53,-52,-53,-52,-50,-50,-49,-48,-48,-47,-46,-46,-45,-43,-42,-41,-37,-35,-35,-32,-30,-30,-27,-26,-24,-21,-20,-18,-15,-15,-15,-15,-15,-15,-13,-13,-13,-12,-11,-9,-9,-9,-7,-8,-7,-6,-4,-4,-2,-4,-5,-6,-5,-4,-2,2,2,2,4,5,7,9,11,14,12,14,12,11,11,10,13,11,11,9,12,15,17,17,19,20,21,21,23,25,29,28,29,27,27,27,26,27,25,25,25,26,24,25,26,28,30,30,29,29,30,31,31,30,30,30,30,29,28,27,27,27,28,26,26,26,24,24,23,22,20,18,17,17,17,17,18,17,17,17,17,16,15,14,13,13,12,11,10,9,9,9,8,9,10,10,10,11,10,9,9,9,9,10,11,12,12,12,14,14,14,12,12,13,14,14,15,16,17,18,19,20,20,25,26,27,28,29,31,32,33,34,35,36,38,41,42,42,45,47,48,50,51,52,54,55,56,57,58,59,60,62,63,65,66,66,67,65,67,66,65,65,64,64,65,67,68,66,67,67]};
+    var photo=group.querySelector('img'),layers=[photo];
+    /* de foto zelf bepaalt de maat van de wrapper; de kopie ligt er precies bovenop */
+    var c=photo.cloneNode(true);c.alt='';c.setAttribute('aria-hidden','true');
+    c.style.cssText='position:absolute;top:0;left:0;width:100%;height:100%';group.appendChild(c);layers.push(c);
+    var prof=function(arr,f){var n=arr.length-1,q=Math.max(0,Math.min(n,f*n)),i=Math.min(n-1,Math.floor(q)),t=q-i;return (arr[i]*(1-t)+arr[i+1]*t)/1000};
+    var geo=function(){var w=group.offsetWidth||1,h=group.offsetHeight||1,ir=(photo.naturalWidth/photo.naturalHeight)||1.79,ih=Math.min(w,h*ir)/ir;return {top:(h-ih)/2/h*100,h:ih/h*100,w:w,hp:h}};
+    var flip=Math.random()<.5;
+    var yMid=function(x){var g=geo();return g.top+g.h/2+prof(EDGE.T,flip?1-x/100:x/100)*g.w/g.hp*100};
+    var COLS=120,tearAt=[rnd(0,.6),rnd(0,.6)];
+    /* veelhoek van laag k (0 boven, 1 onder) bij voortgang p, richting d: 0 vanuit het midden, 1 van links, 2 van rechts */
+    var poly=function(k,d,p){
+      var g=geo(),ext=8,L,R;
+      if(d===0){L=50-p*(50+ext);R=50+p*(50+ext)}else if(d===1){L=-ext;R=-ext+p*(100+2*ext)}else{R=100+ext;L=100+ext-p*(100+2*ext)}
+      if(R-L<.01)return 'polygon(0 0,0 0,0 0)';
+      var yTop=function(x){return k===0?-2:yMid(x)},yBot=function(x){return k===0?yMid(x):102},step=100/COLS,pts=[],x,i;
+      for(x=Math.max(L,0);x<=Math.min(R,100)+1e-6;x+=step)pts.push([x,yTop(x)]);
+      var cx=Math.max(0,Math.min(100,(L+R)/2)),y0=yTop(cx),y1=yBot(cx),len=(y1-y0)/100*g.hp/g.w;
+      for(i=0;i<=30;i++)pts.push([R+prof(EDGE.B,tearAt[k]+len*i/30)*100,y0+(y1-y0)*i/30]);
+      for(x=Math.min(R,100);x>=Math.max(L,0)-1e-6;x-=step)pts.push([x,yBot(x)]);
+      for(i=30;i>=0;i--)pts.push([L-prof(EDGE.B,tearAt[k]+.3+len*i/30)*100,y0+(y1-y0)*i/30]);
+      return 'polygon('+pts.map(function(q){return q[0].toFixed(2)+'% '+q[1].toFixed(2)+'%'}).join(',')+')';
+    };
+    layers.forEach(function(el,k){
+      var d=Math.floor(Math.random()*3),o={p:0},at=GROUP_AT+rnd(0,.25),du=rnd(.5,.7);groupEnd=Math.max(groupEnd,at+du);
+      el.style.clipPath=poly(k,d,0);
+      exit.to(o,{p:1,ease:'power2.inOut',duration:du,onUpdate:function(){el.style.clipPath=poly(k,d,o.p)}},at);
     });
     if(!photo.complete)photo.addEventListener('load',function(){ScrollTrigger.refresh()},{once:true});
   }
