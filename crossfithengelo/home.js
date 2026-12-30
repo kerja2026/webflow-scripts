@@ -399,7 +399,9 @@ document.addEventListener('DOMContentLoaded',function(){
   /* b. groepsfoto in lagen: kopieën van de foto, elk geknipt tot een eigen baan over het zichtbare deel van de foto */
   if(group){
     var photo=group.querySelector('img'),N=6,layers=[photo];
-    for(var n=1;n<N;n++){var c=photo.cloneNode(true);c.alt='';c.setAttribute('aria-hidden','true');group.appendChild(c);layers.push(c)}
+    /* de foto zelf bepaalt de maat van de wrapper; de kopieën liggen er precies bovenop */
+    for(var n=1;n<N;n++){var c=photo.cloneNode(true);c.alt='';c.setAttribute('aria-hidden','true');
+      c.style.cssText='position:absolute;top:0;left:0;width:100%;height:100%';group.appendChild(c);layers.push(c)}
     var area=function(){var w=group.offsetWidth,h=group.offsetHeight||1,ir=(photo.naturalWidth/photo.naturalHeight)||2.02,ih=Math.min(w,h*ir)/ir;return {top:(h-ih)/2/h*100,h:ih/h*100}};
     layers.forEach(function(el,i){
       var d=Math.floor(Math.random()*3);
