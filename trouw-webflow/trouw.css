@@ -366,10 +366,58 @@ body::-webkit-scrollbar{display:none}
   -webkit-mask:var(--mask);
           mask:var(--mask);
 }
+.transition_fill{display:none}
 @media screen and (max-width:767px){
-  /* Mobiel: vier kolommen van een kwart breed, de rest verborgen */
-  .transition_column{--cw:25vw;--fade:3vw;flex:0 0 25vw;width:25vw}
+  /* Mobiel: vier kolommen van een kwart breed, de rest verborgen. Geen
+     masker dat elk beeld opnieuw getekend wordt, maar een vlak per kolom
+     (.transition_fill, gemaakt door trouw.js) met vaste zachte randen dat
+     alleen verschuift. De kolommen overlappen 1px, tegen naden. 100lvh:
+     even hoog met en zonder adresbalk, dus het verloop verspringt niet
+     tussen twee pagina's. */
+  :root{--tr-fill:linear-gradient(156.6deg,#dbc7ad 9.22%,#fcf0dd 34.73%)}
+  .transition_component{bottom:auto;height:100vh;height:100lvh}
+  .transition_column{
+    --cw:25vw;
+    --fade:3vw;
+    position:relative;
+    flex:0 0 calc(var(--cw) + 1px);
+    width:calc(var(--cw) + 1px);
+    margin-right:-1px;
+    overflow:hidden;
+    background:none;
+    -webkit-mask:none;
+            mask:none;
+  }
   .transition_column:nth-child(n+5){display:none}
+  .transition_fill{
+    display:block;
+    position:absolute;
+    top:0;
+    bottom:0;
+    left:calc(var(--fade) * -1);
+    width:calc(var(--cw) + 1px + 2 * var(--fade));
+    transform:translate3d(-100%,0,0);
+    will-change:transform;
+    background:var(--tr-fill) var(--fade) 0/var(--cw) 100% repeat-x;
+    -webkit-mask:linear-gradient(to right,transparent 0,#000 var(--fade),#000 calc(100% - var(--fade)),transparent 100%);
+            mask:linear-gradient(to right,transparent 0,#000 var(--fade),#000 calc(100% - var(--fade)),transparent 100%);
+  }
+  /* De afdekking tussen twee pagina's. De transitie staat onderaan in de
+     HTML; zonder deze laag tekent de telefoon soms eerst een stuk van de
+     nieuwe pagina. Hij hangt aan html en staat er dus vanaf het eerste
+     beeld, met hetzelfde verloop als de gesloten kolommen. trouw.js zet
+     has-cols zodra de kolommen het overnemen. */
+  html:is(.is-transitioning,.is-preloading):not(.has-cols)::before{
+    content:"";
+    position:fixed;
+    top:0;
+    left:0;
+    right:0;
+    height:100vh;
+    height:100lvh;
+    z-index:9998;
+    background:var(--tr-fill) 0 0/25vw 100% repeat-x;
+  }
 }
 
 /* is-transitioning: de bezoeker komt van een andere pagina.

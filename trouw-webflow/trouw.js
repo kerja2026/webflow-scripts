@@ -253,6 +253,8 @@
      elkaar toe, de middelste verdwijnt. De pagina erachter wordt
      donkerder. Sluiten gaat omgekeerd. Het groeien is een clip-path op het
      paneel; de lijnen zitten in .mobile-menu_close, op de plek van de knop.
+     Klik op een link: het menu gaat eerst helemaal terug tot de knop,
+     pas daarna start de paginatransitie. Het scrollen blijft dan op slot.
 
      grow   = duur van het openen
      shrink = duur van het sluiten */
@@ -361,7 +363,9 @@
     }
   };
 
-  var closeMenu = function () {
+  /* after = wat er na het sluiten gebeurt; keepLock = scrollen op slot
+     laten, omdat er meteen een paginatransitie volgt */
+  var closeMenu = function (after, keepLock) {
     if (!menu || !menuOpen) return;
     menuOpen = false;
     if (menuTl) menuTl.kill();
@@ -371,9 +375,12 @@
       defaults: { ease: 'power3.inOut' },
       onComplete: function () {
         menu.classList.remove('is-open');
-        html.classList.remove('menu-open');
         gsap.set(panel, { clearProps: 'clipPath' });
-        if (lenis) lenis.start();
+        if (!keepLock) {
+          html.classList.remove('menu-open');
+          if (lenis) lenis.start();
+        }
+        if (after) after();
       }
     });
     menuTl.fromTo(panel, { clipPath: menuClip(true) }, { clipPath: menuClip(false), duration: d }, 0);
@@ -392,7 +399,21 @@
   document.addEventListener('click', function (e) {
     if (e.target.closest('.navbar_toggle')) { e.preventDefault(); openMenu(); return; }
     if (e.target.closest('.mobile-menu_close') || e.target.closest('.mobile-menu_scrim')) { e.preventDefault(); closeMenu(); return; }
-    if (menuOpen && e.target.closest('.mobile-menu_link')) closeMenu();
+    var link = menuOpen && !e.defaultPrevented ? e.target.closest('.mobile-menu_panel a[href]') : null;
+    if (!link || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var url = new URL(link.href, location.href);
+    /* Telefoon, mail, andere site of nieuw tabblad: gewone link */
+    if (url.origin !== location.origin || (link.target && link.target !== '_self')) { closeMenu(); return; }
+    e.preventDefault();
+    if (url.pathname === location.pathname && url.search === location.search) {
+      closeMenu(function () {
+        if (url.hash) scrollToHash(url.hash);
+        else if (lenis) lenis.scrollTo(0);
+        else window.scrollTo(0, 0);
+      });
+      return;
+    }
+    closeMenu(function () { goTo(url.href); }, true);
   });
 
   document.addEventListener('keydown', function (e) {
@@ -598,7 +619,26 @@
     });
   }
 
-  /* ---------- 5. PAGINATRANSITIE ---------- */
+  /* ---------- 5. PAGINATRANSITIE ----------
+     Kolommen schuiven dicht, de volgende pagina laadt, de kolommen
+     schuiven verder open. Stand 0 = weg (links), 1 = dicht, 2 = weg
+     (rechts).
+     Vanaf 768px animeert GSAP het masker van de kolommen (--p), en
+     schuift de pagina een fractie mee (shift).
+     Op mobiel (phone) gaat het anders, omdat een telefoon dat niet
+     vloeiend kan tekenen: elke kolom krijgt een vlak
+     (.transition_fill) dat alleen verschuift. Dat loopt via de Web
+     Animations API op de videochip en hapert dus niet als het script of
+     de pagina ondertussen bezig is.
+     Op tablet en mobiel blijft de pagina zelf stilstaan: met een
+     transform op .page-wrapper verspringt alles wat vaststaat (header,
+     menu) en moet de hele pagina opnieuw getekend worden.
+
+     phoneIn, phoneOut = duur op mobiel, dicht en open
+     phoneWait         = op mobiel hooguit zo lang wachten op de foto's
+                         die bovenaan in beeld staan, in ms
+     introAt           = op mobiel start de intro van de pagina als de
+                         kolommen zo ver open zijn (0 tot 1) */
   var KEY = 'trouw-transition';
   var overlay = document.querySelector('.transition_component');
   var cols = overlay ? gsap.utils.toArray('.transition_column') : [];
@@ -610,7 +650,72 @@
     outDuration: 0.8,
     ease: 'power2.inOut',
     shift: 20,
-    maxWait: 2500
+    maxWait: 2500,
+    phoneIn: 0.6,
+    phoneOut: 0.75,
+    phoneEase: 'cubic-bezier(.45,0,.35,1)',
+    phoneWait: 1200,
+    introAt: 0.45
+  };
+
+  var phone = window.matchMedia('(max-width: 767px)');
+  var fills = cols.map(function (col) {
+    var fill = document.createElement('div');
+    fill.className = 'transition_fill';
+    col.appendChild(fill);
+    return fill;
+  });
+  var fillAnims = [];
+  var fillAt = function (p) { return 'translate3d(' + (p - 1) * 100 + '%,0,0)'; };
+
+  /* Kolommen zonder beweging in een stand zetten */
+  var setCols = function (p) {
+    fillAnims.forEach(function (a) { a.cancel(); });
+    fillAnims = [];
+    gsap.set(cols, { '--p': p });
+    fills.forEach(function (fill) { fill.style.transform = fillAt(p); });
+    /* De kolommen nemen het over van de afdekking uit trouw.css */
+    html.classList.add('has-cols');
+  };
+
+  /* Kolommen van stand naar stand laten lopen */
+  var sweep = function (from, to, done) {
+    setCols(from);
+    var closing = to === 1;
+    if (!phone.matches || !cols[0] || !cols[0].animate) {
+      gsap.to(cols, {
+        '--p': to,
+        duration: closing ? TR.inDuration : TR.outDuration,
+        ease: TR.ease,
+        onComplete: done
+      });
+      return;
+    }
+    var ms = (closing ? TR.phoneIn : TR.phoneOut) * 1000;
+    var finished = false;
+    var finish = function () {
+      if (finished) return;
+      finished = true;
+      setCols(to);
+      if (done) done();
+    };
+    fillAnims = fills.map(function (fill) {
+      return fill.animate(
+        [{ transform: fillAt(from) }, { transform: fillAt(to) }],
+        { duration: ms, easing: TR.phoneEase, fill: 'both' }
+      );
+    });
+    fillAnims[0].onfinish = finish;
+    setTimeout(finish, ms + 250);
+  };
+
+  /* De pagina schuift een fractie mee, alleen op desktop */
+  var pageIn = function () {
+    if (!pageWrap || reduced || small.matches) return;
+    gsap.fromTo(pageWrap,
+      { x: -TR.shift },
+      { x: 0, duration: TR.outDuration, ease: TR.ease, clearProps: 'transform' }
+    );
   };
 
   goTo = function (url) {
@@ -624,26 +729,13 @@
     if (lenis) lenis.stop();
     overlay.style.pointerEvents = 'auto';
 
-    if (pageWrap && !reduced) {
-      /* Zodra de pagina een transform krijgt, telt de vaste header vanaf
-         de bovenkant van de pagina. Zet hem op dezelfde plek terug. */
-      if (header && small.matches) {
-        var wrapTop = pageWrap.getBoundingClientRect().top;
-        pageWrap.style.willChange = 'transform';
-        header.style.top = -wrapTop + 'px';
-      }
+    if (pageWrap && !reduced && !small.matches) {
       gsap.to(pageWrap, { x: TR.shift, duration: TR.inDuration, ease: TR.ease });
     }
 
-    gsap.set(cols, { '--p': 0 });
-    gsap.to(cols, {
-      '--p': 1,
-      duration: TR.inDuration,
-      ease: TR.ease,
-      onComplete: function () {
-        try { sessionStorage.setItem(KEY, '1'); } catch (e) {}
-        window.location.href = url;
-      }
+    sweep(0, 1, function () {
+      try { sessionStorage.setItem(KEY, '1'); } catch (e) {}
+      window.location.href = url;
     });
   };
 
@@ -651,24 +743,41 @@
     return new Promise(function (resolve) {
       if (!overlay || !html.classList.contains('is-transitioning')) { resolve(); return; }
       try { sessionStorage.removeItem(KEY); } catch (e) {}
-      gsap.set(cols, { '--p': 1 });
+      setCols(1);
       html.classList.remove('is-transitioning');
       overlay.style.pointerEvents = 'none';
 
-      if (pageWrap && !reduced) {
-        gsap.fromTo(pageWrap,
-          { x: -TR.shift },
-          { x: 0, duration: TR.outDuration, ease: TR.ease, clearProps: 'transform' }
-        );
+      if (phone.matches) {
+        /* De header staat er meteen, zodat hij niet knippert tussen twee
+           pagina's; de titel komt op terwijl de kolommen opengaan. */
+        gsap.set('.navbar_topbar, .navbar_container', { opacity: 1 });
+        /* Twee beelden wachten: dan is de pagina eronder getekend */
+        requestAnimationFrame(function () {
+          requestAnimationFrame(function () {
+            sweep(1, 2);
+            setTimeout(resolve, TR.phoneOut * 1000 * TR.introAt);
+          });
+        });
+        return;
       }
 
-      gsap.to(cols, {
-        '--p': 2,
-        duration: TR.outDuration,
-        ease: TR.ease,
-        onComplete: resolve
-      });
+      pageIn();
+      sweep(1, 2, resolve);
     });
+  };
+
+  /* Mobiel: klaar zodra de letters en de foto's bovenaan er zijn */
+  var phoneReady = function () {
+    var shots = gsap.utils.toArray('.page-wrapper .main-wrapper img').filter(function (img) {
+      var r = img.getBoundingClientRect();
+      return r.width && r.top < window.innerHeight && r.bottom > 0 && r.left < window.innerWidth;
+    }).map(function (img) {
+      return img.decode ? img.decode().catch(function () {}) : Promise.resolve();
+    });
+    return Promise.race([
+      Promise.all(shots.concat(document.fonts.ready)),
+      new Promise(function (done) { setTimeout(done, TR.phoneWait); })
+    ]);
   };
 
   var pageReady = new Promise(function (resolve) {
@@ -708,10 +817,8 @@
     busy = false;
     html.classList.remove('is-transitioning', 'is-preloading', 'menu-open');
     if (overlay) overlay.style.pointerEvents = 'none';
-    gsap.set(cols, { '--p': 0 });
+    setCols(0);
     if (pageWrap) gsap.set(pageWrap, { clearProps: 'transform' });
-    if (pageWrap) pageWrap.style.willChange = '';
-    if (header) header.style.top = '';
     if (lenis) lenis.start();
   });
 
@@ -946,16 +1053,10 @@
           gsap.set(loader, { clearProps: 'opacity,visibility' });
           resolve();
         };
-        if (reduced) { gsap.set(cols, { '--p': 0 }); done(); return; }
-        gsap.set(cols, { '--p': 1 });
+        if (reduced) { setCols(0); done(); return; }
         gsap.to(loader, { autoAlpha: 0, duration: PL.fade, ease: 'power2.out' });
-        if (pageWrap) {
-          gsap.fromTo(pageWrap,
-            { x: -TR.shift },
-            { x: 0, duration: TR.outDuration, ease: TR.ease, clearProps: 'transform' }
-          );
-        }
-        gsap.to(cols, { '--p': 2, duration: TR.outDuration, ease: TR.ease, onComplete: done });
+        pageIn();
+        sweep(1, 2, done);
       };
 
       if (reduced || !media || !template) {
@@ -1081,7 +1182,7 @@
   /* ---------- 6. INTRO ---------- */
   var comingIn = html.classList.contains('is-transitioning');
   var preloading = html.classList.contains('is-preloading');
-  var gate = comingIn ? pageReady.then(arrive) : (preloading ? runPreloader() : Promise.resolve());
+  var gate = comingIn ? (phone.matches ? phoneReady() : pageReady).then(arrive) : (preloading ? runPreloader() : Promise.resolve());
 
   gate.then(function () { return document.fonts.ready; }).then(function () {
     if (reduced) return;
