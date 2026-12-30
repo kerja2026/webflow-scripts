@@ -386,9 +386,10 @@ document.addEventListener('DOMContentLoaded',function(){
   });
   /* afstand naar buiten beeld in procenten van de eigen breedte, gemeten op de rustpositie in de layout
      (offsetLeft/offsetWidth: los van x, scale en rotatie van het binnenkomen, ook als de pagina bovenaan ververst wordt).
+     De rect van de ouder bevat zijn CSS-transform al; die niet nog eens via gsap aftrekken (die waarde is na een resize verouderd).
      Marge: 60px plus 15% van de breedte voor de kanteling */
   function out(el){return function(){var s=section.getBoundingClientRect(),p=el.offsetParent||section,
-      w=el.offsetWidth||1,left=p.getBoundingClientRect().left-s.left-gsap.getProperty(p,'x')+el.offsetLeft,right=left+w,m=60+w*.15;
+      w=el.offsetWidth||1,left=p.getBoundingClientRect().left-s.left+el.offsetLeft,right=left+w,m=60+w*.15;
     return (dir(el)<0?-(right+m):(s.width-left+m))/w*100}}
   var exit=gsap.timeline({scrollTrigger:{trigger:section,start:'top top',end:'+=300%',pin:true,scrub:1.2,invalidateOnRefresh:true}});
   imgs.forEach(function(el,i){exit.fromTo(el,{xPercent:0},{xPercent:out(el),ease:'power2.inOut',duration:.9,immediateRender:false},i*.05)});
