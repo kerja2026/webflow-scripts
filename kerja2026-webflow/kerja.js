@@ -3477,6 +3477,7 @@
   var OUT = 600, IN = 600; // ms
   var LABEL_OFFSET = 0.75; // rem rechtsonder de cursor
   var REVIEWS = [
+    { q: "Kerja works dynamically, without fixed concepts or solutions. It started with a long conversation and a notepad, then got to know our wishes. The design grew out of that committed collaboration. Highly recommended!", a: "Michiel Trouw, Praktijk Trouw" },
     { q: "Kerja has the ability to understand exactly what feeling we want to convey to our clients. It translates a conceptual idea effortlessly into a result that is spot-on and unique, every single time.", a: "Paul Ensink, CompetenSYS" },
     { q: "Kerja gave Jokidé a fresh, modern look that reflects our core values. Our vision was translated into a warm, inviting identity that appeals to both parents and children.", a: "Stefan ten Veen, Jokidé" },
     { q: "With patience and creativity, Kerja designed a logo that perfectly reflects my vision and the core values of IT Efficiency. I'm really happy with the result and the pleasant collaboration!", a: "Marieke van Gent, IT Efficiency" },
