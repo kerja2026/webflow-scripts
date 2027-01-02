@@ -7,7 +7,8 @@
    window.kerjaPal geeft de vijf tinten van de gradient, van licht (c0, met de creme van light mode als c0l) tot donker
    (c4), als [r, g, b] van 0 tot 1. Bij het standaardblauw precies de oude waarden; bij een andere kleur dezelfde
    verhoudingen: c0 bijna wit, c1 en c2 de kleur met wit gemengd, c3 de kleur zelf, c4 de kleur half zo licht.
-   kerjaPal.glsl() geeft dezelfde tinten als regel voor in een shader. */
+   kerjaPal.glsl() geeft dezelfde tinten als regel voor in een shader; decl en send() zetten de waarden (kp) erin.
+   kerjaPal.tint(kleur, k) mengt de tinten naar een andere kleur (k van 0 tot 1; mouse-over op een case op Home). */
 (function () {
   function hex(h) {
     h = String(h || '').trim().replace('#', '');
@@ -23,9 +24,20 @@
     : { c0: w(.925), c1: w(.62), c2: w(.14), c3: t, c4: t.map(function (c) { return c * .52; }) };
   P.c0l = [.918, .89, .855];
   P.tinted = !blue;
+  var KEYS = ['c0', 'c1', 'c2', 'c3', 'c4'], base = {};
+  KEYS.forEach(function (k) { base[k] = P[k]; });
+  function mix(a, b, k) { return a.map(function (x, i) { return x + (b[i] - x) * k; }); }
+  P.hex = hex;
+  P.tint = function (c, k) {
+    var o = { c0: mix(c, [1, 1, 1], .925), c1: mix(c, [1, 1, 1], .62), c2: mix(c, [1, 1, 1], .14), c3: c, c4: c.map(function (x) { return x * .52; }) };
+    KEYS.forEach(function (n) { P[n] = k ? mix(base[n], o[n], k) : base[n]; });
+  };
+  P.mix = mix;
+  P.decl = 'uniform vec3 kp[5];';
+  P.send = function (gl, loc) { gl.uniform3fv(loc, new Float32Array([].concat(P.c0, P.c1, P.c2, P.c3, P.c4))); };
   function v3(a) { return 'vec3(' + a.map(function (x) { return x.toFixed(3); }).join(',') + ')'; }
   P.glsl = function () {
-    return 'vec3 c0=mix(' + v3(P.c0) + ',' + v3(P.c0l) + ',cr),c1=' + v3(P.c1) + ',c2=' + v3(P.c2) + ',c3=' + v3(P.c3) + ',c4=' + v3(P.c4) + ';';
+    return 'vec3 c0=mix(kp[0],' + v3(P.c0l) + ',cr),c1=kp[1],c2=kp[2],c3=kp[3],c4=kp[4];';
   };
   P.css = function (a) { return 'rgb(' + a.map(function (x) { return Math.round(x * 255); }).join(',') + ')'; };
   window.kerjaPal = P;
@@ -1251,6 +1263,7 @@
   new MutationObserver(function () { readColors(); queue(); }).observe(root, { attributes: true, attributeFilter: ['class'] });
   /* de hero-gradient meldt het als de kleur onder de cursor omslaat */
   window.addEventListener('kerja-haze', queue);
+  window.addEventListener('kerja-tint', function () { readColors(); queue(); });
 })();
 
 /* Coming soon: menuknop met data-coming-soon (nu niet in gebruik: Work is verborgen in het menu).
@@ -1387,6 +1400,62 @@
     grainLayer.style.transform = 'translate3d(' + (Math.floor(Math.random() * n) * STEP) + 'px,' + (Math.floor(Math.random() * n) * STEP) + 'px,0)';
   }, 83);
   new MutationObserver(grain).observe(root, { attributes: true, attributeFilter: ['class'] });
+
+  /* Paginakleur bij mouse-over op een case (Home, .section_work.is-home): de hele pagina (gradient, korrel, menu en
+     footer) gaat in TINT_MS met een ease-in-out naar de kleur van die case (KERJA_TINTS in kerja-head.js, via de link
+     van de case) en bij het verlaten terug. Van case naar case gaat rechtstreeks. Keert de muis halverwege om, dan
+     loopt de kleur door vanaf waar hij is. De korrel krijgt een laag met doorzichtige korrel op de kleur van de case.
+     Alleen met een muis en niet in light mode. Event kerja-tint bij elke stap. */
+  (function () {
+    var TINT_MS = 900;
+    var items = document.querySelectorAll('.section_work.is-home .work_item');
+    if (!items.length || !window.kerjaTintAt || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+    var KP = window.kerjaPal, layer = document.createElement('div');
+    layer.style.cssText = 'position:absolute;inset:0;opacity:0;will-change:opacity;background-repeat:repeat;background-size:' + TS + 'px ' + TS + 'px;';
+    grainLayer.appendChild(layer);
+    (function () {
+      var s = document.createElement('canvas'); s.width = s.height = TILE;
+      var x = s.getContext('2d'), im = x.createImageData(TILE, TILE);
+      for (var i = 0; i < TILE * TILE; i++) {
+        var d = (Math.random() - .5) * GRAIN, w = d < 0 ? 255 : 0;
+        im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = w;
+        im.data[i * 4 + 3] = Math.round(255 * (d < 0 ? .14 * -d / .2 : .48 * d / .18));
+      }
+      x.putImageData(im, 0, 0);
+      var b = document.createElement('canvas'); b.width = b.height = TILE * CELL;
+      var bx = b.getContext('2d'); bx.imageSmoothingEnabled = false; bx.drawImage(s, 0, 0, TILE * CELL, TILE * CELL);
+      b.toBlob(function (blob) { if (blob) layer.style.backgroundImage = 'url(' + URL.createObjectURL(blob) + ')'; });
+    })();
+    var col = KP.c3, k = 0, goal = null, raf = 0;
+    function paint() {
+      KP.tint(col, k);
+      layer.style.backgroundColor = KP.css(col); layer.style.opacity = k;
+      if (k) { var c = KP.css(KP.c3); root.style.setProperty('--kerja-tint', c); root.style.setProperty('--bright-blue', c); }
+      else { root.style.removeProperty('--kerja-tint'); root.style.removeProperty('--bright-blue'); }
+      window.dispatchEvent(new Event('kerja-tint'));
+    }
+    function go(hex) {
+      if (light()) hex = null;
+      if (hex === goal) return;
+      goal = hex;
+      var to = hex ? KP.hex(hex) : null, k0 = k, k1 = to ? 1 : 0, c0 = k > 0 || !to ? col : to, c1 = to || col, t0 = performance.now();
+      cancelAnimationFrame(raf);
+      root.setAttribute('data-tinting', '');
+      (function step(now) {
+        var p = Math.min(1, Math.max(0, (now - t0) / TINT_MS)), e = p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+        k = k0 + (k1 - k0) * e; col = KP.mix(c0, c1, e);
+        paint();
+        if (p < 1) raf = requestAnimationFrame(step); else root.removeAttribute('data-tinting');
+      })(t0);
+    }
+    function check() {
+      var on = null;
+      Array.prototype.forEach.call(items, function (it) { if (it.classList.contains('is-active')) on = it.querySelector('a[href]'); });
+      go(on ? window.kerjaTintAt(on.pathname) : null);
+    }
+    Array.prototype.forEach.call(items, function (it) { new MutationObserver(check).observe(it, { attributes: true, attributeFilter: ['class'] }); });
+    window.addEventListener('pageshow', function (e) { if (e.persisted) check(); });
+  })();
 
   /* zonder gradient op de pagina: overgang zonder olievlek (zie verderop voor de echte) */
   window.kerjaHaze = {
@@ -1568,6 +1637,7 @@
       'uniform vec2 res;uniform float t;uniform vec2 m;uniform float seed;uniform float grain;uniform float flip;uniform float frac;uniform float fadeFrom;uniform vec4 lt;uniform float base;uniform vec4 bx[10];uniform float soft;uniform float shade;uniform vec2 lc;uniform vec2 gc;uniform float heroA;uniform float oilOn;uniform float oilP;uniform float oilUnder;uniform float hostTop;uniform float hostH;uniform float sp;uniform float sv;',
       'float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}',
       'float blob(vec2 p,vec2 c,vec2 s){vec2 d=(p-c)/s;return exp(-dot(d,d));}',
+      window.kerjaPal.decl,
       'vec3 ramp(float v,float cr){',
       '  ' + window.kerjaPal.glsl(),
       '  if(v<.35)return mix(c0,c1,v/.35);',
@@ -1643,7 +1713,7 @@
       gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
       var loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-      ['res', 't', 'm', 'seed', 'grain', 'flip', 'frac', 'fadeFrom', 'lt', 'base', 'soft', 'shade', 'bx', 'lc', 'gc', 'heroA', 'oilOn', 'oilP', 'oilUnder', 'hostTop', 'hostH', 'sp', 'sv'].forEach(function (k) { U[k] = gl.getUniformLocation(prog, k); });
+      ['res', 't', 'm', 'seed', 'grain', 'flip', 'frac', 'fadeFrom', 'lt', 'base', 'soft', 'shade', 'bx', 'lc', 'gc', 'heroA', 'oilOn', 'oilP', 'oilUnder', 'hostTop', 'hostH', 'sp', 'sv', 'kp'].forEach(function (k) { U[k] = gl.getUniformLocation(prog, k); });
     }
   }
   if (!gl) {
@@ -1953,6 +2023,7 @@
       gl.uniform1f(U.seed, seed);
       gl.uniform1f(U.grain, 1.5 * dpr);
       gl.uniform1f(U.flip, flip);
+      window.kerjaPal.send(gl, U.kp);
       gl.uniform1f(U.frac, Math.min(1, heroH / hostH));
       gl.uniform1f(U.heroA, heroW / heroH);
       gl.uniform1f(U.oilOn, oilOn ? 1 : 0);
@@ -2009,6 +2080,7 @@
     });
   }, { passive: true });
   parallax();
+  window.addEventListener('kerja-tint', function () { if (reduce) { lastDraw = 0; frame(performance.now(), true); } else menuBg(heroRect()); });
   window.addEventListener('resize', function () { size(); lastDraw = 0; frame(performance.now(), true); });
   kick();
 })();
@@ -2204,6 +2276,7 @@
     'uniform vec2 res;uniform float t;uniform vec2 m;uniform float seed;uniform float flip;uniform float rise;',
     'float hash(vec2 q){q=fract(q*vec2(123.34,456.21));q+=dot(q,q+45.32);return fract(q.x*q.y);}',
     'float blob(vec2 q,vec2 c,vec2 s){vec2 d=(q-c)/s;return exp(-dot(d,d));}',
+    window.kerjaPal.decl,
     'vec3 ramp(float v,float cr){',
     '  ' + window.kerjaPal.glsl(),
     '  if(v<.35)return mix(c0,c1,v/.35);if(v<.62)return mix(c1,c2,(v-.35)/.27);if(v<.82)return mix(c2,c3,(v-.62)/.2);return mix(c3,c4,(v-.82)/.18);}',
@@ -2232,7 +2305,7 @@
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   var loc = gl.getAttribLocation(prog, 'p2'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-  var U = {}; ['res', 't', 'm', 'seed', 'flip', 'rise'].forEach(function (k) { U[k] = gl.getUniformLocation(prog, k); });
+  var U = {}; ['res', 't', 'm', 'seed', 'flip', 'rise', 'kp'].forEach(function (k) { U[k] = gl.getUniformLocation(prog, k); });
 
   function size() {
     var r = host.getBoundingClientRect();
@@ -2272,6 +2345,7 @@
     gl.uniform2f(U.m, cur[0], cur[1]);
     gl.uniform1f(U.seed, seed);
     gl.uniform1f(U.flip, flip);
+    window.kerjaPal.send(gl, U.kp);
     gl.uniform1f(U.rise, rise);
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawArrays(gl.TRIANGLES, 0, 3);

@@ -194,6 +194,8 @@ html.theme-light .is-haze-dia { --light: #eae3da; --bright-blue: var(--kerja-tin
 .theme-switch_component.is-haze-dia .theme-switch_dot { background-color: var(--bright-blue); }
 .theme-switch_component.is-haze-dia .theme-switch_dot.is-light { background-color: var(--light); }
 @media (prefers-reduced-motion: reduce) { .haze-target { transition: none; } }
+/* mouse-over op een case op Home: het script zet de paginakleur per beeld; een eigen overgang zou daarop achterlopen */
+html[data-tinting] .haze-target { transition: none; }
 
 /* Menu als matglas: de vlakjes (ook het coming soon- en reviews-label) laten de pagina wazig
    doorschijnen in de achtergrondkleur, met korrel erover (--kerja-grain, script).
