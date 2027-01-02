@@ -5485,6 +5485,8 @@
    Meer vlakken per pagina mogen (elk een eigen canvas). Buiten de hero, zoals in de footer:
    - data-start="view": bouwt op zodra het vlak echt in beeld is (ook als de vaste footer onder de pagina vandaan
      komt), los van de pagina-overgang, en zonder scrolleffect;
+     Buiten de footer pas als het midden in beeld is. De video laadt als het vlak binnen een schermhoogte komt, en
+     helemaal niet als het vlak op dit formaat verborgen is;
    - data-pitch: aantal bolletjes over de breedte (standaard 200; een klein vlak krijgt er minder);
      data-pitch-small: idem onder 768px, zodat de bolletjes op een telefoon even groot blijven;
    - data-gain: contrast van de bolletjes (standaard 2; vanaf 2.5 worden de lichtste plekken gevulde stippen);
@@ -5503,6 +5505,8 @@
   window.kerjaHalftone = halftone;
   function halftone(box) {
   if (box.kerjaHt) return;
+  /* op dit formaat verborgen in Webflow: niets laden */
+  if (getComputedStyle(box).display === 'none') return;
   box.kerjaHt = true;
   var VIEW = box.getAttribute('data-start') === 'view', PRE = box.getAttribute('data-start') === 'preload';
   var PRE_FLY = 4.4, PRE_FAST = 2.5;   // s waarop de vlinder loskomt en wegvliegt; versnelling als het laden eerder klaar is
@@ -5704,7 +5708,15 @@
   var REPEAT = box.hasAttribute('data-repeat');
   var loopSrc = REPEAT ? (box.getAttribute('data-src') || 'media/process-monarch.mp4') : box.getAttribute('data-loop');
   var vid2 = loopSrc ? mkVid(url(loopSrc), !REPEAT) : null;
-  if (vid2) vid2.load();
+  /* buiten de hero: pas laden als het vlak in de buurt komt (een schermhoogte) */
+  if (VIEW && window.IntersectionObserver) {
+    [vid, vid2].forEach(function (v) { if (v) { v.preload = 'none'; v.load(); } });
+    new IntersectionObserver(function (e, io) {
+      if (!e.some(function (x) { return x.isIntersecting; })) return;
+      io.disconnect();
+      [vid, vid2].forEach(function (v) { if (v) { v.preload = 'auto'; v.load(); } });
+    }, { rootMargin: '100% 0px' }).observe(box);
+  } else if (vid2) vid2.load();
   var tou0 = 0, prepared = false, want = false, began = false, inDone = null;
   var preFree = 0, flying = false, flyDone = null, prePlay = false;   // preloader (data-start="preload")   // opbouw en afbouw via de pagina-overgang
   var sw = -1, sw0 = 0, playing2 = false;   // overgang naar de lus: s sinds begin, <0 = nog niet
@@ -5845,7 +5857,8 @@
       var area = box.closest('.section_footer') || box.parentElement || box;
       var open = !!(e && (area.contains(e) || e === box));
       if (open !== vis) { vis = open; if (vis) kick(); }
-      if (open && !want) { want = true; go(); }
+      /* starten: in de footer meteen, elders pas als het midden van het vlak in beeld is (anders mis je het begin) */
+      if (open && !want && (box.closest('.section_footer') || r.top + r.height / 2 < window.innerHeight)) { want = true; go(); }
     };
     window.addEventListener('scroll', seen, { passive: true });
     window.addEventListener('resize', seen);
@@ -5913,7 +5926,7 @@
   }
   vid.addEventListener('ended', function () { if (REPEAT) return; upload(); playing = false; if (!PRE) toLoop(); kick(); });
   vid.addEventListener('loadeddata', prepare, { once: true });
-  vid.load();
+  if (!(VIEW && window.IntersectionObserver)) vid.load();
 
   window.addEventListener('scroll', function () { var g = scrollGoal(); if (g !== soGoal || so !== g) { soGoal = g; kick(); } }, { passive: true });
   if (window.ResizeObserver) new ResizeObserver(function () { if (prepared) { size(); draw(); } }).observe(box);

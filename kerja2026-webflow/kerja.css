@@ -500,6 +500,8 @@ html.theme-light .section_footer, html.theme-light :is(.navbar_component, .case-
    de hero knipt hem daar af, zodat de pagina niet breder wordt. De vaste knop View live site
    (.case-live_component) gebruikt het kader, de bolletjes en de hover van het menu. */
 .section_hero:has(.case-hero_halftone) { overflow-x: clip; }
+/* Home, tussen What we do en Recent work: de vlinder (.visual_halftone) loopt rechts van het scherm */
+.section_visual:has(.visual_halftone) { overflow-x: clip; }
 /* Casepagina's: kader om de beelden (.case-media) met lijnen en holle hoekbolletjes, zoals bij Work (4 kanten).
    Video (.case-media_video, Bunny) ligt over het stilstaande beeld; bij 'reduced motion' alleen het beeld.
    Hero-onthulling (script: hero-onthulling, kader met data-case-reveal): tot .is-revealed zijn foto en video

@@ -104,6 +104,9 @@ eigen schaling en classnamen. Kerja 2026 staat sinds v1.94.0 op deze schaling.
   hero-halftone meldt zich daarvoor aan met `window.kerjaHero.add({ in: fn(klaar), out: fn(klaar) })`.
 - Halftone-video buiten de hero (footer-vlinder): `[data-halftone-video]` met `data-start="view"` (bouwt op als
   het vlak in beeld komt), `data-video-loop`, `data-pitch` en `data-pitch-small` (onder 768px). Meer vlakken per pagina mogen.
+- Vlinder op Home, tussen What we do en Recent work: `.visual_halftone` in `.section_visual` (`media/home-monarch.mp4` en
+  `home-monarch-loop.mp4`), 2/3 van de schermbreedte, rechts van het scherm af. Op desktop is de zigzaglijn daar
+  onzichtbaar (hij houdt wel de hoogte vast). Op tablet en telefoon is de vlinder verborgen en staat de lijn er nog.
 - Eigen kleur per casepagina: `KERJA_TINTS` in kerja-head.js (pad en hex). Zet `--kerja-tint` en `--bright-blue` en maakt
   de pagina donker in die kleur: gradient, korrel, olievlek, menu en footer volgen (`window.kerjaPal`). Zonder regel is een case light.
 - Home, Recent work: bij mouse-over op een case kleurt de hele pagina in 0,9 s (ease in-out) naar de kleur van die case
