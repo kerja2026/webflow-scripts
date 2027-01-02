@@ -107,8 +107,9 @@ eigen schaling en classnamen. Kerja 2026 staat sinds v1.94.0 op deze schaling.
 - Eigen kleur per casepagina: `KERJA_TINTS` in kerja-head.js (pad en hex). Zet `--kerja-tint` en `--bright-blue` en maakt
   de pagina donker in die kleur: gradient, korrel, olievlek, menu en footer volgen (`window.kerjaPal`). Zonder regel is een case light.
 - Casepagina's: Las Rodes (`/cases/las-rodes`) is de standaardlayout. Een nieuwe case is een kopie van die pagina met
-  een eigen regel in `KERJA_TINTS`. Nog geen beeld? Gebruik de assets `case-photo-…` en `case-video-…` (bron:
-  `media/placeholders`) en laat `data-src` op de video weg, dan staat alleen de poster er. Zolang er geen eigen
+  een eigen regel in `KERJA_TINTS`. Nog geen beeld? Gebruik de assets `case-placeholder-…` in Webflow (bron:
+  `media/placeholders`) en laat `data-src` op de video weg, dan staat alleen de poster er. In het kader in de hero
+  staat dan nog geen video-element. Zolang er geen eigen
   halftone is, gebruikt elke case de vlinder van Las Rodes.
 - Case-hero (Las Rodes): halftone `.case-hero_halftone` achter de tekst (`data-gain` = contrast van de bolletjes) en de vaste
   knop `.case-live_component` rechtsonder, met kader, hover en kleurwissel van het menu.
