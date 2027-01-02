@@ -1386,6 +1386,7 @@
     c.toBlob(function (blob) { if (blob) root.style.setProperty('--kerja-grain', 'url(' + URL.createObjectURL(blob) + ')'); });
   })();
   var TS = TILE * CELL / gdpr;   // maat van een tegel in CSS-pixels
+  var oilBusy = false;
   var grainLayer = document.createElement('div');
   grainLayer.className = 'haze-grain';
   grainLayer.setAttribute('aria-hidden', 'true');
@@ -1397,7 +1398,7 @@
   }
   var STEP = CELL / gdpr;   // verspringen in hele korrels, zodat het scherp blijft
   if (!reduce) setInterval(function () {
-    if (document.hidden) return;   // tabblad niet zichtbaar: niets doen
+    if (document.hidden || oilBusy) return;   // tabblad niet zichtbaar, of de olievlek ligt eroverheen: niets doen
     var n = TILE;
     grainLayer.style.transform = 'translate3d(' + (Math.floor(Math.random() * n) * STEP) + 'px,' + (Math.floor(Math.random() * n) * STEP) + 'px,0)';
   }, 83);
@@ -1406,15 +1407,14 @@
   /* Paginakleur bij mouse-over op een case (Home, .section_work.is-home): de hele pagina (gradient, korrel, menu en
      footer) gaat in TINT_MS met een ease-in-out naar de kleur van die case (KERJA_TINTS in kerja-head.js, via de link
      van de case) en bij het verlaten terug. Alleen een egale kleur: de gradient valt ondertussen weg (kerjaPal.flat). Van case naar case gaat rechtstreeks. Keert de muis halverwege om, dan
-     loopt de kleur door vanaf waar hij is. De korrel krijgt een laag met doorzichtige korrel op de kleur van de case.
-     Alleen met een muis en niet in light mode. Event kerja-tint bij elke stap. */
+     loopt de kleur door vanaf waar hij is. Elke kleur is een eigen laag met korrel die alleen vervaagt: dat doet de
+     videokaart, zodat het ook op een oudere computer soepel gaat. Alleen met een muis en niet in light mode.
+     Event kerja-tint bij het begin (still: false) en als de kleur er helemaal is (still: true). */
   (function () {
     var TINT_MS = 900;
     var items = document.querySelectorAll('.section_work.is-home .work_item');
     if (!items.length || !window.kerjaTintAt || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
-    var KP = window.kerjaPal, layer = document.createElement('div');
-    layer.style.cssText = 'position:absolute;inset:0;opacity:0;will-change:opacity;background-repeat:repeat;background-size:' + TS + 'px ' + TS + 'px;';
-    grainLayer.appendChild(layer);
+    var KP = window.kerjaPal, EASE_T = TINT_MS + 'ms cubic-bezier(.65, 0, .35, 1)', tile = '', layers = {}, goal = null, timer = 0;
     (function () {
       var s = document.createElement('canvas'); s.width = s.height = TILE;
       var x = s.getContext('2d'), im = x.createImageData(TILE, TILE);
@@ -1426,36 +1426,57 @@
       x.putImageData(im, 0, 0);
       var b = document.createElement('canvas'); b.width = b.height = TILE * CELL;
       var bx = b.getContext('2d'); bx.imageSmoothingEnabled = false; bx.drawImage(s, 0, 0, TILE * CELL, TILE * CELL);
-      b.toBlob(function (blob) { if (blob) layer.style.backgroundImage = 'url(' + URL.createObjectURL(blob) + ')'; });
+      b.toBlob(function (blob) { if (blob) { tile = 'url(' + URL.createObjectURL(blob) + ')'; build(); } });
     })();
-    var col = KP.c3, k = 0, goal = null, raf = 0;
-    function paint() {
-      KP.tint(col, k);
-      layer.style.backgroundColor = KP.css(col); layer.style.opacity = k;
-      if (k) { var c = KP.css(KP.c3); root.style.setProperty('--kerja-tint', c); root.style.setProperty('--bright-blue', c); }
-      else { root.style.removeProperty('--kerja-tint'); root.style.removeProperty('--bright-blue'); }
-      window.dispatchEvent(new Event('kerja-tint'));
+    /* per kleur een kant-en-klare laag; de videokaart laat hem alleen nog verschijnen en verdwijnen (opacity) */
+    function build() {
+      Array.prototype.forEach.call(items, function (it) {
+        var a = it.querySelector('a[href]'), hex = a && window.kerjaTintAt(a.pathname);
+        if (!hex || layers[hex]) return;
+        var l = layers[hex] = document.createElement('div');
+        l.style.cssText = 'position:absolute;inset:0;opacity:0;will-change:opacity;background:' + hex + ' ' + tile + ' repeat 0 0/' + TS + 'px ' + TS + 'px;transition:opacity ' + EASE_T;
+        grainLayer.appendChild(l);
+      });
     }
+    function op(l) { return parseFloat(getComputedStyle(l).opacity) || 0; }
+    function jump(l, v) { l.style.transition = 'none'; l.style.opacity = v; void l.offsetWidth; l.style.transition = 'opacity ' + EASE_T; }
+    function tell(on, still) { window.dispatchEvent(new CustomEvent('kerja-tint', { detail: { on: on, still: still, ease: EASE_T } })); }
     function go(hex) {
-      if (light()) hex = null;
+      if (light() || !layers[hex]) hex = null;
       if (hex === goal) return;
       goal = hex;
-      var to = hex ? KP.hex(hex) : null, k0 = k, k1 = to ? 1 : 0, c0 = k > 0 || !to ? col : to, c1 = to || col, t0 = performance.now();
-      cancelAnimationFrame(raf);
+      clearTimeout(timer);
+      var T = layers[hex], above = false;
+      /* een laag onder een dichte laag staat er meteen, de bovenste vervaagt; een laag erboven komt eroverheen */
+      if (T) Object.keys(layers).forEach(function (h) { var l = layers[h]; if (l !== T && T.compareDocumentPosition(l) & 4 && op(l) > .98) above = true; });
+      if (above) jump(T, 1);
+      Object.keys(layers).forEach(function (h) {
+        var l = layers[h];
+        if (l === T) l.style.opacity = 1;
+        else if (!T || T.compareDocumentPosition(l) & 4) l.style.opacity = 0;
+      });
+      /* vakjes en bolletjes van menu en labels: een keer de nieuwe kleur, met een eigen overgang (kerja.css, data-tinting) */
       root.setAttribute('data-tinting', '');
-      (function step(now) {
-        var p = Math.min(1, Math.max(0, (now - t0) / TINT_MS)), e = p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
-        k = k0 + (k1 - k0) * e; col = KP.mix(c0, c1, e);
-        paint();
-        if (p < 1) raf = requestAnimationFrame(step); else root.removeAttribute('data-tinting');
-      })(t0);
+      if (hex) { root.setAttribute('data-tint', ''); root.style.setProperty('--kerja-tint', hex); root.style.setProperty('--bright-blue', hex); }
+      else { root.removeAttribute('data-tint'); root.style.removeProperty('--kerja-tint'); root.style.removeProperty('--bright-blue'); KP.tint(KP.c3, 0); }
+      tell(!!hex, false);
+      timer = setTimeout(function () {
+        root.removeAttribute('data-tinting');
+        if (!hex) return;
+        Object.keys(layers).forEach(function (h) { if (layers[h] !== T) jump(layers[h], 0); });
+        KP.tint(KP.hex(hex), 1);   // voor de olievlek bij doorklikken
+        tell(true, true);
+      }, TINT_MS + 40);
     }
     function check() {
       var on = null;
       Array.prototype.forEach.call(items, function (it) { if (it.classList.contains('is-active')) on = it.querySelector('a[href]'); });
       go(on ? window.kerjaTintAt(on.pathname) : null);
     }
-    Array.prototype.forEach.call(items, function (it) { new MutationObserver(check).observe(it, { attributes: true, attributeFilter: ['class'] }); });
+    /* een beeld later kijken: bij de overstap van case naar case is de ene al uit en de andere nog niet aan */
+    var queued = 0;
+    function later() { if (!queued) queued = requestAnimationFrame(function () { queued = 0; check(); }); }
+    Array.prototype.forEach.call(items, function (it) { new MutationObserver(later).observe(it, { attributes: true, attributeFilter: ['class'] }); });
     window.addEventListener('pageshow', function (e) { if (e.persisted) check(); });
   })();
 
@@ -1504,7 +1525,7 @@
   var canvas = document.createElement('canvas');
   window.kerjaHaze.canvas = canvas;   // de preloader-halftone leest hem mee
   canvas.setAttribute('aria-hidden', 'true');
-  canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;';
+  canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;';
   host.appendChild(canvas);
   /* preserveDrawingBuffer: het laatste beeld blijft leesbaar voor de preloader-halftone; anders leest die
      soms een leeg beeld en kiest hij de verkeerde kleur (bolletjes flikkeren weg op de lichte ondergrond) */
@@ -1663,8 +1684,7 @@
       '  d+=blob(p,c2+(c2-O)*go,vec2(.26,.28)*(1.+.07*br2)*gs)*.85;',
       '  d+=blob(p,c3+(c3-O)*go,vec2(.38*a,.7)*gs)*.55;',
       // onder tekstblokken (bx = midden en halve maat) een zachte donkere massa
-      '  float tb=0.;for(int i=0;i<10;i++){vec4 b=bx[i];if(b.z>0.){vec2 q=(p-b.xy)/(b.zw+soft);float e=dot(q,q);tb=max(tb,exp(-e*e*2.2));}}',
-      '  d+=tb*shade;',
+      (TEXT_SHADE ? '  float tb=0.;for(int i=0;i<10;i++){vec4 b=bx[i];if(b.z>0.){vec2 q=(p-b.xy)/(b.zw+soft);float e=dot(q,q);tb=max(tb,exp(-e*e*2.2));}}  d+=tb*shade;' : ''),   // staat uit: dan ook niet rekenen
       // lt = (sterkte, hoogte, breedte, gloed van de muis); lc en gc = midden van lichtvlek en muisgloed
       '  float l=blob(p,lc,vec2(lt.z*a,.36)*(1.+.06*br))*lt.x;',
       '  l+=(lt.x<.5?0.:.25)*smoothstep(.2,1.,uv.x*.6+uv.y*.4);',
@@ -1695,12 +1715,12 @@
       '  float sy=s.y/max(min(H,1.),.001);',
       '  float top=(1.-sy)*res.y-hostTop;',
       '  vec2 cv=vec2(s.x,1.-top/hostH);',
-      '  float f=1.;float v=(cv.y>=0.&&cv.y<=1.)?scene(cv,f):0.;',
+      '  float e=smoothstep(H-.16,H+.02,s.y+(g-.5)*.06);',
+      '  float f=1.;float v=(e<1.&&cv.y>=0.&&cv.y<=1.)?scene(cv,f):0.;',   // boven de vlek valt er niets te rekenen
       '  float pagebg=flip>.5?0.:.82;',
       '  v=mix(v,pagebg,f);',
       // rand: geen lijn, de vloeistof gaat via zijn eigen kleuren over in de ondergrond
       '  float uv0=oilUnder>.5?0.:.82;',
-      '  float e=smoothstep(H-.16,H+.02,s.y+(g-.5)*.06);',
       '  float vv=clamp(mix(v,uv0,e)+(g-.5)*' + G + ',0.,1.);',
       '  float cr=oilUnder>.5?mix(flip,1.,e):flip;',
       '  gl_FragColor=vec4(ramp(vv,cr)*(1.+(hash(cell*1.7+seed+3.1)-.5)*.05),1.);}'
@@ -1732,7 +1752,9 @@
   dims();
   if (window.ResizeObserver) { var dimsRO = new ResizeObserver(dims); dimsRO.observe(hero); dimsRO.observe(host); }
   function size() {
-    dpr = 1;   // op CSS-pixels rekenen, niet op Retina: 4x minder werk, de korrel blijft even groot
+    /* een rekenpunt per korrel (CELL schermpixels, net als de korrel van de pagina), scherp vergroot door
+       image-rendering: pixelated. Zelfde beeld, ruim twee tot vier keer minder rekenwerk */
+    dpr = gdpr / CELL;
     dims();
     canvas.width = Math.max(1, Math.round(canvas.clientWidth * dpr));
     canvas.height = Math.max(1, Math.round(canvas.clientHeight * dpr));
@@ -1779,7 +1801,7 @@
   function update() {
     if (stale()) collect();
     var r = heroRect();
-    measureBoxes(r);
+    if (PUSH || TEXT_SHADE) measureBoxes(r);
     if (!pushStarted) {
       pushStarted = true;
       var asp0 = r.width / Math.max(1, r.height);
@@ -1827,7 +1849,7 @@
   var menuLast = [];
   function menuColors(r) {
     if (!menuEl || !pushStarted) return null;
-    if (oilOn) return menuHosts.map(function () { return ''; });
+    if (oilOn || root.hasAttribute('data-tint')) return menuHosts.map(function () { return ''; });
     r = r || heroRect();
     var h = host.getBoundingClientRect();
     return menuHosts.map(function (el) {
@@ -1865,14 +1887,15 @@
   var oilOn = false, oilP = 1, oilUnder = 1;
   function oilMode(on) {
     if (on === oilOn) return;
-    oilOn = on;
+    oilOn = oilBusy = on;
     if (on) {
-      canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;display:block;z-index:9990;pointer-events:none;';
+      canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;display:block;z-index:9990;pointer-events:none;image-rendering:pixelated;';
       document.body.appendChild(canvas);
     } else {
-      canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;';
+      canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;';
       host.appendChild(canvas);
     }
+    lastUpdate = 0;
     size();
     /* een nieuwe maat wist het canvas: meteen opnieuw tekenen, anders is de gradient een beeld lang weg
        (een blauwe of creme flits bij het begin en eind van de olievlek) */
@@ -1988,13 +2011,18 @@
   if (window.kerjaPtEnter && !reduce && gl) { oilP = 0; oilUnder = under('opposite'); oilMode(true); window.kerjaOilIn = true; }
   else root.classList.remove('pt-oil');
 
-  var lastDraw = 0, visible = true, running = false, start = performance.now(), lastSeed = 0, lastUpdate = 0, seed = 7, drawReady = true;
+  var lastDraw = 0, lastOil = 0, hidden = false, visible = true, running = false, start = performance.now(), lastSeed = 0, lastUpdate = 0, seed = 7, drawReady = true;
   /* sync: direct aangeroepen (niet via requestAnimationFrame); laat een wachtend beeld dan staan */
   function frame(now, sync) {
     if (!sync) running = false;
     /* hooguit 30 beelden per seconde: ademen en volgen zijn traag genoeg */
-    if (!reduce && now - lastDraw < 32) { if (visible || oilOn) kick(); return; }
-    lastDraw = now;
+    if (!reduce && now - lastDraw < 32) {
+      /* de olievlek zelf op de volle beeldsnelheid (hooguit ±80 per seconde): alleen zijn hoogte schuift op */
+      if (oilOn && gl && now - lastOil > 12) { lastOil = now; gl.uniform1f(U.oilP, oilP); gl.uniform1f(U.t, (now - start) / 1000); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+      if (visible || oilOn) kick();
+      return;
+    }
+    lastDraw = lastOil = now;
     t = reduce ? 4 : (now - start) / 1000;
     var k = reduce ? 1 : EASE;
     if (aim) {
@@ -2019,12 +2047,12 @@
     }
     if (Math.abs(flipGoal - flip) < .001) flip = flipGoal;
     if (!reduce && now - lastSeed > 83) { seed = Math.random() * 100; lastSeed = now; }
-    if (gl) {
+    if (gl && (oilOn || !hidden)) {
       gl.uniform2f(U.res, canvas.width, canvas.height);
       gl.uniform1f(U.t, t);
       gl.uniform2f(U.m, cur[0], cur[1]);
       gl.uniform1f(U.seed, seed);
-      gl.uniform1f(U.grain, 1.5 * dpr);
+      gl.uniform1f(U.grain, 1);
       gl.uniform1f(U.flip, flip);
       window.kerjaPal.send(gl, U.kp);
       gl.uniform1f(U.plain, window.kerjaPal.flat);
@@ -2049,7 +2077,8 @@
       gl.uniform1f(U.sv, vel);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
-    if (reduce || now - lastUpdate > 250) { update(); lastUpdate = now; }
+    /* tijdens de olievlek ligt alles eronder: diapositief hoeft dan niet gemeten te worden, daarna meteen */
+    if (reduce || (!oilOn && now - lastUpdate > 250)) { update(); lastUpdate = now; }
     if (oilOn && root.classList.contains('pt-oil')) root.classList.remove('pt-oil');
     if (!reduce && (visible || oilOn)) kick();
   }
@@ -2084,7 +2113,14 @@
     });
   }, { passive: true });
   parallax();
-  window.addEventListener('kerja-tint', function () { if (reduce) { lastDraw = 0; frame(performance.now(), true); } else menuBg(heroRect()); });
+  /* mouse-over op een case (Home): de gradient vervaagt (host, door de videokaart) en tekent vanaf dan niet */
+  window.addEventListener('kerja-tint', function (e) {
+    var d = e.detail;
+    hidden = d.on;
+    if (!hidden) { lastDraw = 0; frame(performance.now(), true); }
+    host.style.transition = 'opacity ' + d.ease; host.style.opacity = d.on ? 0 : '';
+    menuBg(heroRect());
+  });
   window.addEventListener('resize', function () { size(); lastDraw = 0; frame(performance.now(), true); });
   kick();
 })();
@@ -2271,7 +2307,7 @@
   host.setAttribute('aria-hidden', 'true');
   footer.insertBefore(host, footer.firstChild);
   var canvas = document.createElement('canvas');
-  canvas.style.cssText = 'display:block;width:100%;height:100%';
+  canvas.style.cssText = 'display:block;width:100%;height:100%;image-rendering:pixelated';   // een rekenpunt per korrel, zie hero-gradient
   host.appendChild(canvas);
   var gl = canvas.getContext('webgl', { premultipliedAlpha: true, alpha: true, antialias: false });
   if (!gl) return;
@@ -2292,7 +2328,7 @@
     '  l+=blob(q,vec2(.3*a,.08)+.04*vec2(sin(t*.17+1.),cos(t*.09)),vec2(.28*a,.3)*g)*.45;',
     '  l+=blob(q,vec2(m.x*a,m.y),vec2(.22,.22))*.18;',
     '  l=clamp(l*' + FOOT_AMT.toFixed(2) + ',0.,1.)*smoothstep(0.,rise,1.-uv.y+.02);',
-    '  vec2 cell=floor(gl_FragCoord.xy/1.5);float n=hash(cell+seed);',
+    '  vec2 cell=floor(gl_FragCoord.xy);float n=hash(cell+seed);',
     '  float x=l*(.82-' + FOOT_MIN.toFixed(2) + ');',
     '  float v=mix(.82-x,x*.6,flip);',   // dark: van blauw naar lichter; light: van creme naar iets blauwer (zwakker)
     '  v=clamp(v+(n-.5)*' + GRAIN.toFixed(2) + ',0.,1.);',
@@ -2313,7 +2349,8 @@
 
   function size() {
     var r = host.getBoundingClientRect();
-    canvas.width = Math.max(1, Math.round(r.width)); canvas.height = Math.max(1, Math.round(r.height));
+    var gd = window.devicePixelRatio || 1, k = gd / Math.max(1, Math.round(1.5 * gd));
+    canvas.width = Math.max(1, Math.round(r.width * k)); canvas.height = Math.max(1, Math.round(r.height * k));
     gl.viewport(0, 0, canvas.width, canvas.height);
   }
   size();
@@ -2908,22 +2945,24 @@
     '  vec2 ci=floor(R*px/cell)+.5;vec2 cpx=Ri*ci*cell;float aa=1.2/cell;',
     '  vec2 f=R*(px-cpx)/cell;vec2 cc=cpx/res+.5;vec3 sc0=img(cc);',
     /* lichte delen van de foto blijven leeg (meer ruimte tussen het onderwerp) */
-    '  float lum=dot(sc0,vec3(.299,.587,.114));float dk=clamp((1.-lum-.32)*1.6,0.,1.);',
+    '  float lum=dot(sc0,vec3(.299,.587,.114));float dk=clamp((1.-lum-.32)*1.6,0.,1.);float dd=length(f);',
+    /* leeg punt of buiten de ring: meteen klaar (zelfde beeld, veel minder rekenwerk) */
+    '  if(dk<.03||dd>.17+.41*dk+aa){gl_FragColor=vec4(0.);return;}',
     /* rand: over de buitenste WORK_EDGE worden de ringen kleiner en vallen punten weg, grillig en korrelig */
     '  vec2 cq=vec2(cc.x*res.x/res.y,cc.y);',
-    '  float ed=min(min(cc.x,1.-cc.x),min(cc.y,1.-cc.y));float en=ed+(fbm(cq*5.+seed*3.1)-.5)*.1;',
+    '  float ed=min(min(cc.x,1.-cc.x),min(cc.y,1.-cc.y));float en=ed;if(ed<.05+' + WORK_EDGE.toFixed(3) + ')en+=(fbm(cq*5.+seed*3.1)-.5)*.1;',
     '  float fall=smoothstep(0.,' + WORK_EDGE.toFixed(3) + ',en);dk*=mix(.3,1.,fall);float keep=step(h(ci+seed*1.3),fall*1.25);',
     /* groepje: blokken van GROUP x GROUP in het raster, met grillige randen door ruis */
+    '  float bs=1.;if(bld<' + BUILD_END.toFixed(2) + '||so>0.){',   // groepjes alleen bij opbouw en scrollen
     '  vec2 g=floor((ci+(vec2(fbm(ci*.13+3.+seed),fbm(ci*.13+7.+seed))-.5)*' + (GROUP * 1.6).toFixed(2) + ')/' + GROUP.toFixed(1) + ');',
-    '  float bs=1.;',
     '  if(bld<' + BUILD_END.toFixed(2) + '){bs=step(floor(h(g+31.+seed)*' + IN_STEPS.toFixed(1) + '),floor(bld/' + BUILD_END.toFixed(2) + '*' + IN_STEPS.toFixed(1) + ')-.5);}',
-    '  bs*=1.-clamp((so*' + OUT_FRAC.toFixed(3) + '-(.02+h(g*1.3+5.+seed)*.98))/' + OUT_SOFT.toFixed(3) + ',0.,1.);',
+    '  bs*=1.-clamp((so*' + OUT_FRAC.toFixed(3) + '-(.02+h(g*1.3+5.+seed)*.98))/' + OUT_SOFT.toFixed(3) + ',0.,1.);}',
     /* cursorspoor: weg als het spoor dichterbij kwam dan hr en dat korter geleden is dan de eigen terugkeertijd */
     '  float dl=' + HIDE_MIN.toFixed(3) + '+h(ci+seed*3.7)*' + HIDE_JIT.toFixed(3) + ';',
     '  for(int i=0;i<' + (TRAIL - 1) + ';i++){if(i>=trn-1)break;vec3 a=tr[i];vec3 b=tr[i+1];vec2 ab=b.xy-a.xy;',
     '    float t=clamp(dot(cpx-a.xy,ab)/max(dot(ab,ab),.0001),0.,1.);',
     '    if(length(cpx-a.xy-ab*t)<hr&&mix(a.z,b.z,t)<dl){bs=0.;break;}}',
-    '  float rad=(.14+.34*dk)*bs;float wid=(.06+.14*dk)*bs;float dd=length(f);',
+    '  float rad=(.14+.34*dk)*bs;float wid=(.06+.14*dk)*bs;',
     '  float ring=smoothstep(rad-wid*.5-aa,rad-wid*.5,dd)*(1.-smoothstep(rad+wid*.5,rad+wid*.5+aa,dd));',
     '  float fill=(1.-smoothstep(rad-aa,rad,dd))*smoothstep(.82,1.,dk);',
     '  float cov=max(ring,fill)*step(.03,dk)*keep*step(.001,bs);',
@@ -3159,20 +3198,29 @@
     box.kerjaBuild = function (p) { gl.uniform1f(U.bld, p >= 1 ? 9 : p * BUILD_END); draw(); };
 
     var iw = 1, ih = 1, ready = false, raf = 0;
-    var trail = [], TR = new Float32Array(TRAIL * 3), so = 0, soGoal = 0;   // cursorspoor (CSS-px, ms), scroll
-    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    var trail = [], TR = new Float32Array(TRAIL * 3), so = 0, soGoal = 0, grew = false;   // cursorspoor (CSS-px, ms), scroll
+    var dpr = Math.min(2, window.devicePixelRatio || 1), vw = 1, vh = 1, drawn = false;
+    /* het canvas groeit niet beeld voor beeld mee met de case (dan maakt de videokaart het elke keer opnieuw aan): het
+       krijgt een keer de grootste maat, staat gecentreerd, en alleen het deel van de case (vw x vh) wordt getekend */
     function size() {
-      var r = box.getBoundingClientRect();
-      cv.width = Math.max(1, Math.round(r.width * dpr));
-      cv.height = Math.max(1, Math.round(r.height * dpr));
-      gl.viewport(0, 0, cv.width, cv.height);
+      var r = box.getBoundingClientRect(), h = Math.max(1, Math.round(r.height * dpr));
+      vw = Math.max(2, Math.round(r.width * dpr));
+      if (h !== cv.height || vw > cv.width) {
+        var fit = vw === cv.width || cv.height !== h || !drawn;
+        cv.width = fit ? vw : vw + 2 * Math.ceil(3.5 * remPx() * dpr); cv.height = h;
+        cv.style.width = fit ? '' : cv.width / dpr + 'px';
+        cv.style.left = fit ? '' : '50%'; cv.style.marginLeft = fit ? '' : -cv.width / dpr / 2 + 'px';
+      } else if (!cv.style.width && vw < cv.width) { cv.style.width = cv.width / dpr + 'px'; cv.style.left = '50%'; cv.style.marginLeft = -cv.width / dpr / 2 + 'px'; }
+      vh = cv.height; drawn = true;
+      if ((cv.width - vw) % 2) vw++;
+      gl.viewport((cv.width - vw) / 2, 0, vw, vh);
       /* rust: de foto vult de case (cover) rond data-work-focus. Breder: zelfde schaal en zelfde midden,
          alleen een bredere uitsnede */
       var bw = cv.height * WORK_RATIO, bh = cv.height;
-      var s = Math.max(bw / iw, bh / ih, cv.width / iw); // nooit uitrekken: is de case breder dan de foto toelaat, dan vult de foto de breedte
+      var s = Math.max(bw / iw, bh / ih, vw / iw); // nooit uitrekken: is de case breder dan de foto toelaat, dan vult de foto de breedte
       var sxB = bw / (iw * s), sy = bh / (ih * s);
       var mid = focus[0] * (1 - sxB) + sxB / 2;
-      var sx = Math.min(1, cv.width / (iw * s));
+      var sx = Math.min(1, vw / (iw * s));
       gl.uniform2f(U.sc, sx, sy);
       gl.uniform2f(U.off, Math.min(Math.max(mid - sx / 2, 0), 1 - sx), (1 - focus[1]) * (1 - sy));
       gl.uniform1f(U.cellpx, bw / WORK_PITCH);
@@ -3181,9 +3229,9 @@
       if (!ready) return;
       var cs = getComputedStyle(box);
       gl.uniform3fv(U.paper, rgb(cs.getPropertyValue('--light'), [.918, .89, .855]));
-      gl.uniform2f(U.res, cv.width, cv.height);
+      gl.uniform2f(U.res, vw, vh);
       /* cursorspoor naar de shader: canvas-px vanuit het midden, y omhoog, leeftijd in s */
-      var now = performance.now(), w2 = cv.width / dpr / 2, h2 = cv.height / dpr / 2, n = Math.min(TRAIL, trail.length);
+      var now = performance.now(), w2 = vw / dpr / 2, h2 = vh / dpr / 2, n = Math.min(TRAIL, trail.length);
       for (var i = 0; i < n; i++) {
         var q = trail[trail.length - n + i];
         TR[i * 3] = (q.x - w2) * dpr; TR[i * 3 + 1] = (h2 - q.y) * dpr; TR[i * 3 + 2] = (now - q.t) / 1000;
@@ -3204,7 +3252,7 @@
       var maxAge = (HIDE_MIN + HIDE_JIT) * 1000 + 50;
       while (trail.length && now - trail[0].t > maxAge) trail.shift();
       so += (soGoal - so) * SCROLL_EASE; if (Math.abs(soGoal - so) < .001) so = soGoal;
-      draw();
+      if (grew) grew = false; else draw();   // tijdens het groeien tekent de ResizeObserver al
       if (trail.length || so !== soGoal) raf = requestAnimationFrame(loop);
     }
     function kick() { if (!raf) raf = requestAnimationFrame(loop); }
@@ -3240,9 +3288,11 @@
       img.style.opacity = '0'; // de foto zelf alleen nog als terugval zonder WebGL
       so = soGoal = scrollGoal();
       size(); draw();
-      if (window.ResizeObserver) new ResizeObserver(function () { size(); draw(); }).observe(box);
+      if (window.ResizeObserver) new ResizeObserver(function () { size(); draw(); grew = true; kick(); }).observe(box);
       else window.addEventListener('resize', function () { size(); draw(); });
-      new MutationObserver(recolor).observe(root, { attributes: true, attributeFilter: ['class'] });
+      /* alleen als het thema wisselt, niet bij elke class op html (die wisselt ook bij elk begin en eind van scrollen) */
+      var theme = root.classList.contains('theme-light');
+      new MutationObserver(function () { var l = root.classList.contains('theme-light'); if (l !== theme) { theme = l; recolor(); } }).observe(root, { attributes: true, attributeFilter: ['class'] });
       new MutationObserver(recolor).observe(box, { attributes: true, attributeFilter: ['class'] });
     };
     src.onerror = function () { img.style.opacity = ''; };
@@ -5480,26 +5530,28 @@
     'float n(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}',
     'float fbm(vec2 q){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*n(q);q=q*2.03+17.;a*=.5;}return s;}',
     /* bron: eerste video of de lus, per groepje omgeschakeld (sw = tijd sinds de overgang begon, <0: nog niet) */
-    'float src(vec2 ci,vec2 cc){vec2 g=floor((ci+(vec2(fbm(ci*.13+3.),fbm(ci*.13+7.))-.5)*' + (GROUP * 1.6).toFixed(2) + ')/' + GROUP.toFixed(1) + ');float at=floor(h(g+57.)*' + f(SWAP_SPREAD / STEP) + ')*' + f(STEP) + ';return sw>=at?texture2D(tc2,clamp(zm2.xy+(cc-zm2.xy)/zm2.z,0.,1.)).r:texture2D(tc,clamp(zm.xy+(cc-zm.xy)/zm.z,0.,1.)).r;}',
+    'float src(vec2 ci,vec2 cc){if(sw<0.)return texture2D(tc,clamp(zm.xy+(cc-zm.xy)/zm.z,0.,1.)).r;if(sw>=9.)return texture2D(tc2,clamp(zm2.xy+(cc-zm2.xy)/zm2.z,0.,1.)).r;vec2 g=floor((ci+(vec2(fbm(ci*.13+3.),fbm(ci*.13+7.))-.5)*' + (GROUP * 1.6).toFixed(2) + ')/' + GROUP.toFixed(1) + ');float at=floor(h(g+57.)*' + f(SWAP_SPREAD / STEP) + ')*' + f(STEP) + ';return sw>=at?texture2D(tc2,clamp(zm2.xy+(cc-zm2.xy)/zm2.z,0.,1.)).r:texture2D(tc,clamp(zm.xy+(cc-zm.xy)/zm.z,0.,1.)).r;}',
     'void main(){vec2 px=(v-.5)*res;float cell=max(cellpx,1.);float ca=.7071;mat2 R=mat2(ca,-ca,ca,ca);mat2 Ri=mat2(ca,ca,-ca,ca);',
     '  vec2 ci=floor(R*px/cell)+.5;vec2 cpx=Ri*ci*cell;float aa=1.2/cell;vec2 fr=R*(px-cpx)/cell;vec2 cc=cpx/res+.5;',
-    '  float t=src(ci,cc);float dk=clamp((t-' + f(LO) + ')*' + f(GAIN) + ',0.,1.);',
+    '  float t=src(ci,cc);float dk=clamp((t-' + f(LO) + ')*' + f(GAIN) + ',0.,1.);float dd=length(fr);',
+    /* leeg punt of buiten de (hooguit opgesprongen) ring: meteen klaar. Zelfde beeld, veel minder rekenwerk */
+    '  if(dk<.03||dd>(.125+.29*dk)*' + f(1 + POP) + '+aa){gl_FragColor=vec4(0.);return;}',
     /* rafel: dit bolletje zweeft elders (tweede tekenronde) */
     '  if(h(ci*vec2(2.9,1.3)+vec2(6.,8.))<' + f(FRAY_MIN) + '+' + f(FRAY_MAX - FRAY_MIN) + '*(1.-dk))dk=0.;',
     /* rand: over de buitenste EDGE lopen de bolletjes grillig uit, zoals bij de handen */
-    '  vec2 cq=vec2(cc.x*res.x/res.y,cc.y);float ed=min(min(cc.x,1.-cc.x),min(cc.y,1.-cc.y))+(fbm(cq*5.+9.)-.5)*.1;',
-    '  float fall=smoothstep(0.,' + f(EDGE) + ',ed);dk*=mix(.3,1.,fall);float keep=step(h(ci+4.),fall*1.25);',
-    /* groepje en zijn moment van verschijnen (stappen van STEP s) */
-    '  vec2 g=floor((ci+(vec2(fbm(ci*.13+3.),fbm(ci*.13+7.))-.5)*' + (GROUP * 1.6).toFixed(2) + ')/' + GROUP.toFixed(1) + ');',
+    '  vec2 cq=vec2(cc.x*res.x/res.y,cc.y);float ed=min(min(cc.x,1.-cc.x),min(cc.y,1.-cc.y));if(ed<.05+' + f(EDGE) + ')ed+=(fbm(cq*5.+9.)-.5)*.1;',
+    '  float fall=smoothstep(0.,' + f(EDGE) + ',ed);dk*=mix(.3,1.,fall);float keep=step(h(ci+4.),fall*1.25);float gk=1.;',
+    /* alleen bij opbouw, afbouw en scrollen: groepje en zijn moment van verschijnen (stappen van STEP s) */
+    '  if(tin<' + f(IN_SPREAD + GROUP_IN) + '||so>0.||tou>=0.){vec2 g=floor((ci+(vec2(fbm(ci*.13+3.),fbm(ci*.13+7.))-.5)*' + (GROUP * 1.6).toFixed(2) + ')/' + GROUP.toFixed(1) + ');',
     '  float at=floor(h(g+31.)*' + f(IN_SPREAD / STEP) + ')*' + f(STEP) + ';',
-    '  float k=clamp((tin-at)/' + f(GROUP_IN) + ',0.,1.);float gk=smoothstep(0.,1.,k);gk*=1.+' + f(POP) + '*sin(3.1416*gk);',
+    '  float k=clamp((tin-at)/' + f(GROUP_IN) + ',0.,1.);gk=smoothstep(0.,1.,k);gk*=1.+' + f(POP) + '*sin(3.1416*gk);',
     '  gk*=1.-clamp((so*' + f(OUT_FRAC) + '-(.02+h(g*1.3+5.)*.98))/' + f(OUT_SOFT) + ',0.,1.);',
-    '  if(tou>=0.)gk*=1.-clamp((tou-(' + f(IN_SPREAD - STEP) + '-at))/' + f(GROUP_IN) + ',0.,1.);',
+    '  if(tou>=0.)gk*=1.-clamp((tou-(' + f(IN_SPREAD - STEP) + '-at))/' + f(GROUP_IN) + ',0.,1.);}',
     '  float dl=' + f(HIDE_MIN) + '+h(ci+3.7)*' + f(HIDE_JIT) + ';',
     '  for(int i=0;i<' + (TRAIL - 1) + ';i++){if(i>=trn-1)break;vec3 a=tr[i];vec3 b=tr[i+1];vec2 ab=b.xy-a.xy;',
     '    float s=clamp(dot(cpx-a.xy,ab)/max(dot(ab,ab),.0001),0.,1.);',
     '    if(length(cpx-a.xy-ab*s)<hr&&mix(a.z,b.z,s)<dl){gk=0.;break;}}',
-    '  float rad=(.10+.24*dk)*gk;float wid=(.05+.10*dk)*gk;float dd=length(fr);',
+    '  float rad=(.10+.24*dk)*gk;float wid=(.05+.10*dk)*gk;',
     '  float ring=smoothstep(rad-wid*.5-aa,rad-wid*.5,dd)*(1.-smoothstep(rad+wid*.5,rad+wid*.5+aa,dd));',
     '  float fill=(1.-smoothstep(rad-aa,rad,dd))*smoothstep(.82,1.,dk);',
     '  float cov=max(ring,fill)*step(.03,dk)*keep*step(.001,gk);',
@@ -5514,7 +5566,7 @@
     'float n(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}',
     'float fbm(vec2 q){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*n(q);q=q*2.03+17.;a*=.5;}return s;}',
     /* bron: eerste video of de lus, per groepje omgeschakeld (sw = tijd sinds de overgang begon, <0: nog niet) */
-    'float src(vec2 ci,vec2 cc){vec2 g=floor((ci+(vec2(fbm(ci*.13+3.),fbm(ci*.13+7.))-.5)*' + (GROUP * 1.6).toFixed(2) + ')/' + GROUP.toFixed(1) + ');float at=floor(h(g+57.)*' + f(SWAP_SPREAD / STEP) + ')*' + f(STEP) + ';return sw>=at?texture2D(tc2,clamp(zm2.xy+(cc-zm2.xy)/zm2.z,0.,1.)).r:texture2D(tc,clamp(zm.xy+(cc-zm.xy)/zm.z,0.,1.)).r;}',
+    'float src(vec2 ci,vec2 cc){if(sw<0.)return texture2D(tc,clamp(zm.xy+(cc-zm.xy)/zm.z,0.,1.)).r;if(sw>=9.)return texture2D(tc2,clamp(zm2.xy+(cc-zm2.xy)/zm2.z,0.,1.)).r;vec2 g=floor((ci+(vec2(fbm(ci*.13+3.),fbm(ci*.13+7.))-.5)*' + (GROUP * 1.6).toFixed(2) + ')/' + GROUP.toFixed(1) + ');float at=floor(h(g+57.)*' + f(SWAP_SPREAD / STEP) + ')*' + f(STEP) + ';return sw>=at?texture2D(tc2,clamp(zm2.xy+(cc-zm2.xy)/zm2.z,0.,1.)).r:texture2D(tc,clamp(zm.xy+(cc-zm.xy)/zm.z,0.,1.)).r;}',
     'void main(){float cell=max(cellpx,1.);float ca=.7071;mat2 Ri=mat2(ca,ca,-ca,ca);vec2 cpx=Ri*ci*cell;vec2 cc=cpx/res+.5;',
     '  float dk=clamp((src(ci,cc)-' + f(LO) + ')*' + f(GAIN) + ',0.,1.);',
     '  vec2 cq=vec2(cc.x*res.x/res.y,cc.y);float ed=min(min(cc.x,1.-cc.x),min(cc.y,1.-cc.y))+(fbm(cq*5.+9.)-.5)*.1;',
