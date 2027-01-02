@@ -28,7 +28,9 @@
   KEYS.forEach(function (k) { base[k] = P[k]; });
   function mix(a, b, k) { return a.map(function (x, i) { return x + (b[i] - x) * k; }); }
   P.hex = hex;
+  P.flat = 0;   // 1 = gradient weg, overal de gewone paginakleur (mouse-over op een case, Home)
   P.tint = function (c, k) {
+    P.flat = k;
     var o = { c0: mix(c, [1, 1, 1], .925), c1: mix(c, [1, 1, 1], .62), c2: mix(c, [1, 1, 1], .14), c3: c, c4: c.map(function (x) { return x * .52; }) };
     KEYS.forEach(function (n) { P[n] = k ? mix(base[n], o[n], k) : base[n]; });
   };
@@ -1403,7 +1405,7 @@
 
   /* Paginakleur bij mouse-over op een case (Home, .section_work.is-home): de hele pagina (gradient, korrel, menu en
      footer) gaat in TINT_MS met een ease-in-out naar de kleur van die case (KERJA_TINTS in kerja-head.js, via de link
-     van de case) en bij het verlaten terug. Van case naar case gaat rechtstreeks. Keert de muis halverwege om, dan
+     van de case) en bij het verlaten terug. Alleen een egale kleur: de gradient valt ondertussen weg (kerjaPal.flat). Van case naar case gaat rechtstreeks. Keert de muis halverwege om, dan
      loopt de kleur door vanaf waar hij is. De korrel krijgt een laag met doorzichtige korrel op de kleur van de case.
      Alleen met een muis en niet in light mode. Event kerja-tint bij elke stap. */
   (function () {
@@ -1627,14 +1629,15 @@
     var s = Math.min(1, Math.max(0, (ux * .6 + uy * .4 - .2) / .8)); l += (SUBTLE ? 0 : .25) * s * s * (3 - 2 * s);
     l += GLOW * blob(px, py, gc[0], gc[1], .42, .42);
     var v = Math.min(1, Math.max(0, BASE + d * .82 - l * .72));
-    return v + (1 - 2 * v) * f;
+    v = v + (1 - 2 * v) * f;
+    return v + ((f > .5 ? 0 : .82) - v) * window.kerjaPal.flat;
   }
 
   var U = {};
   if (gl) {
     var fs = [
       'precision highp float;',
-      'uniform vec2 res;uniform float t;uniform vec2 m;uniform float seed;uniform float grain;uniform float flip;uniform float frac;uniform float fadeFrom;uniform vec4 lt;uniform float base;uniform vec4 bx[10];uniform float soft;uniform float shade;uniform vec2 lc;uniform vec2 gc;uniform float heroA;uniform float oilOn;uniform float oilP;uniform float oilUnder;uniform float hostTop;uniform float hostH;uniform float sp;uniform float sv;',
+      'uniform vec2 res;uniform float t;uniform vec2 m;uniform float seed;uniform float grain;uniform float flip;uniform float frac;uniform float fadeFrom;uniform vec4 lt;uniform float base;uniform vec4 bx[10];uniform float soft;uniform float shade;uniform vec2 lc;uniform vec2 gc;uniform float heroA;uniform float oilOn;uniform float oilP;uniform float oilUnder;uniform float hostTop;uniform float hostH;uniform float sp;uniform float sv;uniform float plain;',
       'float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}',
       'float blob(vec2 p,vec2 c,vec2 s){vec2 d=(p-c)/s;return exp(-dot(d,d));}',
       window.kerjaPal.decl,
@@ -1671,7 +1674,7 @@
       '  float ext=(1.-frac)/frac;',
       '  f=ext>0.?clamp((fadeFrom-uv.y)/(fadeFrom+ext),0.,1.):0.;',
       '  f=f*f*(3.-2.*f);',
-      '  return v;}',
+      '  return mix(v,flip>.5?0.:.82,plain);}',   // plain: naar de gewone paginakleur (kerjaPal.flat)
       // de rand van de olievlek: vloeiende golven, sommige delen lopen voor
       'float front(float x){',
       '  return (.55*sin(x*5.1+t*1.3)+.35*sin(x*9.7-t*1.9+1.3)+.25*sin(x*2.3+t*.7+2.1)+.15*sin(x*17.-t*2.6))*.09;}',
@@ -1713,7 +1716,7 @@
       gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
       var loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-      ['res', 't', 'm', 'seed', 'grain', 'flip', 'frac', 'fadeFrom', 'lt', 'base', 'soft', 'shade', 'bx', 'lc', 'gc', 'heroA', 'oilOn', 'oilP', 'oilUnder', 'hostTop', 'hostH', 'sp', 'sv', 'kp'].forEach(function (k) { U[k] = gl.getUniformLocation(prog, k); });
+      ['res', 't', 'm', 'seed', 'grain', 'flip', 'frac', 'fadeFrom', 'lt', 'base', 'soft', 'shade', 'bx', 'lc', 'gc', 'heroA', 'oilOn', 'oilP', 'oilUnder', 'hostTop', 'hostH', 'sp', 'sv', 'kp', 'plain'].forEach(function (k) { U[k] = gl.getUniformLocation(prog, k); });
     }
   }
   if (!gl) {
@@ -2024,6 +2027,7 @@
       gl.uniform1f(U.grain, 1.5 * dpr);
       gl.uniform1f(U.flip, flip);
       window.kerjaPal.send(gl, U.kp);
+      gl.uniform1f(U.plain, window.kerjaPal.flat);
       gl.uniform1f(U.frac, Math.min(1, heroH / hostH));
       gl.uniform1f(U.heroA, heroW / heroH);
       gl.uniform1f(U.oilOn, oilOn ? 1 : 0);

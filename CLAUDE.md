@@ -108,6 +108,7 @@ eigen schaling en classnamen. Kerja 2026 staat sinds v1.94.0 op deze schaling.
   de pagina donker in die kleur: gradient, korrel, olievlek, menu en footer volgen (`window.kerjaPal`). Zonder regel is een case light.
 - Home, Recent work: bij mouse-over op een case kleurt de hele pagina in 0,9 s (ease in-out) naar de kleur van die case
   (kerja.js, `TINT_MS`). De kleur komt uit `KERJA_TINTS`, via de link van de case. Alleen met een muis.
+  Alleen een egale kleur: het verloop uit de hero valt zolang weg.
 - Casepagina's: Las Rodes (`/cases/las-rodes`) is de standaardlayout. Een nieuwe case is een kopie van die pagina met
   een eigen regel in `KERJA_TINTS`. Nog geen beeld? Gebruik de assets `case-placeholder-…` in Webflow (bron:
   `media/placeholders`) en laat `data-src` op de video weg, dan staat alleen de poster er. In het kader in de hero
