@@ -39,7 +39,13 @@ if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
    (gradient, korrel, olievlek, menu). Pad zonder slash aan het eind, kleur als hex. Een nieuwe kleur? Voeg hier
    een regel toe. Het script zet --kerja-tint en --bright-blue op html, voor de eerste paint. */
 var KERJA_TINTS = {
-  '/cases/las-rodes': '#9d0d11'
+  '/cases/las-rodes': '#9d0d11',
+  '/cases/praktijk-trouw': '#576653',
+  /* voorlopig het blauw van Kerja, tot de eigen kleur bekend is */
+  '/cases/jokide': '#2e0cf2',
+  '/cases/crossfit-hengelo': '#2e0cf2',
+  '/cases/it-efficiency': '#2e0cf2',
+  '/cases/casa-morreni': '#2e0cf2'
 };
 window.kerjaTintAt = function (path) {
   path = String(path || '').replace(/\.html$/, '').replace(/\/+$/, '');
